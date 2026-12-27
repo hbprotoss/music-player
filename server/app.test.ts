@@ -3,7 +3,12 @@ import { createApp } from './app'
 import { loadConfig } from './config'
 import { openDatabase } from './db'
 
-const config = loadConfig({ SESSION_SECRET: 'x'.repeat(32), NAVIDROME_URL: 'https://music.example.com' } as NodeJS.ProcessEnv)
+const config = loadConfig({
+  SESSION_SECRET: 'x'.repeat(32),
+  NAVIDROME_URL: 'https://music.example.com',
+  ADMIN_USERNAME: 'admin',
+  ADMIN_PASSWORD: 'admin-pass-1',
+} as NodeJS.ProcessEnv)
 
 it('health 返回 ok，未知 /api 路径返回 JSON 404', async () => {
   const app = await createApp({ config, db: openDatabase(':memory:') })

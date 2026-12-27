@@ -1,6 +1,9 @@
 import { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
+import { migrate } from './db'
+import type { AppEnv } from './types'
+import { ensureInitialAdmin } from './users/bootstrap'
 
 export interface AppDeps {
   config: AppConfig
@@ -10,8 +13,11 @@ export interface AppDeps {
   sleep?: (ms: number) => Promise<void>
 }
 
-export async function createApp(_deps: AppDeps): Promise<Hono> {
-  const app = new Hono()
+export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
+  migrate(deps.db)
+  await ensureInitialAdmin(deps.db, deps.config)
+
+  const app = new Hono<AppEnv>()
 
   app.get('/api/health', (c) => c.json({ ok: true }))
 
