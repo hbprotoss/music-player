@@ -2,10 +2,11 @@ import { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
 import { migrate } from './db'
-import { requireAuth } from './auth/middleware'
+import { requireAdmin, requireAuth } from './auth/middleware'
 import { originGuard } from './auth/origin'
 import { LoginRateLimiter } from './auth/rateLimit'
 import { SessionRepo } from './auth/sessions'
+import { createAdminRoutes } from './routes/adminUsers'
 import { createAuthRoutes } from './routes/auth'
 import { createMeRoutes } from './routes/me'
 import type { AppEnv } from './types'
@@ -48,6 +49,12 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   app.use('/api/me', meAuth)
   app.use('/api/me/*', meAuth)
   app.route('/api/me', createMeRoutes({ userRepo }))
+
+  const adminAuth = requireAuth({ userRepo, sessionRepo })
+  const adminOnly = requireAdmin()
+  app.use('/api/admin', adminAuth, adminOnly)
+  app.use('/api/admin/*', adminAuth, adminOnly)
+  app.route('/api/admin', createAdminRoutes({ userRepo, sessionRepo }))
 
   app.notFound((c) => {
     return c.json(
