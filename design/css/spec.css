@@ -1,0 +1,157 @@
+/* ==========================================================================
+   拾音 SHIYIN · 设计规范面板 & 页脚
+   ========================================================================== */
+
+.spec-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.spec-card {
+  min-width: 0; padding: 28px 30px 26px; border-radius: 28px;
+  background: linear-gradient(160deg, rgba(245, 239, 228, .055), rgba(245, 239, 228, .018));
+  border: 1px solid var(--line);
+}
+.spec-card.span-2 { grid-column: 1 / -1; }
+.spec-head {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 4px; align-items: center;
+  padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--line);
+}
+.spec-no {
+  grid-row: 1; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft); border: 1px solid rgba(255, 107, 61, .4);
+  font-family: var(--font-latin); font-style: italic; font-size: 19px; line-height: 1; color: var(--accent);
+}
+.spec-head h3 { font-family: var(--font-serif); font-weight: 700; font-size: 20px; letter-spacing: .04em; line-height: 1.3; color: var(--cream); }
+.spec-head p { grid-column: 2; font-size: 12.5px; color: var(--cream-3); line-height: 1.5; }
+.spec-note {
+  margin-top: 20px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(10, 10, 14, .45); border: 1px dashed var(--line-2);
+  font-size: 12.5px; line-height: 1.85; color: var(--cream-2); text-wrap: pretty;
+}
+.spec-note b { margin-right: 6px; color: var(--cream); }
+.spec-note code {
+  padding: 1px 5px; border-radius: 5px; font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-size: 11.5px; color: var(--gold); background: rgba(244, 197, 106, .08);
+}
+
+/* ---------- A 理念 ---------- */
+.ideas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.idea { padding: 22px 22px 24px; border-radius: 20px; background: rgba(10, 10, 14, .45); border: 1px solid var(--line); }
+.idea-no { font-family: var(--font-latin); font-style: italic; font-size: 30px; line-height: 1; color: var(--accent); }
+.idea h4 { margin-top: 14px; font-family: var(--font-serif); font-weight: 700; font-size: 17px; letter-spacing: .04em; color: var(--cream); line-height: 1.4; }
+.idea p { margin-top: 10px; font-size: 13px; line-height: 1.9; color: var(--cream-2); text-wrap: pretty; }
+
+/* ---------- B 色彩 ---------- */
+.spec-sub {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 12px; font-size: 11px; font-weight: 700;
+  letter-spacing: .16em; color: var(--cream-3); line-height: 1.4;
+}
+.spec-sub::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.swatches + .spec-note + .spec-sub { margin-top: 26px; }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sw { min-width: 0; padding: 9px 9px 11px; border-radius: 16px; background: rgba(10, 10, 14, .45); border: 1px solid var(--line); }
+.sw i { display: block; height: 54px; margin-bottom: 10px; border-radius: 10px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.sw b { display: block; padding: 0 2px; font-size: 13px; font-weight: 600; color: var(--cream); line-height: 1.4; }
+.sw code { display: block; padding: 0 2px; margin-top: 2px; font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace; font-size: 10.5px; color: var(--cream-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw small { display: block; padding: 0 2px; margin-top: 6px; font-size: 11px; color: var(--cream-3); line-height: 1.4; }
+
+/* ---------- C 字体 ---------- */
+.type-list { display: flex; flex-direction: column; }
+.type-row {
+  display: grid; grid-template-columns: 138px 1fr auto; align-items: baseline; gap: 16px;
+  padding: 13px 0; border-bottom: 1px dashed var(--line);
+}
+.type-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.type-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--cream-3); line-height: 1.5; }
+.type-sample { min-width: 0; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.type-row > code { font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace; font-size: 10.5px; color: var(--cream-3); white-space: nowrap; }
+.t-display { font-family: var(--font-serif); font-weight: 700; font-size: 25px; letter-spacing: .03em; }
+.t-title { font-family: var(--font-serif); font-weight: 800; font-size: 25px; letter-spacing: .04em; }
+.t-section { font-family: var(--font-serif); font-weight: 700; font-size: 19px; letter-spacing: .03em; display: inline-flex; align-items: baseline; gap: 8px; }
+.t-section em { font-family: var(--font-latin); font-style: italic; font-weight: 400; font-size: 15px; color: var(--cream-3); }
+.t-lyric { font-family: var(--font-serif); font-weight: 700; font-size: 23px; letter-spacing: .05em; }
+.t-body { font-weight: 600; font-size: 14.5px; letter-spacing: .01em; }
+.t-body small { margin-left: 8px; font-weight: 500; font-size: 12px; color: var(--cream-3); }
+.t-meta { font-size: 12.5px; color: var(--cream-3); }
+.t-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--cream-2); }
+.t-num { font-family: var(--font-latin); font-size: 26px; letter-spacing: .02em; }
+.t-num small { font-size: 17px; color: var(--cream-3); }
+
+/* ---------- D 组件 ---------- */
+.comp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.comp {
+  min-width: 0; display: flex; flex-direction: column; gap: 14px;
+  padding: 20px; border-radius: 20px; background: rgba(10, 10, 14, .45); border: 1px solid var(--line);
+}
+.comp h5 { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--cream-3); line-height: 1.4; }
+.comp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.comp-row-wave { flex-wrap: nowrap; gap: 4px; justify-content: space-between; }
+.comp-wave .wave { height: 28px; }
+.comp .mini { width: 100%; }
+.comp .cover-badge { left: auto; }
+.comp-note { margin-top: auto; font-size: 12px; line-height: 1.85; color: var(--cream-3); text-wrap: pretty; }
+.comp-note code { font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace; font-size: 11px; color: var(--cream-2); }
+.btn-ghost-demo {
+  display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 22px;
+  border-radius: 999px; border: 1px solid var(--line-2); background: rgba(245, 239, 228, .06);
+  font-size: 14px; font-weight: 600; letter-spacing: .03em; color: var(--cream); white-space: nowrap;
+}
+.demo-tracks { margin: 0; }
+.demo-tracks .track-end button { display: none; }
+.radius-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.radius-demo { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.radius-demo i {
+  width: 62px; height: 54px; display: grid; place-items: center; border-radius: var(--r);
+  background: linear-gradient(140deg, rgba(255, 107, 61, .32), rgba(255, 107, 61, .08));
+  border: 1px solid rgba(255, 107, 61, .45);
+  font-family: var(--font-latin); font-style: normal; font-size: 19px; color: var(--cream); line-height: 1;
+}
+.radius-demo small { font-size: 10.5px; line-height: 1.45; color: var(--cream-3); text-align: center; }
+
+/* ---------- E 图标 ---------- */
+.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.icon-grid span {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 4px 11px; border-radius: 14px;
+  background: rgba(10, 10, 14, .45); border: 1px solid var(--line); color: var(--cream);
+}
+.icon-grid small { font-size: 10.5px; line-height: 1.2; color: var(--cream-3); }
+
+/* ---------- F PWA 约定 ---------- */
+.spec-list li {
+  display: grid; grid-template-columns: 108px 1fr; gap: 14px;
+  padding: 12px 0; border-bottom: 1px dashed var(--line);
+  font-size: 13px; line-height: 1.85; color: var(--cream-2); text-wrap: pretty;
+}
+.spec-list li:first-child { padding-top: 0; }
+.spec-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.spec-list b { font-weight: 600; letter-spacing: .02em; color: var(--cream); line-height: 1.85; }
+.spec-list code {
+  padding: 1px 5px; border-radius: 5px;
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace; font-size: 11.5px;
+  color: var(--gold); background: rgba(244, 197, 106, .08);
+}
+
+/* ---------- 页脚 ---------- */
+.board-foot {
+  max-width: 1460px; margin: 0 auto; padding: 28px 32px 46px;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  border-top: 1px solid var(--line); font-size: 12.5px; color: var(--cream-3);
+}
+.board-foot div { display: flex; align-items: center; gap: 8px; }
+.board-foot b { font-family: var(--font-serif); letter-spacing: .08em; color: var(--cream-2); font-weight: 700; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1180px) {
+  .spec-wrap { grid-template-columns: 1fr; }
+  .comp-grid { grid-template-columns: repeat(2, 1fr); }
+  .ideas { grid-template-columns: 1fr; }
+  .board-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+@media (max-width: 760px) {
+  .swatches { grid-template-columns: repeat(2, 1fr); }
+  .comp-grid { grid-template-columns: 1fr; }
+  .icon-grid { grid-template-columns: repeat(4, 1fr); }
+  .type-row { grid-template-columns: 1fr; gap: 4px; }
+  .spec-list li { grid-template-columns: 1fr; gap: 2px; }
+  .spec-card { padding: 22px 18px; }
+}

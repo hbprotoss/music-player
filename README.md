@@ -1,0 +1,158 @@
+# 拾音 SHIYIN · PWA 音乐播放器
+
+> 把喜欢的声音，捡回来。
+
+| 阶段 | 位置 |
+| --- | --- |
+| 前端应用（Vue 3 + Vite + TypeScript + vite-plugin-pwa，移动端优先） | 仓库根目录 `src/` |
+| 界面设计稿 v0.2（静态展板：移动端 8 屏 / 桌面端 2 屏 / 设计规范） | [`design/index.html`](design/index.html)，浏览器直接打开 |
+
+## 运行
+
+```bash
+npm install
+npm run dev       # 开发：http://localhost:5173（已开 host，手机可连同一局域网访问；开发模式不启用 Service Worker）
+npm run build     # 类型检查（应用 + Service Worker）+ 构建到 dist/（含 manifest 与 sw.js）
+npm run preview   # 预览构建产物：http://localhost:4173（PWA / 离线能力在这里验证）
+npm run typecheck # 只做类型检查
+```
+
+无需后端。曲库、专辑封面、音源都是占位内容，见下文「占位素材与生成脚本」。
+
+## 已实现的页面
+
+| 路由 | 页面 | 内容 |
+| --- | --- | --- |
+| `/` | 首页 | 按时段问候 + 日期；心情胶囊切换「为你精选」；「继续聆听」横滑卡片（可播放 / 进入歌单）；底部常驻迷你播放器 + 三页签 |
+| `/library` | 音乐库 | 全部 / 歌曲 / 专辑 / 歌手 / 歌单 五种视图；排序（最近添加 / 歌名 / 时长）；点歌手筛选其歌曲；右上角外观切换（深色「夜幕」/ 浅色「晨雾」） |
+| `/search` | 搜索 | 实时搜索歌曲、专辑、歌单并高亮关键词；历史搜索（写入本地存储、可清空）；热搜榜；猜你想听；无结果时的引导 |
+| `/playlist/:id`、`/album/:id` | 歌单 / 专辑详情 | 取封面主色的沉浸头图；播放全部 / 随机播放 / 下载（整张列表写入离线缓存，可取消）/ 收藏；曲目列表，正在播放的曲目以赤陶 / 落日橘标题与均衡器标记 |
+| `/now-playing` | 正在播放 | 专辑环境光 + 黑胶（随播放状态转停）；波形进度条（点击、拖动、键盘左右键）；播放 / 暂停 / 上一首 / 下一首 / 随机 / 循环；喜欢；歌词、定时、分享、队列工具条；同步系统 Media Session |
+| `/now-playing?sheet=queue` | 播放队列 | 从底部升起的抽屉：当前曲目置顶；「接下来播放」可点选切换；编辑模式可移除；随机开关；「自动播放相似歌曲」开关 |
+| `/lyrics` | 歌词 | 按播放进度自动定位当前句并滚动居中；当前句放大加下划线；点击任意一句跳转到该句；保留精简控制条与波形 |
+| `/splash` | 启动页 | 新会话冷启动打开首页时先展示约 1.5 秒的品牌启动页，之后自动进入首页 |
+
+所有页面共用同一份播放状态：在音乐库、搜索结果或歌单里点歌只会切换底部迷你播放器；迷你播放器向上滑出正在播放页，正在播放再向上推出歌词页。
+
+## PWA 能力
+
+- **Web App Manifest**（`vite-plugin-pwa` 生成 `manifest.webmanifest`）：名称「拾音 SHIYIN / 拾音」，`display: standalone`，`start_url` 与 `scope` 为相对路径 `./`（可挂在任意子路径下），`theme_color` / `background_color` `#0C0C10`，图标 192 / 512 / 512 maskable，两个快捷方式（搜索、音乐库 → `./#/search`、`./#/library`）。另在 `index.html` 头部提供 iOS 的 `apple-touch-icon` 与 `apple-mobile-web-app-*` meta。
+- **Service Worker**（`src/sw.ts`，`injectManifest` 策略）：
+  - **预缓存应用外壳**（约 1 MB）：`index.html`、入口 JS / CSS、manifest、图标、favicon、8 张 512 px 锁屏封面。首次访问后完全离线可打开。
+  - **字体分片走运行时缓存**（`shiyin-fonts-v1`，CacheFirst）：思源宋体 / 思源黑体按 `unicode-range` 拆成很多小片，只缓存实际用到的字；不把它们放进预缓存，避免首次安装下载 20 MB 字体。
+  - **音源走运行时缓存**（`shiyin-media-v1`）：`<audio>` 会带 `Range` 请求，Service Worker 首次遇到某首歌时不带 Range 拉完整文件存进缓存，之后包括离线在内都从整首响应里切出 `206 Partial Content` 返回。
+  - 新版本 `skipWaiting` + `clientsClaim`，配合 `registerType: 'autoUpdate'`：部署新构建后，用户再次打开即自动切到新版本。
+- **离线行为**：打开过的页面、用过的字体、播放过的歌和「下载」过的整张歌单 / 专辑离线都能用；离线播放没缓存过的歌会提示「音频加载失败，请稍后重试」并停在暂停态。
+- 验证 PWA 请用 `npm run build && npm run preview`（`npm run dev` 不注册 Service Worker）。
+
+## 音频与 Media Session
+
+- **真实播放**：用单例 `HTMLAudioElement` 播放 `src/assets/audio/<track-id>.mp3`，进度、时长都以音频元素为准（元数据加载前用曲库时长兜底）。播放到结尾按「列表循环 / 单曲循环 / 不循环 + 随机」自动切歌；进度每 3 秒落盘，刷新或重开后恢复曲目与进度，默认保持暂停不自动出声，点播放从原位置继续。
+- **占位音源**：25 首 MP3 不是真实歌曲，而是按每首歌的封面风格 / 时长 / 标签用脚本合成的氛围音乐（铺底和弦、贝斯、琶音、轻打击，以及海浪、雨声、黑胶底噪；每首时长与 `src/data/catalog.ts` 一致，带 ID3 标题 / 歌手 / 专辑，48 kbps 单声道，共约 31 MB）。换成真实音源时，把文件按 `<track-id>.mp3` 放进 `src/assets/audio/` 重新构建即可；播放页封面角标如实写着「示例音源 · MP3」。
+- **Media Session**：同步锁屏 / 通知栏 / 系统媒体面板——
+  - 元数据：标题、歌手、专辑、512 × 512 封面（`src/assets/artwork/*.png`，由设计稿里的 8 张矢量封面导出）；
+  - 状态：`playbackState`（playing / paused）与 `setPositionState`（进度每秒刷新一次）；
+  - 指令：`play`、`pause`、`stop`、`previoustrack`、`nexttrack`、`seekto`、`seekbackward`、`seekforward` 全部接到播放器动作。
+- 离开页面后继续播放、锁屏控制是否可见取决于浏览器 / 系统的媒体策略。
+
+## 交互与状态说明
+
+- **本地持久化**（`localStorage`）：当前队列、曲目下标与播放进度、随机 / 循环模式、来源标签、喜欢、歌单/专辑收藏、主题、历史搜索；刷新或重新打开后恢复。
+- **主题**：首屏绘制前由 `index.html` 头部内联脚本确定 —— 已保存的选择优先，否则跟随系统 `prefers-color-scheme`；在「音乐库」右上角太阳 / 月亮按钮切换并记住。`?theme=light`、`?theme=dark` 只做预览覆盖，不写入存储。
+- **路由**：hash 路由 + 相对资源路径（`base: './'`），构建产物放在任意静态目录 / 子路径下都能用；Service Worker、manifest、图标路径同样相对。深链如 `/#/now-playing`、`/#/lyrics` 关闭时若无应用内历史会回退到首页（歌词回退到播放页）。
+- **桌面浏览器**（宽度 ≥ 760px）：应用收进与设计稿一致的手机外框（406px 宽，高度 `min(860px, 视口高 - 48px)`）居中展示；手机上全屏铺满，适配 `env(safe-area-inset-*)`。
+- **字体**：思源宋体 / 思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Instrument Serif、Manrope（`src/assets/fonts`）。
+- **占位交互**（点了只弹轻提示）：新建歌单（＋）、定时关闭、分享、更多菜单；歌词页的「译」标记与队列抽屉的「自动播放相似歌曲」开关目前只是界面状态。
+
+## 占位素材与生成脚本
+
+| 内容 | 位置 | 重新生成 |
+| --- | --- | --- |
+| 曲库数据（8 张专辑 / 25 首歌 / 8 个歌单 / 热搜 / 4 首完整歌词） | `src/data/catalog.ts` | 手动编辑 |
+| 专辑封面插画（矢量，内联在 `index.html` 的 SVG 精灵里） | `index.html` | 设计稿原样 |
+| 占位音源（25 首 MP3，约 31 MB） | `src/assets/audio/<track-id>.mp3` | `uv run --quiet --with numpy python scripts/make_audio.py [track-id …]`（需要 PATH 里有带 libmp3lame 的 `ffmpeg`；曲目信息从 `catalog.ts` 读取） |
+| 锁屏 / 通知栏封面（512 px PNG） | `src/assets/artwork/<art>.png` | `node scripts/make-artwork.mjs`（用本机 Chrome / Edge 无头渲染 `index.html` 里的 `#art-*`，可用 `CHROME_PATH` 指定浏览器） |
+| PWA 图标（192 / 512 / maskable 512 / apple-touch 180） | `public/icons/`、`public/apple-touch-icon.png` | `uv run --quiet --with pillow python scripts/make_icons.py` |
+
+音频脚本按封面风格（`art`）选择编曲预设并可复现（以曲目 id 作随机种子）；封面 PNG 与图标都由仓库内图形生成，无外部素材。
+
+## 目录结构
+
+```
+index.html                # 入口：SVG 精灵（图标 / 品牌标 / 8 张专辑封面）+ 首屏主题同步脚本
+vite.config.ts            # base './'、Vue、VitePWA（injectManifest + manifest + 图标 / 快捷方式）
+tsconfig.json             # 应用类型配置（不含 sw.ts）
+tsconfig.sw.json          # Service Worker 类型配置（WebWorker lib）
+src/
+├── main.ts               # 创建应用、引入字体与样式、初始化播放器与 Media Session、注册 Service Worker
+├── sw.ts                 # Service Worker：预缓存外壳；字体 / 音源运行时缓存；音源 Range 切片
+├── App.vue               # 手机外框 + 页面切换过渡（升起 / 退场 / 淡入淡出）+ 轻提示
+├── router.ts             # 路由与冷启动启动页守卫
+├── views/                # HomeView / LibraryView / SearchView / CollectionView / NowPlayingView / LyricsView / SplashView
+├── components/           # AppIcon、AlbumArt、Cover、EqBars、WaveBar、TrackRow、MiniPlayer、TabBar、AppDock、QueueSheet、Highlight
+├── stores/
+│   ├── player.ts         # 真实 <audio> 播放、队列 / 循环 / 随机、喜欢与收藏、持久化、Media Session 同步
+│   ├── ui.ts             # 主题切换、轻提示
+│   └── search.ts         # 搜索历史
+├── data/
+│   ├── catalog.ts        # 示例曲库：8 张专辑 / 25 首歌曲 / 8 个歌单 / 热搜 / 歌词
+│   └── media.ts          # 音源与锁屏封面 URL 映射（import.meta.glob）
+├── lib/                  # 时间格式化、本地存储、Media Session 封装、离线音频缓存（下载 / 取消下载）
+├── assets/
+│   ├── audio/            # 占位音源 MP3（运行时缓存）
+│   ├── artwork/          # 锁屏封面 PNG（预缓存）
+│   └── fonts/            # Instrument Serif / Manrope（woff2）
+├── styles/
+│   ├── tokens.css        # 深色「夜幕」设计令牌（字体栈、颜色、缓动）
+│   ├── base.css          # 重置、应用外框、屏幕通用组件（与设计稿类名一致）
+│   ├── screens.css       # 各界面样式
+│   ├── light.css         # 浅色「晨雾」令牌与组件覆写
+│   ├── app.css           # 页面过渡、队列抽屉过渡、音乐库列表、搜索结果、轻提示
+│   └── fonts.css         # 内置拉丁字体 @font-face
+└── composables/          # useOverlay（关闭叠加层 / 二级页）
+public/
+├── favicon.svg
+├── icons/                # PWA 图标（192 / 512 / maskable 512）
+└── apple-touch-icon.png
+scripts/
+├── make_audio.py         # 合成占位音源
+├── make_artwork.mjs      # 导出锁屏封面 PNG
+└── make_icons.py         # 生成 PWA 图标
+design/                   # 界面设计稿 v0.2（静态展板，保留作设计参考）
+```
+
+## 尚未实现 / 下一步
+
+1. **桌面端布局**：设计稿里的两块 1440 × 900 布局（桌面首页、沉浸歌词）尚未实现，目前宽屏下以手机外框展示。
+2. **占位功能**：新建歌单、定时关闭、分享、更多菜单；歌词翻译（「译」）；「自动播放相似歌曲」开关的实际行为；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
+3. **PWA 细节**：应用内安装引导、更新提示（目前静默自动更新）等尚未做。
+
+## 界面设计稿（design/）
+
+`design/index.html` 是 v0.2 静态展板，无需构建、无外部依赖：
+
+- **移动端 08**：首页 / 音乐库 / 搜索 / 正在播放 / 歌词 / 歌单详情 / 播放队列 / 启动页（基准 390 × 844）
+- **桌面端 02**：桌面端首页 / 桌面端沉浸歌词（基准 1440 × 900）
+- **设计规范 01**：设计理念、双主题色彩、字体层级、核心组件、图标、PWA 与动效约定
+
+右上角「深色 / 浅色」开关可切换整套展板；`?theme=light`、`#desktop`、`#spec` 可直接打开对应视图。
+
+### 设计令牌
+
+**深色主题 · 夜幕 Nightfall**
+
+| 项目 | 取值 |
+| --- | --- |
+| 背景 | 夜幕 0 `#070709` / 夜幕 1 `#0C0C10` / 夜幕 2 `#131318` / 夜幕 3 `#1A1A21` |
+| 文字 | 奶油白 `#F5EFE4`（100% / 66% / 43% / 25%） |
+| 主色 | 落日橘 `#FF6B3D`；点缀 琥珀金 `#FFB23E` |
+
+**浅色主题 · 晨雾 Morning Mist**
+
+| 项目 | 取值 |
+| --- | --- |
+| 背景 | 晨雾 0 `#E4EAE8` / 晨雾 1 `#F2F5F3` / 瓷白 `#FFFFFF` / 晨雾 2 `#E7EDEA` |
+| 文字 | 墨青 `#15211E`（100% / 68% / 48% / 28%） |
+| 主色 | 落日橘 `#FF6B3D` 仅作填充；文字与图标改用赤陶 `#B83C0B`，填充上的文字用暖白 `#FFF9F3` |
+
+**通用**：标题 Noto Serif SC 700–900；界面 Manrope + Noto Sans SC；数字与英文点缀 Instrument Serif；封面 28 / 卡片 20–22 / 列表封面 13 / 胶囊 999，8pt 网格；热区 ≥ 44 × 44。

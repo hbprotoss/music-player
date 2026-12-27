@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拾音 SHIYIN · 音乐播放器界面设计稿 v0.2 · 夜幕 / 晨雾</title>
+<meta name="theme-color" content="#09090B" id="themeColor">
+<script>
+/* 首屏前同步主题（?theme= / #light / 本地存储），避免已保存浅色主题时先闪一下深色 */
+(function () {
+  var t = 'dark';
+  try {
+    var q = new URLSearchParams(location.search).get('theme');
+    var saved = localStorage.getItem('shiyin-theme');
+    if (q === 'light' || q === 'dark') t = q;
+    else if (saved === 'light') t = 'light';
+    if (location.hash === '#light') t = 'light';
+  } catch (err) { /* 忽略 */ }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/desktop.css">
+<link rel="stylesheet" href="css/spec.css">
+<link rel="stylesheet" href="css/light.css">
+</head>
+<body>
+
+<!-- ============================================================
+     SVG SPRITE · 图标 / 品牌标 / 专辑封面
+     ============================================================ -->
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+  <!-- 品牌标：四根声波柱 -->
+  <symbol id="logo-bars" viewBox="0 0 40 40">
+    <rect x="7.5" y="15" width="4" height="10" rx="2" fill="currentColor"/>
+    <rect x="14.5" y="9.5" width="4" height="21" rx="2" fill="currentColor"/>
+    <rect x="21.5" y="12.5" width="4" height="15" rx="2" fill="currentColor"/>
+    <rect x="28.5" y="16.5" width="4" height="7" rx="2" fill="currentColor"/>
+  </symbol>
+
+  <!-- 状态栏图标组 -->
+  <symbol id="sb-status" viewBox="0 0 72 14">
+    <rect x="0" y="9" width="2.8" height="5" rx="1" fill="currentColor"/>
+    <rect x="4" y="6.6" width="2.8" height="7.4" rx="1" fill="currentColor"/>
+    <rect x="8" y="4.2" width="2.8" height="9.8" rx="1" fill="currentColor"/>
+    <rect x="12" y="1.6" width="2.8" height="12.4" rx="1" fill="currentColor"/>
+    <path d="M22.8 6.4a12.6 12.6 0 0 1 18.4 0M25.8 9a8.4 8.4 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="32" cy="11.6" r="1.7" fill="currentColor"/>
+    <rect x="47" y="1.3" width="22" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/>
+    <rect x="49" y="3.3" width="15.5" height="7.6" rx="1.8" fill="currentColor"/>
+    <rect x="70.3" y="4.9" width="1.8" height="4.4" rx=".9" fill="currentColor" opacity=".45"/>
+  </symbol>
+
+  <!-- 线性图标 24×24 -->
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.4 12 4l8 6.4V19a1.6 1.6 0 0 1-1.6 1.6h-3.9v-5.7H9.5v5.7H5.6A1.6 1.6 0 0 1 4 19z"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.4"/><path d="M6.3 9.3a6.2 6.2 0 0 1 3.1-3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="m16 16 4.4 4.4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.86l10.8-6.4a1 1 0 0 0 0-1.72L9.52 4.74A1 1 0 0 0 8 5.6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.6" y="4.8" width="3.9" height="14.4" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.5" y="4.8" width="3.9" height="14.4" rx="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6.4 5.5v13" stroke-width="2"/><path d="M18.7 6.3v11.4a.8.8 0 0 1-1.25.66l-8.6-5.7a.8.8 0 0 1 0-1.32l8.6-5.7a.8.8 0 0 1 1.25.66z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.3 6.3v11.4a.8.8 0 0 0 1.25.66l8.6-5.7a.8.8 0 0 0 0-1.32l-8.6-5.7A.8.8 0 0 0 5.3 6.3z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M17.6 5.5v13" stroke-width="2"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h2.8c1.7 0 2.8.7 3.8 2.1l3.8 5.8c1 1.4 2.1 2.1 3.8 2.1h2.8"/><path d="M3.5 17h2.8c1.7 0 2.8-.7 3.8-2.1l3.8-5.8c1-1.4 2.1-2.1 3.8-2.1h2.8"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17.2 3.6 20 6.4l-2.8 2.8"/><path d="M4 11.2V9.8a3.4 3.4 0 0 1 3.4-3.4H20"/><path d="M6.8 20.4 4 17.6l2.8-2.8"/><path d="M20 12.8v1.4a3.4 3.4 0 0 1-3.4 3.4H4"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 7.8 3.1c0 5.9-7.8 10.5-7.8 10.5z"/></symbol>
+  <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 7.8 3.1c0 5.9-7.8 10.5-7.8 10.5z" fill="currentColor"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9.2 6 6 6-6"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m14.6 5.4-6.6 6.6 6.6 6.6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9.4 5.4 6.6 6.6-6.6 6.6"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8h-6.8l-4.4 3.4v-3.4H4.5a1.8 1.8 0 0 1-1.8-1.8V7.3a1.8 1.8 0 0 1 1.8-1.8z"/><path d="M7.4 9.6h9.2M7.4 12.8h5.6"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h11.5M4 11.5h11.5M4 16.5h6.5"/><path d="M16.2 13.4v6.4a.6.6 0 0 0 .93.5l4.4-3.2a.6.6 0 0 0 0-1l-4.4-3.2a.6.6 0 0 0-.93.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.6"/><path d="M12 9.2V13l2.6 1.8M9.6 2.8h4.8"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.8V3.8m0 0L8.2 7.6M12 3.8l3.8 3.8"/><path d="M5.2 12.6v5.6a2 2 0 0 0 2 2h9.6a2 2 0 0 0 2-2v-5.6"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4.6 15.2V12a7.4 7.4 0 0 1 14.8 0v3.2"/><rect x="3.6" y="13.4" width="4.2" height="6.4" rx="2"/><rect x="16.2" y="13.4" width="4.2" height="6.4" rx="2"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.6h2.9L11.4 6v12l-4.5-3.6H4a1.4 1.4 0 0 1-1.4-1.4v-2A1.4 1.4 0 0 1 4 9.6z"/><path d="M15.2 9.4a4 4 0 0 1 0 5.2M18 6.8a7.8 7.8 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.6h14"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15m0 0-5.4-5.4M19.5 12l-5.4 5.4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.2 16.6h11.6l-1.3-2.2V10a4.5 4.5 0 1 0-9 0v4.4z"/><path d="M10 19.6a2.1 2.1 0 0 0 4 0"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M8 9.5h8M8 14.5h8" stroke-width="2.2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.6c.55 4.4 2.4 6.25 6.8 6.8-4.4.55-6.25 2.4-6.8 6.8-.55-4.4-2.4-6.25-6.8-6.8 4.4-.55 6.25-2.4 6.8-6.8z" fill="currentColor" stroke="none"/><path d="M18.4 14.6c.28 2.2 1.2 3.12 3.4 3.4-2.2.28-3.12 1.2-3.4 3.4-.28-2.2-1.2-3.12-3.4-3.4 2.2-.28 3.12-1.2 3.4-3.4z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.3L4.5 8.8"/><path d="M4.5 4.6v4.2h4.2M12 8.4V12l2.6 1.7"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.2" width="6" height="10.6" rx="3"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.2M8.8 20.8h6.4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7M6.5 6.5l.9 12.6a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12.6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5"/></symbol>
+
+  <!-- ================= 专辑封面（300×300 矢量插画） ================= -->
+  <!-- 月相 / 凌晨两点的海 -->
+  <symbol id="art-night" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-night-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1030"/><stop offset=".55" stop-color="#24265C"/><stop offset="1" stop-color="#5C3B7E"/></linearGradient>
+      <linearGradient id="g-night-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161C4A"/><stop offset="1" stop-color="#060918"/></linearGradient>
+      <radialGradient id="g-night-moon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#FFF8E6"/><stop offset="1" stop-color="#FFD592"/></radialGradient>
+      <mask id="m-night-moon"><rect width="300" height="300" fill="#fff"/><circle cx="222" cy="94" r="54" fill="#000"/></mask>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-night-sky)"/>
+    <g fill="#F5EFE4">
+      <circle cx="40" cy="46" r="1.5" opacity=".8"/><circle cx="78" cy="74" r="1.1" opacity=".6"/><circle cx="122" cy="36" r="1.3" opacity=".75"/>
+      <circle cx="266" cy="40" r="1.4" opacity=".8"/><circle cx="248" cy="150" r="1.1" opacity=".55"/><circle cx="28" cy="112" r="1.1" opacity=".6"/>
+      <circle cx="152" cy="92" r="1" opacity=".55"/><circle cx="96" cy="132" r="1.2" opacity=".65"/><circle cx="66" cy="164" r="1" opacity=".5"/>
+    </g>
+    <circle cx="192" cy="112" r="92" fill="#FFE2B0" opacity=".08"/>
+    <circle cx="192" cy="112" r="58" fill="url(#g-night-moon)" mask="url(#m-night-moon)"/>
+    <rect y="186" width="300" height="114" fill="url(#g-night-sea)"/>
+    <rect y="185" width="300" height="2.5" fill="#FFD79A" opacity=".4"/>
+    <g fill="#FFD79A">
+      <rect x="162" y="197" width="64" height="4" rx="2" opacity=".6"/>
+      <rect x="172" y="209" width="44" height="4" rx="2" opacity=".48"/>
+      <rect x="180" y="221" width="28" height="4" rx="2" opacity=".36"/>
+      <rect x="186" y="233" width="16" height="3.5" rx="1.75" opacity=".26"/>
+    </g>
+    <path d="M-10 216c30-10 50 10 80 0s50 10 80 0 50 10 80 0 50 10 80 0 40 6 60 0" fill="none" stroke="#8FA0FF" stroke-width="1.6" opacity=".34"/>
+    <path d="M-10 246c30-10 50 10 80 0s50 10 80 0 50 10 80 0 50 10 80 0 40 6 60 0" fill="none" stroke="#8FA0FF" stroke-width="1.6" opacity=".2"/>
+    <path d="M0 264c40-14 70 10 110 0s70 10 110 0 60 6 80 0v36H0z" fill="#050714" opacity=".85"/>
+  </symbol>
+
+  <!-- 落日大道 -->
+  <symbol id="art-dusk" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFA152"/><stop offset=".42" stop-color="#FF6161"/><stop offset="1" stop-color="#6A1D68"/></linearGradient>
+      <linearGradient id="g-dusk-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF2BC"/><stop offset="1" stop-color="#FF7E45"/></linearGradient>
+      <mask id="m-dusk-sun"><rect width="300" height="300" fill="#fff"/><rect x="40" y="158" width="220" height="6" fill="#000"/><rect x="40" y="172" width="220" height="9" fill="#000"/><rect x="40" y="188" width="220" height="12" fill="#000"/></mask>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-dusk)"/>
+    <circle cx="150" cy="150" r="86" fill="url(#g-dusk-sun)" mask="url(#m-dusk-sun)"/>
+    <path d="M0 236c40-24 76-30 118-10 34 16 64 8 98-10 30-16 60-10 84 8v76H0z" fill="#3C0F40"/>
+    <path d="M0 268c50-18 90-4 140-8s110-24 160-6v46H0z" fill="#1E0824"/>
+    <g fill="none" stroke="#2B0B30" stroke-width="2.2" stroke-linecap="round">
+      <path d="M64 86c4-5 9-5 12 0 3-5 8-5 12 0"/><path d="M214 62c3-4 7-4 9.5 0 2.5-4 6.5-4 9.5 0"/>
+    </g>
+  </symbol>
+
+  <!-- 潮汐来信 -->
+  <symbol id="art-tide" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-tide" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06313B"/><stop offset=".55" stop-color="#0D5259"/><stop offset="1" stop-color="#18978B"/></linearGradient>
+      <clipPath id="c-tide"><rect width="300" height="300"/></clipPath>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-tide)"/>
+    <g clip-path="url(#c-tide)" fill="none" stroke="#A7F3E4">
+      <circle cx="196" cy="104" r="34" stroke-width="2.6" opacity=".9"/>
+      <circle cx="196" cy="104" r="58" stroke-width="2.2" opacity=".62"/>
+      <circle cx="196" cy="104" r="82" stroke-width="1.9" opacity=".44"/>
+      <circle cx="196" cy="104" r="106" stroke-width="1.7" opacity=".3"/>
+      <circle cx="196" cy="104" r="130" stroke-width="1.5" opacity=".18"/>
+    </g>
+    <circle cx="196" cy="104" r="12" fill="#F5EFE4"/>
+    <circle cx="54" cy="56" r="7" fill="#FFB84D"/>
+    <g fill="none" stroke="#F5EFE4" stroke-linecap="round">
+      <path d="M-10 214c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="3" opacity=".85"/>
+      <path d="M-10 244c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="2.4" opacity=".5"/>
+      <path d="M-10 274c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="2" opacity=".28"/>
+    </g>
+    <path d="M0 256c36-22 72-22 108 0s72 22 108 0 60-18 84-6v50H0z" fill="#04222A" opacity=".55"/>
+  </symbol>
+
+  <!-- 青柠 -->
+  <symbol id="art-lime" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DBF772"/><stop offset="1" stop-color="#9FDD3F"/></linearGradient>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-lime)"/>
+    <path d="M0 32h98M0 48h58" stroke="#11150B" stroke-width="6"/>
+    <circle cx="224" cy="84" r="46" fill="none" stroke="#11150B" stroke-width="10"/>
+    <circle cx="224" cy="84" r="15" fill="#11150B"/>
+    <text x="24" y="256" font-family="'Noto Serif SC','Songti SC','SimSun',serif" font-weight="900" font-size="196" fill="#11150B">青</text>
+  </symbol>
+
+  <!-- 玫瑰色噪音 -->
+  <symbol id="art-rose" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-rose" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD9D0"/><stop offset=".5" stop-color="#F38E95"/><stop offset="1" stop-color="#B63E5E"/></linearGradient>
+      <clipPath id="c-rose"><rect width="300" height="300"/></clipPath>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-rose)"/>
+    <g clip-path="url(#c-rose)">
+      <circle cx="222" cy="230" r="132" fill="#7C1D3E" opacity=".9"/>
+      <ellipse cx="126" cy="116" rx="84" ry="112" fill="#FFE9E2" opacity=".58" transform="rotate(-28 126 116)"/>
+      <ellipse cx="152" cy="140" rx="62" ry="96" fill="#FFF6F1" opacity=".5" transform="rotate(24 152 140)"/>
+      <ellipse cx="112" cy="152" rx="38" ry="72" fill="#8E2445" opacity=".72" transform="rotate(-58 112 152)"/>
+      <g stroke="#FFF3EE" stroke-width="1" opacity=".32">
+        <path d="M-20 250 210 -10M-20 282 250 -10M-20 314 290 -10M-20 218 170 -10"/>
+      </g>
+      <circle cx="56" cy="60" r="10" fill="#FFF3EE"/>
+    </g>
+  </symbol>
+
+  <!-- 雾中风景 -->
+  <symbol id="art-mist" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-mist-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBD8DF"/><stop offset=".5" stop-color="#90A4B4"/><stop offset="1" stop-color="#3D5266"/></linearGradient>
+      <linearGradient id="g-mist-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5EFE4" stop-opacity="0"/><stop offset=".5" stop-color="#F5EFE4" stop-opacity=".42"/><stop offset="1" stop-color="#F5EFE4" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-mist-sky)"/>
+    <circle cx="212" cy="84" r="30" fill="#FFF6E8" opacity=".92"/>
+    <path d="M64 98c4-5 9-5 12 0 3-5 8-5 12 0" fill="none" stroke="#33485C" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M0 196 62 132l38 36 54-70 64 74 36-30 46 40v88H0z" fill="#6E8699" opacity=".78"/>
+    <rect y="184" width="300" height="44" fill="url(#g-mist-fog)"/>
+    <path d="M0 232 70 172l44 40 50-52 62 66 40-26 34 28v72H0z" fill="#4A6379"/>
+    <rect y="216" width="300" height="36" fill="url(#g-mist-fog)" opacity=".7"/>
+    <path d="M0 264c50-26 90-20 140-6s100 6 160-10v52H0z" fill="#22364A"/>
+  </symbol>
+
+  <!-- 琥珀 -->
+  <symbol id="art-amber" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-amber-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C1E10"/><stop offset="1" stop-color="#120805"/></linearGradient>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-amber-bg)"/>
+    <circle cx="56" cy="56" r="9" fill="#F2B45A"/>
+    <circle cx="246" cy="42" r="3" fill="#F2B45A" opacity=".7"/>
+    <path d="M26 300V176a124 124 0 0 1 248 0v124z" fill="#8A4A1E"/>
+    <path d="M66 300V184a84 84 0 0 1 168 0v116z" fill="#C77A2E"/>
+    <path d="M104 300V192a46 46 0 0 1 92 0v108z" fill="#F2B45A"/>
+    <circle cx="150" cy="204" r="20" fill="#FFE9C4"/>
+  </symbol>
+
+  <!-- 霓虹动物园 -->
+  <symbol id="art-neon" viewBox="0 0 300 300">
+    <defs>
+      <linearGradient id="g-neon-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140A3A"/><stop offset=".55" stop-color="#3B1B86"/><stop offset=".72" stop-color="#A128B8"/><stop offset="1" stop-color="#1B0B3F"/></linearGradient>
+      <linearGradient id="g-neon-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE07A"/><stop offset=".5" stop-color="#FF7AB8"/><stop offset="1" stop-color="#C13BFF"/></linearGradient>
+      <mask id="m-neon-sun"><rect width="300" height="300" fill="#fff"/><rect x="60" y="142" width="180" height="4" fill="#000"/><rect x="60" y="152" width="180" height="6" fill="#000"/><rect x="60" y="164" width="180" height="8" fill="#000"/><rect x="60" y="178" width="180" height="10" fill="#000"/><rect x="60" y="194" width="180" height="12" fill="#000"/></mask>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-neon-bg)"/>
+    <circle cx="150" cy="138" r="66" fill="url(#g-neon-sun)" mask="url(#m-neon-sun)"/>
+    <circle cx="64" cy="76" r="24" fill="none" stroke="#6EF3FF" stroke-width="3" opacity=".9"/>
+    <path d="M244 60h12M250 54v12" stroke="#6EF3FF" stroke-width="3" stroke-linecap="round"/>
+    <rect y="212" width="300" height="88" fill="#0E0730"/>
+    <g stroke="#FF5FD2" stroke-width="1.6" opacity=".55">
+      <path d="M150 212 0 300M150 212 40 300M150 212 80 300M150 212 120 300M150 212 180 300M150 212 220 300M150 212 260 300M150 212 300 300"/>
+    </g>
+    <g stroke="#FF5FD2" stroke-width="1.6" opacity=".5">
+      <path d="M0 224h300M0 238h300M0 254h300M0 272h300M0 291h300"/>
+    </g>
+    <path d="M0 212h300" stroke="#7DF9FF" stroke-width="2"/>
+  </symbol>
+</svg>
+
+<!-- ============================================================
+     顶部导航
+     ============================================================ -->
+<header class="board-bar">
+  <a class="brand" href="#top" aria-label="拾音 设计稿">
+    <span class="logo-tile"><svg viewBox="0 0 40 40"><use href="#logo-bars"/></svg></span>
+    <span class="brand-text"><b>拾音</b><small>SHIYIN · PWA MUSIC PLAYER</small></span>
+  </a>
+  <nav class="board-tabs" role="tablist" aria-label="设计稿分区">
+    <button class="board-tab is-active" data-tab="mobile" role="tab" aria-selected="true">移动端 <span>08</span></button>
+    <button class="board-tab" data-tab="desktop" role="tab" aria-selected="false">桌面端 <span>02</span></button>
+    <button class="board-tab" data-tab="spec" role="tab" aria-selected="false">设计规范 <span>01</span></button>
+  </nav>
+  <div class="board-right">
+    <div class="board-ver"><i></i>界面设计稿 v0.2 · <span id="themeLabel">深色主题 · 夜幕</span></div>
+    <div class="theme-switch" role="group" aria-label="切换主题">
+      <button class="theme-btn is-active" data-theme-set="dark" aria-pressed="true"><svg class="ic" width="14" height="14"><use href="#i-moon"/></svg>深色</button>
+      <button class="theme-btn" data-theme-set="light" aria-pressed="false"><svg class="ic" width="14" height="14"><use href="#i-sun"/></svg>浅色</button>
+    </div>
+  </div>
+</header>
+
+<main class="board" id="top">
+
+  <!-- 引言 -->
+  <section class="board-hero">
+    <div class="hero-copy">
+      <p class="eyebrow accent">PWA MUSIC PLAYER · 界面设计稿</p>
+      <h1>把喜欢的声音，<br><em>捡回来。</em></h1>
+      <p class="lede">「拾音」是一款移动端优先的 PWA 音乐播放器，提供「夜幕」深色与「晨雾」浅色两套主题。落日橘是两套主题共同的重音——在夜幕里它是发光的播放键，在晨雾中它是一枚印在纸上的赤陶。衬线标题、随专辑取色的环境光与波形进度条贯穿始终。</p>
+      <ul class="hero-tags">
+        <li>移动端优先</li><li>双主题 · 夜幕与晨雾</li><li>专辑取色</li><li>PWA Ready</li>
+      </ul>
+    </div>
+    <dl class="hero-sheet">
+      <div><dt>设计基准</dt><dd>390 × 844<small>移动端 · 含底部安全区</small></dd></div>
+      <div><dt>主题</dt><dd>夜幕<small>#0C0C10 深色</small>　/　晨雾<small>#F2F5F3 浅色</small></dd></div>
+      <div><dt>重音色</dt><dd><span class="swatch-dot" style="--c:#FF6B3D"></span>落日橘 #FF6B3D<small>浅色文字改用赤陶 #B83C0B</small></dd></div>
+      <div><dt>字体</dt><dd>Noto Serif SC<small>标题</small> · Manrope<small>界面</small><br>Instrument Serif<small>数字与英文点缀</small></dd></div>
+      <div><dt>图标</dt><dd>24px 线性图标<small>1.8px 描边 · 圆角端点</small></dd></div>
+    </dl>
+  </section>
+
+  <!-- ==========================================================
+       PANEL · 移动端
+       ========================================================== -->
+  <section class="panel is-active" data-panel="mobile" role="tabpanel">
+    <div class="panel-head">
+      <div><span class="panel-no">01</span><h2>移动端界面</h2><p>iPhone 15 / Android 基准尺寸 390 × 844，共 8 个关键界面。</p></div>
+      <p class="panel-hint">图例：<i class="lg lg-accent"></i>落日橘 = 主操作 / 播放中　<i class="lg lg-cream"></i>奶油白 = 主要文字</p>
+    </div>
+
+    <div class="screens-grid">
+
+      <!-- ============ 01 首页 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen home-screen" style="--a1:#FF7A45;--a2:#7C5CFC">
+            <div class="ambient" aria-hidden="true"></div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <main class="content home-content">
+              <div class="home-head">
+                <div>
+                  <p class="eyebrow">12月27日 · 周日</p>
+                  <h1 class="home-hello">晚上好，小满</h1>
+                </div>
+                <button class="avatar" aria-label="个人中心">满<span></span></button>
+              </div>
+              <div class="chips chips-scroll">
+                <button class="chip is-active">为你推荐</button>
+                <button class="chip">通勤</button>
+                <button class="chip">专注</button>
+                <button class="chip">深夜</button>
+                <button class="chip">雨天</button>
+              </div>
+
+              <section class="home-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title">继续聆听 <em class="it">Keep on</em></h3>
+                  <button class="sec-more">全部 <svg class="ic" width="14" height="14"><use href="#i-arrow-right"/></svg></button>
+                </div>
+                <div class="continue-row">
+                  <article class="continue-card">
+                    <div class="cover" style="--s:64px;--r:16px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                    <div class="continue-info">
+                      <p class="continue-kicker">歌单 · 深夜电台 Vol.12</p>
+                      <h4 class="continue-title">凌晨两点的海</h4>
+                      <div class="continue-bar"><i style="width:64%"></i></div>
+                      <p class="continue-meta">已听 64% · 剩余 2:16</p>
+                    </div>
+                    <span class="continue-play"><svg class="ic" width="13" height="13"><use href="#i-pause"/></svg></span>
+                  </article>
+                  <article class="continue-card">
+                    <div class="cover" style="--s:64px;--r:16px"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                    <div class="continue-info">
+                      <p class="continue-kicker">歌单 · 通勤耳机指南</p>
+                      <h4 class="continue-title">潮汐来信</h4>
+                      <div class="continue-bar"><i style="width:32%"></i></div>
+                      <p class="continue-meta">已听 32% · 共 18 首</p>
+                    </div>
+                    <span class="continue-play"><svg class="ic" width="13" height="13"><use href="#i-play"/></svg></span>
+                  </article>
+                </div>
+              </section>
+
+              <section class="home-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title">为你精选 <em class="it">For you</em></h3>
+                  <button class="sec-more">全部 12 <svg class="ic" width="14" height="14"><use href="#i-arrow-right"/></svg></button>
+                </div>
+                <div class="album-grid">
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                    <h4>潮汐来信</h4><p>南岸乐队 · 2025</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                    <h4>落日大道</h4><p>低空飞行 · 2024</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                    <h4>月相</h4><p>陈屿 · 2025</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-mist"/></svg></div>
+                    <h4>雾中风景</h4><p>岛屿来信 · 2024</p>
+                  </article>
+                </div>
+              </section>
+            </main>
+            <div class="dock">
+              <div class="mini">
+                <span class="mini-track"><i style="width:64%"></i></span>
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <button class="iconbtn mini-btn" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+                <button class="iconbtn mini-btn" aria-label="下一首"><svg class="ic" width="19" height="19"><use href="#i-next"/></svg></button>
+              </div>
+              <nav class="tabbar" aria-label="主导航">
+                <button class="tab is-active"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-home"/></svg></span><span>首页</span></button>
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-disc"/></svg></span><span>音乐库</span></button>
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-search"/></svg></span><span>搜索</span></button>
+              </nav>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>01</b><div><h3>首页 <em>Home</em></h3><p>问候语 + 心情筛选 + 「继续聆听」横滑卡片 + 编辑精选双列专辑，底部常驻迷你播放器。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 02 音乐库 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen lib-screen" style="--a1:#2FB8A6;--a2:#FF6B3D">
+            <div class="ambient" aria-hidden="true"></div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <main class="content lib-content">
+              <div class="page-head">
+                <div>
+                  <p class="eyebrow">LIBRARY</p>
+                  <h1 class="page-title">音乐库</h1>
+                </div>
+                <div class="page-actions">
+                  <button class="iconbtn round-40" aria-label="排序"><svg class="ic" width="19" height="19"><use href="#i-sort"/></svg></button>
+                  <button class="iconbtn round-40" aria-label="添加"><svg class="ic" width="19" height="19"><use href="#i-plus"/></svg></button>
+                </div>
+              </div>
+              <p class="lib-stats">128 首歌曲 <i>·</i> 12 张专辑 <i>·</i> 8 个歌单</p>
+
+              <div class="chips lib-chips">
+                <button class="chip chip-solid is-active">全部</button>
+                <button class="chip chip-solid">歌曲</button>
+                <button class="chip chip-solid">专辑</button>
+                <button class="chip chip-solid">歌手</button>
+                <button class="chip chip-solid">歌单</button>
+              </div>
+
+              <div class="list-head">
+                <p><b>全部歌曲</b><span>128</span></p>
+                <button>按最近添加 <svg class="ic" width="13" height="13"><use href="#i-chev-down"/></svg></button>
+              </div>
+
+              <ul class="track-list">
+                <li class="track is-playing">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                  <div class="track-text"><h4>凌晨两点的海 <span class="eq eq-xs"><i></i><i></i><i></i></span></h4><p>陈屿 · 月相</p></div>
+                  <div class="track-end"><span>3:58</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                  <div class="track-text"><h4>潮汐来信</h4><p>南岸乐队 · 潮汐来信</p></div>
+                  <div class="track-end"><span>4:12</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                  <div class="track-text"><h4>落日大道</h4><p>低空飞行 · 落日大道</p></div>
+                  <div class="track-end"><span>3:26</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-rose"/></svg></div>
+                  <div class="track-text"><h4>雨停之前</h4><p>苏晚 · 玫瑰色噪音</p></div>
+                  <div class="track-end"><span>4:05</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-mist"/></svg></div>
+                  <div class="track-text"><h4>雾中风景</h4><p>岛屿来信 · 雾中风景</p></div>
+                  <div class="track-end"><span>3:48</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-amber"/></svg></div>
+                  <div class="track-text"><h4>末班地铁</h4><p>白昼电台 · 琥珀</p></div>
+                  <div class="track-end"><span>3:33</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-lime"/></svg></div>
+                  <div class="track-text"><h4>青柠苏打</h4><p>八月十七 · 青柠</p></div>
+                  <div class="track-end"><span>2:54</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+                <li class="track">
+                  <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-neon"/></svg></div>
+                  <div class="track-text"><h4>霓虹之后</h4><p>低空飞行 · 霓虹动物园</p></div>
+                  <div class="track-end"><span>4:21</span><button aria-label="更多"><svg class="ic" width="17" height="17"><use href="#i-more"/></svg></button></div>
+                </li>
+              </ul>
+            </main>
+            <div class="dock">
+              <div class="mini">
+                <span class="mini-track"><i style="width:64%"></i></span>
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <button class="iconbtn mini-btn" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+                <button class="iconbtn mini-btn" aria-label="下一首"><svg class="ic" width="19" height="19"><use href="#i-next"/></svg></button>
+              </div>
+              <nav class="tabbar" aria-label="主导航">
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-home"/></svg></span><span>首页</span></button>
+                <button class="tab is-active"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-disc"/></svg></span><span>音乐库</span></button>
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-search"/></svg></span><span>搜索</span></button>
+              </nav>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>02</b><div><h3>音乐库 <em>Library</em></h3><p>分类胶囊筛选 + 高密度歌曲列表；正在播放的曲目以落日橘标题与动态均衡器标记。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 03 搜索 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen search-screen" style="--a1:#FF6B3D;--a2:#F4C56A">
+            <div class="ambient" aria-hidden="true"></div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <main class="content search-content">
+              <div class="page-head">
+                <div>
+                  <p class="eyebrow">SEARCH</p>
+                  <h1 class="page-title">找点好听的</h1>
+                </div>
+              </div>
+
+              <div class="search-row">
+                <div class="search-field is-focus">
+                  <svg class="ic" width="20" height="20"><use href="#i-search"/></svg>
+                  <span class="search-text">落日</span><i class="caret"></i>
+                  <button class="search-clear" aria-label="清空"><svg class="ic" width="12" height="12"><use href="#i-close"/></svg></button>
+                </div>
+                <button class="search-cancel">取消</button>
+              </div>
+
+              <section class="search-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title sm">历史搜索 <em class="it">Recent</em></h3>
+                  <button class="sec-more" aria-label="清空历史"><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg></button>
+                </div>
+                <div class="chips chips-wrap">
+                  <button class="chip">深夜电台</button>
+                  <button class="chip">陈屿</button>
+                  <button class="chip">潮汐来信</button>
+                  <button class="chip">雨天</button>
+                  <button class="chip">落日大道</button>
+                  <button class="chip">Lo-fi</button>
+                </div>
+              </section>
+
+              <section class="search-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title sm">热搜榜 <em class="it">Trending</em></h3>
+                  <span class="sec-note">12月27日 更新</span>
+                </div>
+                <ol class="hot-list">
+                  <li><span class="hot-rank is-top">1</span><p>落日大道 巡演加场</p><span class="hot-tag tag-hot">沸</span><span class="hot-num">128.4 万</span></li>
+                  <li><span class="hot-rank is-top">2</span><p>陈屿 新专辑《月相》</p><span class="hot-tag tag-new">新</span><span class="hot-num">96.2 万</span></li>
+                  <li><span class="hot-rank is-top">3</span><p>南岸乐队 潮汐来信</p><span class="hot-tag tag-warm">热</span><span class="hot-num">74.8 万</span></li>
+                  <li><span class="hot-rank">4</span><p>深夜电台 Vol.12</p><span class="hot-tag tag-warm">热</span><span class="hot-num">61.3 万</span></li>
+                  <li><span class="hot-rank">5</span><p>雨天适合听的十首歌</p><span class="hot-num">52.7 万</span></li>
+                  <li><span class="hot-rank">6</span><p>独立音乐年度现场</p><span class="hot-num">41.9 万</span></li>
+                </ol>
+              </section>
+
+              <section class="search-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title sm">猜你想听 <em class="it">For you</em></h3>
+                </div>
+                <div class="album-grid">
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                    <h4>落日大道</h4><p>低空飞行 · 2024</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-neon"/></svg></div>
+                    <h4>霓虹动物园</h4><p>低空飞行 · 2025</p>
+                  </article>
+                </div>
+              </section>
+            </main>
+            <div class="dock">
+              <div class="mini">
+                <span class="mini-track"><i style="width:64%"></i></span>
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <button class="iconbtn mini-btn" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+                <button class="iconbtn mini-btn" aria-label="下一首"><svg class="ic" width="19" height="19"><use href="#i-next"/></svg></button>
+              </div>
+              <nav class="tabbar" aria-label="主导航">
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-home"/></svg></span><span>首页</span></button>
+                <button class="tab"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-disc"/></svg></span><span>音乐库</span></button>
+                <button class="tab is-active"><span class="tab-ic"><svg class="ic" width="21" height="21"><use href="#i-search"/></svg></span><span>搜索</span></button>
+              </nav>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>03</b><div><h3>搜索 <em>Search</em></h3><p>输入态：聚焦描边 + 光标；历史搜索、带标签的热搜榜，下方衔接「猜你想听」。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 04 正在播放 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen np-screen">
+            <div class="ambient ambient-art" aria-hidden="true">
+              <svg viewBox="0 0 300 300"><use href="#art-night"/></svg><i class="ambient-shade"></i>
+            </div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <div class="np-head">
+              <button class="iconbtn" aria-label="收起播放页"><svg class="ic" width="24" height="24"><use href="#i-chev-down"/></svg></button>
+              <div class="np-head-title"><p class="eyebrow">正在播放</p><p>来自歌单 · 深夜电台 Vol.12</p></div>
+              <button class="iconbtn" aria-label="更多"><svg class="ic" width="22" height="22"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="np-cover">
+              <div class="disc" aria-hidden="true"><i></i></div>
+              <div class="cover">
+                <svg viewBox="0 0 300 300"><use href="#art-night"/></svg>
+                <span class="cover-badge">无损 · FLAC</span>
+              </div>
+            </div>
+            <div class="np-info">
+              <div>
+                <h2>凌晨两点的海</h2>
+                <p>陈屿 <span>·</span> 专辑《月相》</p>
+              </div>
+              <button class="iconbtn round-44 is-liked" aria-label="已喜欢"><svg class="ic" width="20" height="20"><use href="#i-heart-fill"/></svg></button>
+            </div>
+            <div class="np-wave">
+              <div class="wave" data-wave="54" data-progress="0.43" data-seed="3"></div>
+              <div class="wave-times"><span class="is-cur">1:42</span><span>-2:16</span></div>
+            </div>
+            <div class="np-controls">
+              <button class="ctrl is-on" aria-label="随机播放"><svg class="ic" width="21" height="21"><use href="#i-shuffle"/></svg></button>
+              <button class="ctrl" aria-label="上一首"><svg class="ic" width="30" height="30"><use href="#i-prev"/></svg></button>
+              <button class="play-big" aria-label="暂停"><svg class="ic" width="28" height="28"><use href="#i-pause"/></svg></button>
+              <button class="ctrl" aria-label="下一首"><svg class="ic" width="30" height="30"><use href="#i-next"/></svg></button>
+              <button class="ctrl" aria-label="列表循环"><svg class="ic" width="21" height="21"><use href="#i-repeat"/></svg></button>
+            </div>
+            <div class="np-utils">
+              <button class="util is-on"><svg class="ic" width="21" height="21"><use href="#i-lyrics"/></svg><span>歌词</span></button>
+              <button class="util"><svg class="ic" width="21" height="21"><use href="#i-timer"/></svg><span>定时</span></button>
+              <button class="util"><svg class="ic" width="21" height="21"><use href="#i-share"/></svg><span>分享</span></button>
+              <button class="util"><svg class="ic" width="21" height="21"><use href="#i-queue"/></svg><span>队列</span></button>
+            </div>
+            <div class="home-ind"></div>
+          </div>
+        </div>
+        <figcaption><b>04</b><div><h3>正在播放 <em>Now Playing</em></h3><p>由专辑封面实时取色的环境光 + 黑胶唱片探出；波形进度条可拖动，72px 主播放键为视觉锚点。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 05 歌词 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen ly-screen">
+            <div class="ambient ambient-art ambient-deep" aria-hidden="true">
+              <svg viewBox="0 0 300 300"><use href="#art-night"/></svg><i class="ambient-shade"></i>
+            </div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <div class="np-head">
+              <button class="iconbtn" aria-label="收起歌词"><svg class="ic" width="24" height="24"><use href="#i-chev-down"/></svg></button>
+              <div class="np-head-title"><p class="eyebrow">歌词 · LYRICS</p><p>凌晨两点的海</p></div>
+              <button class="iconbtn" aria-label="分享"><svg class="ic" width="21" height="21"><use href="#i-share"/></svg></button>
+            </div>
+            <div class="ly-chip">
+              <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+              <div class="ly-chip-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+              <span class="ly-chip-tag">译</span>
+            </div>
+            <div class="lyrics">
+              <p class="ly is-past">末班车驶过空旷的街</p>
+              <p class="ly is-past">路灯把影子拉得很远</p>
+              <p class="ly is-past">我把耳机调到最大声</p>
+              <p class="ly is-past">听见一座城市慢慢失眠</p>
+              <p class="ly is-active">潮水替你说了晚安</p>
+              <p class="ly is-next">月光落在没有人的岸</p>
+              <p class="ly is-next">那些没说出口的想念</p>
+              <p class="ly is-next">都被浪花轻轻唱了一遍</p>
+              <p class="ly is-next">凌晨两点的海，风很慢</p>
+              <p class="ly is-next">晚安，明天见</p>
+            </div>
+            <div class="ly-bottom">
+              <div class="wave wave-sm" data-wave="60" data-progress="0.43" data-seed="6"></div>
+              <div class="ly-controls">
+                <button class="ctrl sm" aria-label="随机播放"><svg class="ic" width="18" height="18"><use href="#i-shuffle"/></svg></button>
+                <button class="ctrl" aria-label="上一首"><svg class="ic" width="26" height="26"><use href="#i-prev"/></svg></button>
+                <button class="play-mid" aria-label="暂停"><svg class="ic" width="22" height="22"><use href="#i-pause"/></svg></button>
+                <button class="ctrl" aria-label="下一首"><svg class="ic" width="26" height="26"><use href="#i-next"/></svg></button>
+                <button class="ctrl sm" aria-label="定时关闭"><svg class="ic" width="18" height="18"><use href="#i-timer"/></svg></button>
+              </div>
+            </div>
+            <div class="home-ind"></div>
+          </div>
+        </div>
+        <figcaption><b>05</b><div><h3>歌词 <em>Lyrics</em></h3><p>与播放页共用同一环境光；当前句放大、提亮并加落日橘下划线，上下句渐隐，保留精简控制条。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 06 歌单详情 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen pl-screen">
+            <div class="ambient ambient-hero" aria-hidden="true">
+              <svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg><i class="ambient-shade"></i>
+            </div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <div class="subbar">
+              <button class="iconbtn" aria-label="返回"><svg class="ic" width="24" height="24"><use href="#i-chev-left"/></svg></button>
+              <div class="subbar-actions">
+                <button class="iconbtn" aria-label="分享"><svg class="ic" width="20" height="20"><use href="#i-share"/></svg></button>
+                <button class="iconbtn" aria-label="更多"><svg class="ic" width="21" height="21"><use href="#i-more"/></svg></button>
+              </div>
+            </div>
+            <div class="pl-hero">
+              <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg><span class="cover-pill">歌单</span></div>
+              <div class="pl-info">
+                <p class="eyebrow accent">PLAYLIST · 编辑精选</p>
+                <h2>周五下班<br>别回家</h2>
+                <div class="pl-creator"><span class="avatar xs">拾</span><b>拾音编辑部</b></div>
+                <p class="pl-meta">22 首 · 1 小时 15 分<br>3.2 万人收藏</p>
+              </div>
+            </div>
+            <div class="pl-actions">
+              <button class="btn-primary lg"><svg class="ic" width="18" height="18"><use href="#i-play"/></svg>播放全部</button>
+              <button class="iconbtn round-50" aria-label="随机播放"><svg class="ic" width="20" height="20"><use href="#i-shuffle"/></svg></button>
+              <button class="iconbtn round-50" aria-label="下载"><svg class="ic" width="20" height="20"><use href="#i-download"/></svg></button>
+              <button class="iconbtn round-50" aria-label="收藏"><svg class="ic" width="20" height="20"><use href="#i-heart"/></svg></button>
+            </div>
+            <ul class="pl-tracks">
+              <li class="is-playing">
+                <span class="pl-idx"><span class="eq eq-sm"><i></i><i></i><i></i></span></span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="pl-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <span class="pl-dur">3:58</span>
+              </li>
+              <li>
+                <span class="pl-idx">2</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                <div class="pl-text"><h4>落日大道</h4><p>低空飞行 · 落日大道</p></div>
+                <span class="pl-dur">3:26</span>
+              </li>
+              <li>
+                <span class="pl-idx">3</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-neon"/></svg></div>
+                <div class="pl-text"><h4>霓虹之后</h4><p>低空飞行 · 霓虹动物园</p></div>
+                <span class="pl-dur">4:21</span>
+              </li>
+              <li>
+                <span class="pl-idx">4</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-lime"/></svg></div>
+                <div class="pl-text"><h4>青柠苏打</h4><p>八月十七 · 青柠</p></div>
+                <span class="pl-dur">2:54</span>
+              </li>
+              <li>
+                <span class="pl-idx">5</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-amber"/></svg></div>
+                <div class="pl-text"><h4>末班地铁</h4><p>白昼电台 · 琥珀</p></div>
+                <span class="pl-dur">3:33</span>
+              </li>
+              <li>
+                <span class="pl-idx">6</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-rose"/></svg></div>
+                <div class="pl-text"><h4>雨停之前</h4><p>苏晚 · 玫瑰色噪音</p></div>
+                <span class="pl-dur">4:05</span>
+              </li>
+              <li>
+                <span class="pl-idx">7</span>
+                <div class="cover" style="--s:44px;--r:12px"><svg viewBox="0 0 300 300"><use href="#art-mist"/></svg></div>
+                <div class="pl-text"><h4>雾中风景</h4><p>岛屿来信 · 雾中风景</p></div>
+                <span class="pl-dur">3:48</span>
+              </li>
+            </ul>
+            <div class="dock dock-sub">
+              <div class="mini">
+                <span class="mini-track"><i style="width:64%"></i></span>
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <button class="iconbtn mini-btn" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+                <button class="iconbtn mini-btn" aria-label="播放队列"><svg class="ic" width="19" height="19"><use href="#i-queue"/></svg></button>
+              </div>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>06</b><div><h3>歌单详情 <em>Playlist</em></h3><p>取封面主色的沉浸头图；封面 + 编辑信息 + 「播放全部」主按钮，列表行带序号 / 均衡器与封面缩略图。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 07 播放队列 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen queue-screen">
+            <div class="ambient ambient-art ambient-deep" aria-hidden="true">
+              <svg viewBox="0 0 300 300"><use href="#art-night"/></svg><i class="ambient-shade"></i>
+            </div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <div class="np-head">
+              <button class="iconbtn" aria-label="收起"><svg class="ic" width="24" height="24"><use href="#i-chev-down"/></svg></button>
+              <div class="np-head-title"><p class="eyebrow">正在播放</p><p>来自歌单 · 深夜电台 Vol.12</p></div>
+              <button class="iconbtn" aria-label="更多"><svg class="ic" width="22" height="22"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="np-cover queue-cover">
+              <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+            </div>
+            <div class="queue-veil" aria-hidden="true"></div>
+            <section class="sheet" aria-label="播放队列">
+              <div class="sheet-handle"></div>
+              <div class="sheet-head">
+                <div><h3>播放队列</h3><p>来自歌单 · 深夜电台 Vol.12</p></div>
+                <button class="text-btn">编辑</button>
+              </div>
+              <div class="q-now">
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="q-now-text">
+                  <h4>凌晨两点的海</h4>
+                  <p><span class="eq eq-xs"><i></i><i></i><i></i></span>正在播放 · 陈屿</p>
+                </div>
+                <button class="q-pause" aria-label="暂停"><svg class="ic" width="14" height="14"><use href="#i-pause"/></svg></button>
+              </div>
+              <div class="q-label">
+                <span>接下来播放 <i>12 首</i></span>
+                <button><svg class="ic" width="14" height="14"><use href="#i-shuffle"/></svg>随机</button>
+              </div>
+              <ul class="q-list">
+                <li>
+                  <svg class="ic q-drag" width="18" height="18"><use href="#i-drag"/></svg>
+                  <div class="cover" style="--s:40px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                  <div class="q-text"><h4>落日大道</h4><p>低空飞行 · 落日大道</p></div>
+                  <span class="q-dur">3:26</span>
+                </li>
+                <li>
+                  <svg class="ic q-drag" width="18" height="18"><use href="#i-drag"/></svg>
+                  <div class="cover" style="--s:40px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-neon"/></svg></div>
+                  <div class="q-text"><h4>霓虹之后</h4><p>低空飞行 · 霓虹动物园</p></div>
+                  <span class="q-dur">4:21</span>
+                </li>
+                <li>
+                  <svg class="ic q-drag" width="18" height="18"><use href="#i-drag"/></svg>
+                  <div class="cover" style="--s:40px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-rose"/></svg></div>
+                  <div class="q-text"><h4>雨停之前</h4><p>苏晚 · 玫瑰色噪音</p></div>
+                  <span class="q-dur">4:05</span>
+                </li>
+                <li>
+                  <svg class="ic q-drag" width="18" height="18"><use href="#i-drag"/></svg>
+                  <div class="cover" style="--s:40px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-lime"/></svg></div>
+                  <div class="q-text"><h4>青柠苏打</h4><p>八月十七 · 青柠</p></div>
+                  <span class="q-dur">2:54</span>
+                </li>
+                <li>
+                  <svg class="ic q-drag" width="18" height="18"><use href="#i-drag"/></svg>
+                  <div class="cover" style="--s:40px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-mist"/></svg></div>
+                  <div class="q-text"><h4>雾中风景</h4><p>岛屿来信 · 雾中风景</p></div>
+                  <span class="q-dur">3:48</span>
+                </li>
+              </ul>
+              <div class="q-foot">
+                <div><b>自动播放相似歌曲</b><small>队列结束后，继续推荐同风格曲目</small></div>
+                <span class="switch is-on" role="switch" aria-checked="true"><i></i></span>
+              </div>
+              <div class="home-ind"></div>
+            </section>
+          </div>
+        </div>
+        <figcaption><b>07</b><div><h3>播放队列 <em>Queue</em></h3><p>从底部升起的圆角抽屉，当前曲目置顶高亮；后续曲目支持拖拽排序，底部可开启「相似歌曲续播」。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ 08 启动页 ============ -->
+      <figure class="mock">
+        <div class="phone">
+          <div class="screen splash-screen" style="--a1:#FF6B3D;--a2:#7C5CFC">
+            <div class="ambient" aria-hidden="true"></div>
+            <div class="splash-glow" aria-hidden="true"></div>
+            <header class="statusbar"><span class="sb-time">21:48</span><svg class="sb-status" viewBox="0 0 72 14"><use href="#sb-status"/></svg></header>
+            <div class="splash-body">
+              <span class="logo-tile xl"><svg viewBox="0 0 40 40"><use href="#logo-bars"/></svg></span>
+              <h1>拾音</h1>
+              <p class="splash-en">S H I Y I N</p>
+              <p class="splash-tag">把喜欢的声音，捡回来。</p>
+              <div class="splash-load"><i></i></div>
+            </div>
+            <div class="splash-foot">
+              <p>SHIYIN · PWA MUSIC PLAYER</p>
+              <p>离线可用 · 本地优先</p>
+            </div>
+            <div class="home-ind"></div>
+          </div>
+        </div>
+        <figcaption><b>08</b><div><h3>启动页 <em>Splash</em></h3><p>PWA 冷启动与离线就绪时的品牌画面：声波标 + 衬线字标 + 细进度条，不设任何操作入口。</p></div></figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ==========================================================
+       PANEL · 桌面端
+       ========================================================== -->
+  <section class="panel" data-panel="desktop" role="tabpanel">
+    <div class="panel-head">
+      <div><span class="panel-no">02</span><h2>桌面端界面</h2><p>1440 × 900 · PWA 安装到桌面后的宽屏布局，侧栏 + 内容区 + 底部播放条。</p></div>
+      <p class="panel-hint">图例：移动端结构在宽屏下展开为三栏；播放器始终固定在底部。</p>
+    </div>
+
+    <div class="desktops">
+      <!-- ============ D1 桌面端首页 ============ -->
+      <figure class="mock mock-desktop">
+        <div class="desktop-frame">
+          <div class="d-app">
+            <aside class="d-side">
+              <div class="d-logo">
+                <span class="logo-tile lg"><svg viewBox="0 0 40 40"><use href="#logo-bars"/></svg></span>
+                <div><b>拾音</b><small>SHIYIN</small></div>
+              </div>
+              <nav class="d-nav" aria-label="主导航">
+                <a class="is-active"><svg class="ic" width="20" height="20"><use href="#i-home"/></svg><span>首页</span></a>
+                <a><svg class="ic" width="20" height="20"><use href="#i-disc"/></svg><span>音乐库</span></a>
+                <a><svg class="ic" width="20" height="20"><use href="#i-search"/></svg><span>搜索</span></a>
+              </nav>
+              <div class="d-side-label"><span>我的歌单</span><button aria-label="新建歌单"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg></button></div>
+              <ul class="d-plist">
+                <li class="is-playing">
+                  <div class="cover" style="--s:40px;--r:10px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                  <div><b>深夜电台 Vol.12</b><small><span class="eq eq-xs"><i></i><i></i><i></i></span>正在播放 · 24 首</small></div>
+                </li>
+                <li>
+                  <div class="cover" style="--s:40px;--r:10px"><svg viewBox="0 0 300 300"><use href="#art-dusk"/></svg></div>
+                  <div><b>周五下班别回家</b><small>22 首</small></div>
+                </li>
+                <li>
+                  <div class="cover" style="--s:40px;--r:10px"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                  <div><b>通勤耳机指南</b><small>18 首</small></div>
+                </li>
+                <li>
+                  <div class="cover" style="--s:40px;--r:10px"><svg viewBox="0 0 300 300"><use href="#art-mist"/></svg></div>
+                  <div><b>雨天慢歌</b><small>15 首</small></div>
+                </li>
+              </ul>
+              <div class="d-user">
+                <span class="avatar sm">满</span>
+                <div><b>小满</b><small>已连续收听 12 天</small></div>
+                <button aria-label="设置"><svg class="ic" width="18" height="18"><use href="#i-more"/></svg></button>
+              </div>
+            </aside>
+
+            <main class="d-main">
+              <div class="ambient" aria-hidden="true"></div>
+              <header class="d-top">
+                <div>
+                  <p class="eyebrow">12月27日 · 周日</p>
+                  <h1>晚上好，小满</h1>
+                </div>
+                <div class="d-top-right">
+                  <div class="d-search"><svg class="ic" width="18" height="18"><use href="#i-search"/></svg><span>搜索歌曲、歌手、歌单</span><kbd>Ctrl K</kbd></div>
+                  <button class="iconbtn round-44" aria-label="通知"><svg class="ic" width="19" height="19"><use href="#i-bell"/></svg></button>
+                  <span class="avatar sm">满</span>
+                </div>
+              </header>
+
+              <div class="d-hero-row">
+                <article class="d-hero">
+                  <svg class="d-hero-art" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice"><use href="#art-dusk"/></svg>
+                  <i class="d-hero-shade"></i>
+                  <div class="d-hero-copy">
+                    <p class="eyebrow">本周编辑精选 · EDITOR'S PICK</p>
+                    <h2>落日大道</h2>
+                    <p>把车窗摇下来，让晚风替你翻到下一首。低空飞行的八首黄昏公路练习曲。</p>
+                    <div class="d-hero-actions">
+                      <button class="btn-primary"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg>立即播放</button>
+                      <button class="iconbtn round-44 glass" aria-label="随机播放"><svg class="ic" width="18" height="18"><use href="#i-shuffle"/></svg></button>
+                      <button class="iconbtn round-44 glass" aria-label="收藏"><svg class="ic" width="18" height="18"><use href="#i-heart"/></svg></button>
+                    </div>
+                  </div>
+                  <span class="d-hero-meta">低空飞行 · 2024 · 8 首 · 32 分钟</span>
+                </article>
+
+                <article class="d-trend">
+                  <div class="d-trend-head">
+                    <h3>正在流行 <em class="it">Trending</em></h3>
+                    <button class="sec-more">查看全部 <svg class="ic" width="14" height="14"><use href="#i-arrow-right"/></svg></button>
+                  </div>
+                  <ul>
+                    <li>
+                      <span class="d-rank">01</span>
+                      <div class="cover" style="--s:42px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                      <div class="d-trend-text"><b>潮汐来信</b><small>南岸乐队 · 潮汐来信</small></div>
+                      <span class="d-trend-up">↑ 12</span>
+                    </li>
+                    <li>
+                      <span class="d-rank">02</span>
+                      <div class="cover" style="--s:42px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                      <div class="d-trend-text"><b>凌晨两点的海</b><small>陈屿 · 月相</small></div>
+                      <span class="d-trend-up">↑ 8</span>
+                    </li>
+                    <li>
+                      <span class="d-rank">03</span>
+                      <div class="cover" style="--s:42px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-neon"/></svg></div>
+                      <div class="d-trend-text"><b>霓虹之后</b><small>低空飞行 · 霓虹动物园</small></div>
+                      <span class="d-trend-up">↑ 5</span>
+                    </li>
+                    <li>
+                      <span class="d-rank">04</span>
+                      <div class="cover" style="--s:42px;--r:11px"><svg viewBox="0 0 300 300"><use href="#art-rose"/></svg></div>
+                      <div class="d-trend-text"><b>雨停之前</b><small>苏晚 · 玫瑰色噪音</small></div>
+                      <span class="d-trend-up">↑ 3</span>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+
+              <section class="d-sec">
+                <div class="sec-head">
+                  <h3 class="sec-title">为你精选 <em class="it">For you</em></h3>
+                  <button class="sec-more">全部 12 <svg class="ic" width="14" height="14"><use href="#i-arrow-right"/></svg></button>
+                </div>
+                <div class="d-grid">
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                    <h4>潮汐来信</h4><p>南岸乐队 · 2025 · 10 首</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                    <h4>月相</h4><p>陈屿 · 2025 · 12 首</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-lime"/></svg></div>
+                    <h4>青柠</h4><p>八月十七 · 2023 · 7 首</p>
+                  </article>
+                  <article class="album-card">
+                    <div class="cover"><svg viewBox="0 0 300 300"><use href="#art-amber"/></svg></div>
+                    <h4>琥珀</h4><p>白昼电台 · 2023 · 10 首</p>
+                  </article>
+                </div>
+              </section>
+            </main>
+
+            <footer class="d-player">
+              <div class="dp-left">
+                <div class="cover" style="--s:52px;--r:14px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+                <button class="iconbtn round-36 is-liked" aria-label="已喜欢"><svg class="ic" width="18" height="18"><use href="#i-heart-fill"/></svg></button>
+              </div>
+              <div class="dp-center">
+                <div class="dp-controls">
+                  <button class="ctrl sm is-on" aria-label="随机播放"><svg class="ic" width="17" height="17"><use href="#i-shuffle"/></svg></button>
+                  <button class="ctrl sm" aria-label="上一首"><svg class="ic" width="21" height="21"><use href="#i-prev"/></svg></button>
+                  <button class="play-mid" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+                  <button class="ctrl sm" aria-label="下一首"><svg class="ic" width="21" height="21"><use href="#i-next"/></svg></button>
+                  <button class="ctrl sm" aria-label="列表循环"><svg class="ic" width="17" height="17"><use href="#i-repeat"/></svg></button>
+                </div>
+                <div class="dp-wave">
+                  <span>1:42</span>
+                  <div class="wave" data-wave="84" data-progress="0.43" data-seed="5"></div>
+                  <span>3:58</span>
+                </div>
+              </div>
+              <div class="dp-right">
+                <button class="iconbtn round-36 is-on" aria-label="歌词"><svg class="ic" width="18" height="18"><use href="#i-lyrics"/></svg></button>
+                <button class="iconbtn round-36" aria-label="播放队列"><svg class="ic" width="18" height="18"><use href="#i-queue"/></svg></button>
+                <button class="iconbtn round-36" aria-label="播放设备"><svg class="ic" width="18" height="18"><use href="#i-headphones"/></svg></button>
+                <span class="dp-vol"><svg class="ic" width="17" height="17"><use href="#i-volume"/></svg><i><b style="width:62%"></b></i></span>
+              </div>
+            </footer>
+          </div>
+        </div>
+        <figcaption><b>D1</b><div><h3>桌面端首页 <em>Desktop · Home</em></h3><p>左侧固定导航与歌单，主区为问候语 + 编辑精选大卡 + 流行榜 + 四列专辑网格，底部为三段式播放条（曲目信息 / 波形控制 / 歌词·队列·设备·音量）。</p></div></figcaption>
+      </figure>
+
+      <!-- ============ D2 桌面端沉浸歌词 ============ -->
+      <figure class="mock mock-desktop">
+        <div class="desktop-frame">
+          <div class="d-immersive">
+            <div class="ambient ambient-art ambient-deep" aria-hidden="true">
+              <svg viewBox="0 0 300 300"><use href="#art-night"/></svg><i class="ambient-shade"></i>
+            </div>
+            <header class="di-top">
+              <button class="btn-ghost"><svg class="ic" width="18" height="18"><use href="#i-chev-left"/></svg>返回</button>
+              <div class="di-top-mid"><p class="eyebrow">正在播放</p><p>来自歌单 · 深夜电台 Vol.12</p></div>
+              <div class="di-top-right">
+                <button class="iconbtn round-40 glass" aria-label="分享"><svg class="ic" width="18" height="18"><use href="#i-share"/></svg></button>
+                <button class="iconbtn round-40 glass" aria-label="更多"><svg class="ic" width="20" height="20"><use href="#i-more"/></svg></button>
+              </div>
+            </header>
+            <div class="di-body">
+              <section class="di-left">
+                <div class="np-cover di-cover">
+                  <div class="disc" aria-hidden="true"><i></i></div>
+                  <div class="cover">
+                    <svg viewBox="0 0 300 300"><use href="#art-night"/></svg>
+                    <span class="cover-badge">无损 · FLAC · 24bit</span>
+                  </div>
+                </div>
+                <div class="di-info">
+                  <h2>凌晨两点的海</h2>
+                  <p>陈屿 <span>·</span> 专辑《月相》 <span>·</span> 2025</p>
+                </div>
+                <div class="di-wave">
+                  <div class="wave" data-wave="88" data-progress="0.43" data-seed="8"></div>
+                  <div class="wave-times"><span class="is-cur">1:42</span><span>-2:16</span></div>
+                </div>
+                <div class="di-controls">
+                  <button class="ctrl is-on" aria-label="随机播放"><svg class="ic" width="21" height="21"><use href="#i-shuffle"/></svg></button>
+                  <button class="ctrl" aria-label="上一首"><svg class="ic" width="30" height="30"><use href="#i-prev"/></svg></button>
+                  <button class="play-big" aria-label="暂停"><svg class="ic" width="28" height="28"><use href="#i-pause"/></svg></button>
+                  <button class="ctrl" aria-label="下一首"><svg class="ic" width="30" height="30"><use href="#i-next"/></svg></button>
+                  <button class="ctrl" aria-label="列表循环"><svg class="ic" width="21" height="21"><use href="#i-repeat"/></svg></button>
+                </div>
+                <div class="di-utils">
+                  <button class="is-liked"><svg class="ic" width="17" height="17"><use href="#i-heart-fill"/></svg>已喜欢 1.2 万</button>
+                  <button><svg class="ic" width="17" height="17"><use href="#i-download"/></svg>下载</button>
+                  <button><svg class="ic" width="17" height="17"><use href="#i-share"/></svg>分享</button>
+                  <button><svg class="ic" width="17" height="17"><use href="#i-plus"/></svg>添加到歌单</button>
+                </div>
+              </section>
+
+              <aside class="di-lyrics">
+                <div class="di-lyrics-head">
+                  <div><p class="eyebrow">LYRICS</p><h3>歌词</h3></div>
+                  <div class="di-lyrics-tools">
+                    <button class="pill-toggle is-on">译</button>
+                    <button class="pill-toggle">A<sup>+</sup></button>
+                  </div>
+                </div>
+                <div class="lyrics lyrics-desktop">
+                  <p class="ly is-past">末班车驶过空旷的街</p>
+                  <p class="ly is-past">路灯把影子拉得很远</p>
+                  <p class="ly is-past">我把耳机调到最大声</p>
+                  <p class="ly is-past">听见一座城市慢慢失眠</p>
+                  <p class="ly is-active">潮水替你说了晚安</p>
+                  <p class="ly is-next">月光落在没有人的岸</p>
+                  <p class="ly is-next">那些没说出口的想念</p>
+                  <p class="ly is-next">都被浪花轻轻唱了一遍</p>
+                  <p class="ly is-next">凌晨两点的海，风很慢</p>
+                  <p class="ly is-next">晚安，明天见</p>
+                </div>
+                <p class="di-lyrics-foot">歌词贡献者 · 拾音编辑部</p>
+              </aside>
+            </div>
+          </div>
+        </div>
+        <figcaption><b>D2</b><div><h3>桌面端沉浸歌词 <em>Desktop · Lyrics</em></h3><p>全幅专辑环境光下的双栏布局：左侧保留完整播放控制与黑胶封面，右侧毛玻璃歌词面板逐行聚焦，适合外接音箱或大屏场景。</p></div></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ==========================================================
+       PANEL · 设计规范
+       ========================================================== -->
+  <section class="panel" data-panel="spec" role="tabpanel">
+    <div class="panel-head">
+      <div><span class="panel-no">03</span><h2>设计规范</h2><p>设计令牌、字体层级、核心组件、图标与 PWA 实现约定，可直接映射为 CSS 变量与组件 Props。</p></div>
+      <p class="panel-hint">所有数值与设计稿中的样式一一对应。</p>
+    </div>
+
+    <div class="spec-wrap">
+      <!-- 理念 -->
+      <section class="spec-card span-2">
+        <header class="spec-head"><span class="spec-no">A</span><h3>设计理念</h3><p>三条原则贯穿所有界面</p></header>
+        <div class="ideas">
+          <article class="idea">
+            <span class="idea-no it">01</span>
+            <h4>沉浸 · 让封面成为光</h4>
+            <p>播放页、歌词页与歌单头图都从当前封面提取主色，模糊成整屏环境光。界面本身退到暗处，音乐与封面才是主角。</p>
+          </article>
+          <article class="idea">
+            <span class="idea-no it">02</span>
+            <h4>编辑感 · 像一本音乐杂志</h4>
+            <p>Noto Serif SC 承担标题与歌词，Instrument Serif 斜体点缀英文与数字，Manrope 负责界面信息。克制的落日橘只留给「正在播放」与主操作。</p>
+          </article>
+          <article class="idea">
+            <span class="idea-no it">03</span>
+            <h4>触手可及 · 播放永不中断</h4>
+            <p>迷你播放器常驻底部标签栏之上，点击即展开全屏播放页；所有核心操作热区 ≥ 44px，单手拇指可达，符合 PWA 离线优先的使用习惯。</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- 色彩 -->
+      <section class="spec-card">
+        <header class="spec-head"><span class="spec-no">B</span><h3>色彩</h3><p>深色「夜幕」与浅色「晨雾」两套令牌，共用落日橘作为重音</p></header>
+        <h4 class="spec-sub">深色主题 · 夜幕 Nightfall</h4>
+        <div class="swatches">
+          <div class="sw"><i style="--c:#070709"></i><b>夜幕 0</b><code>#070709</code><small>页面最深底色</small></div>
+          <div class="sw"><i style="--c:#0C0C10"></i><b>夜幕 1</b><code>#0C0C10</code><small>屏幕背景</small></div>
+          <div class="sw"><i style="--c:#131318"></i><b>夜幕 2</b><code>#131318</code><small>卡片 / 输入框</small></div>
+          <div class="sw"><i style="--c:#1A1A21"></i><b>夜幕 3</b><code>#1A1A21</code><small>浮层 / 抽屉</small></div>
+          <div class="sw"><i style="--c:#23232C"></i><b>夜幕 4</b><code>#23232C</code><small>悬停 / 次级按钮</small></div>
+          <div class="sw"><i style="--c:#FF6B3D"></i><b>落日橘</b><code>#FF6B3D</code><small>主色 · 播放中</small></div>
+          <div class="sw"><i style="--c:#FFB23E"></i><b>琥珀金</b><code>#FFB23E</code><small>强调 · 热搜「热」</small></div>
+          <div class="sw"><i style="--c:#F5EFE4"></i><b>奶油白</b><code>#F5EFE4</code><small>主文字 100%</small></div>
+          <div class="sw"><i style="--c:#A39E93"></i><b>奶油白 66%</b><code>rgba(245,239,228,.66)</code><small>次级文字</small></div>
+          <div class="sw"><i style="--c:#6B6760"></i><b>奶油白 42%</b><code>rgba(245,239,228,.42)</code><small>辅助信息</small></div>
+          <div class="sw"><i style="--c:#3F3D39"></i><b>描边线</b><code>rgba(245,239,228,.14)</code><small>卡片 / 分割线</small></div>
+          <div class="sw"><i style="--c:linear-gradient(135deg,#2FB8A6,#FFB23E 45%,#FF6B3D 70%,#7C5CFC)"></i><b>专辑取色</b><code>ambient</code><small>由封面动态生成</small></div>
+        </div>
+        <div class="spec-note"><b>使用比例</b> 背景与中性色 ≈ 80%，奶油白文字 ≈ 15%，落日橘 ≤ 5%。同一屏内落日橘只标记一个「当前」状态与一个主按钮。</div>
+
+        <h4 class="spec-sub">浅色主题 · 晨雾 Morning Mist</h4>
+        <div class="swatches">
+          <div class="sw"><i style="--c:#E4EAE8"></i><b>晨雾 0</b><code>#E4EAE8</code><small>展板底色</small></div>
+          <div class="sw"><i style="--c:#F2F5F3"></i><b>晨雾 1</b><code>#F2F5F3</code><small>屏幕背景</small></div>
+          <div class="sw"><i style="--c:#FFFFFF"></i><b>瓷白</b><code>#FFFFFF</code><small>卡片 / 输入框 / 抽屉</small></div>
+          <div class="sw"><i style="--c:#E7EDEA"></i><b>晨雾 2</b><code>#E7EDEA</code><small>次级按钮 / 进度槽</small></div>
+          <div class="sw"><i style="--c:#15211E"></i><b>墨青</b><code>#15211E</code><small>主文字 · 对比 15.5:1</small></div>
+          <div class="sw"><i style="--c:#FF6B3D"></i><b>落日橘</b><code>#FF6B3D</code><small>仅作填充 · 播放键 / 波形</small></div>
+          <div class="sw"><i style="--c:#B83C0B"></i><b>赤陶</b><code>#B83C0B</code><small>浅色底上的强调色 · 对比 5.2:1</small></div>
+          <div class="sw"><i style="--c:#FFF9F3"></i><b>暖白</b><code>#FFF9F3</code><small>赤陶底上的文字 · 对比 5.7:1</small></div>
+        </div>
+        <div class="spec-note"><b>浅色规则</b> 不是把深色反转：底色换成带青调的晨雾，卡片改为瓷白 + 发丝描边 + 柔和纸感投影；落日橘在浅色底上对比度不足，只保留为填充色（播放键、波形、进度），文字与图标改用赤陶 <code>#B83C0B</code>。专辑环境光改为高亮度柔光（<code>brightness 1.5</code> · 52% 不透明度），像清晨透过雾气的封面颜色。</div>
+      </section>
+
+      <!-- 字体 -->
+      <section class="spec-card">
+        <header class="spec-head"><span class="spec-no">C</span><h3>字体层级</h3><p>衬线负责情绪，无衬线负责效率</p></header>
+        <div class="type-list">
+          <div class="type-row"><span class="type-label">Display / 问候语</span><span class="type-sample t-display">晚上好，小满</span><code>Noto Serif SC 700 · 27 / 34</code></div>
+          <div class="type-row"><span class="type-label">Title / 曲名</span><span class="type-sample t-title">凌晨两点的海</span><code>Noto Serif SC 800 · 27 / 34</code></div>
+          <div class="type-row"><span class="type-label">Section / 区块标题</span><span class="type-sample t-section">为你精选 <em class="it">For you</em></span><code>Noto Serif SC 700 · 19 / 26</code></div>
+          <div class="type-row"><span class="type-label">Lyrics / 歌词当前句</span><span class="type-sample t-lyric">潮水替你说了晚安</span><code>Noto Serif SC 700 · 27 / 40</code></div>
+          <div class="type-row"><span class="type-label">Body / 列表标题</span><span class="type-sample t-body">落日大道 <small>低空飞行 · 落日大道</small></span><code>Manrope + Noto Sans SC 600 · 14.5 / 20</code></div>
+          <div class="type-row"><span class="type-label">Meta / 辅助信息</span><span class="type-sample t-meta">南岸乐队 · 2025 · 10 首</span><code>Manrope + Noto Sans SC 500 · 12 / 17</code></div>
+          <div class="type-row"><span class="type-label">Eyebrow / 眉题</span><span class="type-sample t-eyebrow">NOW PLAYING · 正在播放</span><code>Manrope 700 · 11 / 16 · 字距 +0.16em</code></div>
+          <div class="type-row"><span class="type-label">Number / 时间与序号</span><span class="type-sample t-num">1:42 <small>/ 3:58</small></span><code>Instrument Serif 400 · 16 / 20</code></div>
+        </div>
+        <div class="spec-note"><b>字体回退</b> 标题：<code>"Noto Serif SC", "Source Han Serif SC", "Songti SC", serif</code>；界面：<code>"Manrope", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif</code>；数字：<code>"Instrument Serif", Georgia, serif</code>（已随稿内置拉丁子集）。</div>
+      </section>
+
+      <!-- 组件 -->
+      <section class="spec-card span-2">
+        <header class="spec-head"><span class="spec-no">D</span><h3>核心组件</h3><p>组件状态与尺寸标注</p></header>
+        <div class="comp-grid">
+          <div class="comp">
+            <h5>按钮 Buttons</h5>
+            <div class="comp-row">
+              <button class="btn-primary"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg>播放全部</button>
+              <button class="btn-ghost-demo"><svg class="ic" width="16" height="16"><use href="#i-shuffle"/></svg>随机播放</button>
+              <button class="iconbtn round-44" aria-label="喜欢"><svg class="ic" width="20" height="20"><use href="#i-heart"/></svg></button>
+              <button class="iconbtn round-44 is-liked" aria-label="已喜欢"><svg class="ic" width="20" height="20"><use href="#i-heart-fill"/></svg></button>
+            </div>
+            <p class="comp-note">主按钮：高 50，圆角 999，落日橘底 + 墨色字。圆形图标按钮：44 / 50 两档，默认 <code>rgba(245,239,228,.08)</code> 底。</p>
+          </div>
+          <div class="comp">
+            <h5>胶囊与标签 Chips &amp; Tags</h5>
+            <div class="comp-row">
+              <span class="chip is-active">为你推荐</span>
+              <span class="chip">通勤</span>
+              <span class="chip chip-solid is-active">全部</span>
+              <span class="chip chip-solid">专辑</span>
+              <span class="hot-tag tag-hot">沸</span><span class="hot-tag tag-new">新</span><span class="hot-tag tag-warm">热</span>
+              <span class="cover-badge" style="position:static">无损 · FLAC</span>
+            </div>
+            <p class="comp-note">筛选胶囊：高 32，圆角 999，1px 描边。选中态分两种：橘色描边（首页心情）与奶油白实底（音乐库分类）。</p>
+          </div>
+          <div class="comp">
+            <h5>正在播放控件 Playback</h5>
+            <div class="comp-row comp-row-wave">
+              <button class="ctrl is-on" aria-label="随机"><svg class="ic" width="21" height="21"><use href="#i-shuffle"/></svg></button>
+              <button class="ctrl" aria-label="上一首"><svg class="ic" width="28" height="28"><use href="#i-prev"/></svg></button>
+              <button class="play-big" aria-label="暂停"><svg class="ic" width="28" height="28"><use href="#i-pause"/></svg></button>
+              <button class="ctrl" aria-label="下一首"><svg class="ic" width="28" height="28"><use href="#i-next"/></svg></button>
+              <button class="ctrl" aria-label="循环"><svg class="ic" width="21" height="21"><use href="#i-repeat"/></svg></button>
+            </div>
+            <div class="comp-wave"><div class="wave" data-wave="60" data-progress="0.43" data-seed="4"></div></div>
+            <p class="comp-note">主播放键 72（移动端）/ 56（歌词页、桌面播放条）；已播放波形为落日橘，未播放为奶油白 20%，条形宽 3–4、圆角 999。</p>
+          </div>
+          <div class="comp">
+            <h5>迷你播放器 Mini Player</h5>
+            <div class="mini" style="position:relative">
+              <span class="mini-track"><i style="width:64%"></i></span>
+              <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+              <div class="mini-text"><h4>凌晨两点的海</h4><p>陈屿 · 月相</p></div>
+              <button class="iconbtn mini-btn" aria-label="暂停"><svg class="ic" width="20" height="20"><use href="#i-pause"/></svg></button>
+              <button class="iconbtn mini-btn" aria-label="下一首"><svg class="ic" width="19" height="19"><use href="#i-next"/></svg></button>
+            </div>
+            <p class="comp-note">高 62，圆角 20，<code>rgba(26,26,33,.82)</code> + 20px 背景模糊；底部 2px 进度线，封面 46（圆角 13）。</p>
+          </div>
+          <div class="comp">
+            <h5>列表行 Track Row</h5>
+            <ul class="track-list demo-tracks">
+              <li class="track is-playing">
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-night"/></svg></div>
+                <div class="track-text"><h4>凌晨两点的海 <span class="eq eq-xs"><i></i><i></i><i></i></span></h4><p>陈屿 · 月相</p></div>
+                <div class="track-end"><span>3:58</span></div>
+              </li>
+              <li class="track">
+                <div class="cover" style="--s:46px;--r:13px"><svg viewBox="0 0 300 300"><use href="#art-tide"/></svg></div>
+                <div class="track-text"><h4>潮汐来信</h4><p>南岸乐队 · 潮汐来信</p></div>
+                <div class="track-end"><span>4:12</span></div>
+              </li>
+            </ul>
+            <p class="comp-note">行高 58–62；封面 46（圆角 13）；标题 14.5 / 600，副标题 12 / 42% 奶油白；分隔线 <code>rgba(245,239,228,.08)</code> 左缩进 58。</p>
+          </div>
+          <div class="comp">
+            <h5>圆角与间距 Radius &amp; Spacing</h5>
+            <div class="radius-row">
+              <span class="radius-demo" style="--r:28px"><i>28</i><small>播放页封面</small></span>
+              <span class="radius-demo" style="--r:20px"><i>20</i><small>卡片 / 迷你播放器</small></span>
+              <span class="radius-demo" style="--r:13px"><i>13</i><small>列表封面</small></span>
+              <span class="radius-demo" style="--r:999px"><i>999</i><small>胶囊 / 按钮</small></span>
+            </div>
+            <p class="comp-note">8pt 网格；移动端页边距 20（播放页 24–30），卡片间距 12–14，区块间距 20–24。触控热区最小 44 × 44。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 图标 -->
+      <section class="spec-card">
+        <header class="spec-head"><span class="spec-no">E</span><h3>图标</h3><p>24 网格 · 1.8px 描边 · 圆角端点</p></header>
+        <div class="icon-grid">
+          <span><svg class="ic" width="22" height="22"><use href="#i-home"/></svg><small>首页</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-disc"/></svg><small>音乐库</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-search"/></svg><small>搜索</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-play"/></svg><small>播放</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-pause"/></svg><small>暂停</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-prev"/></svg><small>上一首</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-next"/></svg><small>下一首</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-shuffle"/></svg><small>随机</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-repeat"/></svg><small>循环</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-heart"/></svg><small>喜欢</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-heart-fill"/></svg><small>已喜欢</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-lyrics"/></svg><small>歌词</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-queue"/></svg><small>队列</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-timer"/></svg><small>定时</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-share"/></svg><small>分享</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-download"/></svg><small>下载</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-headphones"/></svg><small>设备</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-volume"/></svg><small>音量</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-clock"/></svg><small>最近</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-sparkle"/></svg><small>推荐</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-plus"/></svg><small>添加</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-sort"/></svg><small>排序</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-drag"/></svg><small>拖拽</small></span>
+          <span><svg class="ic" width="22" height="22"><use href="#i-trash"/></svg><small>删除</small></span>
+        </div>
+        <div class="spec-note"><b>规范</b> 线宽 1.8（小尺寸 16px 时 1.6），端点与转角均为圆角；填充型图标（播放、暂停、喜欢实心）仅用于「激活 / 播放中」状态。</div>
+      </section>
+
+      <!-- PWA 与动效 -->
+      <section class="spec-card">
+        <header class="spec-head"><span class="spec-no">F</span><h3>PWA 与动效约定</h3><p>从设计稿到可安装应用</p></header>
+        <ul class="spec-list">
+          <li><b>视口与安全区</b><span>移动端 390 × 844 基准；底部标签栏与迷你播放器叠加 <code>env(safe-area-inset-bottom)</code>，状态栏区域使用 <code>viewport-fit=cover</code>。</span></li>
+          <li><b>主题色</b><span>深色 <code>#0C0C10</code> / 浅色 <code>#F2F5F3</code>；切换主题时同步更新 <code>meta[name="theme-color"]</code> 与 <code>color-scheme</code>，manifest 的 <code>theme_color</code> / <code>background_color</code> 取深色值，冷启动底色与启动页保持一致，避免白屏闪烁。</span></li>
+          <li><b>双主题</b><span>令牌挂在 <code>html[data-theme]</code> 上，组件只引用语义变量（<code>--ink-*</code> / <code>--cream-*</code> / <code>--accent</code>）；默认跟随 <code>prefers-color-scheme</code>，手动切换后写入本地存储。专辑色环境光在两套主题下使用不同滤镜参数，不共用同一张背景。</span></li>
+          <li><b>离线优先</b><span>应用外壳与字体子集由 Service Worker 预缓存；曲库元数据走 IndexedDB，离线时仅隐藏「下载」按钮并在标题区显示离线胶囊。</span></li>
+          <li><b>导航结构</b><span>三个一级页签（首页 / 音乐库 / 搜索）；正在播放、歌词、播放队列为全屏覆盖层（Overlay）；歌单详情为二级页，底部保留迷你播放器。</span></li>
+          <li><b>动效</b><span>页面与覆盖层 <code>320ms cubic-bezier(.22,.8,.24,1)</code>；迷你播放器 → 播放页使用共享封面（View Transition）；黑胶唱片 24s 匀速旋转；均衡器 3 柱 900ms 错峰起伏；尊重 <code>prefers-reduced-motion</code>。</span></li>
+          <li><b>反馈</b><span>所有可点击元素按下时缩放至 0.97 并降低 8% 亮度；播放 / 暂停、喜欢 / 取消喜欢为即时反馈，不做二次确认。</span></li>
+          <li><b>可访问性</b><span>正文对比度 ≥ 4.5:1；落日橘文字仅用于深色底（对比度 ≈ 6.8:1），不用于奶油白底上的小字；图标按钮均带 <code>aria-label</code>；波形进度条提供滑块语义（<code>role="slider"</code>）与时间文本。</span></li>
+        </ul>
+      </section>
+    </div>
+  </section>
+
+</main>
+
+<footer class="board-foot">
+  <div><span class="logo-tile sm"><svg viewBox="0 0 40 40"><use href="#logo-bars"/></svg></span><b>拾音 SHIYIN</b> · 界面设计稿 v0.2 · 夜幕 / 晨雾</div>
+  <p>静态设计稿 · 纯 HTML / CSS / 原生 JS · 无外部依赖，可直接双击打开</p>
+</footer>
+
+<script src="js/board.js"></script>
+</body>
+</html>

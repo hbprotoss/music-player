@@ -1,0 +1,35 @@
+/* ==========================================================================
+   拾音 SHIYIN · 设计令牌
+   深色「夜幕 Nightfall」为默认；浅色「晨雾 Morning Mist」在 light.css 中覆写
+   ========================================================================== */
+:root {
+  /* 夜幕 */
+  --ink-0: #070709;
+  --ink-1: #0C0C10;
+  --ink-2: #131318;
+  --ink-3: #1A1A21;
+  --ink-4: #23232C;
+
+  --line: rgba(245, 239, 228, .08);
+  --line-2: rgba(245, 239, 228, .14);
+
+  --cream: #F5EFE4;
+  --cream-2: rgba(245, 239, 228, .66);
+  --cream-3: rgba(245, 239, 228, .43);
+  --cream-4: rgba(245, 239, 228, .25);
+
+  --accent: #FF6B3D;
+  --accent-2: #FFB23E;
+  --accent-soft: rgba(255, 107, 61, .15);
+  --accent-ink: #1B0A04;
+
+  --gold: #F4C56A;
+  --mint: #7FE7D2;
+
+  --font-sans: "Manrope", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC Variable", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-latin: "Instrument Serif", "Noto Serif SC Variable", Georgia, serif;
+
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  color-scheme: dark;
+}

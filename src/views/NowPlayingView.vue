@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useOverlay } from '@/composables/useOverlay'
+import { formatTime } from '@/lib/format'
+import {
+  currentTrack,
+  cycleRepeat,
+  isLiked,
+  next,
+  playerState,
+  prev,
+  progress,
+  remaining,
+  seekRatio,
+  toggleLike,
+  togglePlay,
+  toggleShuffle,
+} from '@/stores/player'
+import { showToast } from '@/stores/ui'
+import AlbumArt from '@/components/AlbumArt.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import Cover from '@/components/Cover.vue'
+import QueueSheet from '@/components/QueueSheet.vue'
+import WaveBar from '@/components/WaveBar.vue'
+
+const route = useRoute()
+const router = useRouter()
+const { close } = useOverlay('/')
+
+const sheetOpen = ref(route.query.sheet === 'queue')
+
+watch(
+  () => route.query.sheet,
+  (v) => {
+    sheetOpen.value = v === 'queue'
+  },
+)
+
+const liked = computed(() => isLiked(currentTrack.value.id))
+
+const repeatLabel = computed(() => {
+  if (playerState.repeat === 'one') return '单曲循环'
+  if (playerState.repeat === 'off') return '不循环'
+  return '列表循环'
+})
+
+function openQueue(): void {
+  sheetOpen.value = true
+}
+
+function closeQueue(): void {
+  sheetOpen.value = false
+  if (route.query.sheet) void router.replace({ name: 'now-playing' })
+}
+
+function gotoLyrics(): void {
+  void router.push({ name: 'lyrics' })
+}
+</script>
+
+<template>
+  <div class="screen np-screen">
+    <div class="ambient ambient-art" aria-hidden="true">
+      <AlbumArt :art="currentTrack.art" />
+      <i class="ambient-shade"></i>
+    </div>
+
+    <div class="np-scroll">
+      <div class="np-head">
+        <button type="button" class="iconbtn" aria-label="收起播放页" @click="close">
+          <AppIcon name="i-chev-down" :size="24" />
+        </button>
+        <div class="np-head-title">
+          <p class="eyebrow">正在播放</p>
+          <p>{{ playerState.sourceLabel }}</p>
+        </div>
+        <button type="button" class="iconbtn" aria-label="更多" @click="showToast('示例数据：更多操作暂未开放')">
+          <AppIcon name="i-more" :size="22" />
+        </button>
+      </div>
+
+      <div class="np-cover">
+        <div class="disc" :class="{ 'is-paused': !playerState.isPlaying }" aria-hidden="true"><i></i></div>
+        <Cover :art="currentTrack.art" size="var(--np)" :radius="28">
+          <span class="cover-badge">示例音源 · MP3</span>
+        </Cover>
+      </div>
+
+      <div class="np-info">
+        <div>
+          <h2>{{ currentTrack.title }}</h2>
+          <p>{{ currentTrack.artist }} <span>·</span> 专辑《{{ currentTrack.album }}》</p>
+        </div>
+        <button
+          type="button"
+          class="iconbtn round-44"
+          :class="{ 'is-liked': liked }"
+          :aria-label="liked ? '取消喜欢' : '喜欢'"
+          :aria-pressed="liked"
+          @click="toggleLike(currentTrack.id)"
+        >
+          <AppIcon :name="liked ? 'i-heart-fill' : 'i-heart'" :size="20" />
+        </button>
+      </div>
+
+      <div class="np-wave">
+        <WaveBar :progress="progress" :bars="54" :seed="3" label="播放进度" @seek="seekRatio" />
+        <div class="wave-times">
+          <span class="is-cur">{{ formatTime(playerState.position) }}</span>
+          <span>-{{ formatTime(remaining) }}</span>
+        </div>
+      </div>
+
+      <div class="np-controls">
+        <button
+          type="button"
+          class="ctrl"
+          :class="{ 'is-on': playerState.shuffle }"
+          aria-label="随机播放"
+          :aria-pressed="playerState.shuffle"
+          @click="toggleShuffle"
+        >
+          <AppIcon name="i-shuffle" :size="21" />
+        </button>
+        <button type="button" class="ctrl" aria-label="上一首" @click="prev">
+          <AppIcon name="i-prev" :size="30" />
+        </button>
+        <button
+          type="button"
+          class="play-big"
+          :aria-label="playerState.isPlaying ? '暂停' : '播放'"
+          @click="togglePlay"
+        >
+          <AppIcon :name="playerState.isPlaying ? 'i-pause' : 'i-play'" :size="28" />
+        </button>
+        <button type="button" class="ctrl" aria-label="下一首" @click="next">
+          <AppIcon name="i-next" :size="30" />
+        </button>
+        <button
+          type="button"
+          class="ctrl"
+          :class="{ 'is-on': playerState.repeat === 'one' }"
+          :aria-label="repeatLabel"
+          :title="repeatLabel"
+          @click="cycleRepeat"
+        >
+          <AppIcon name="i-repeat" :size="21" />
+        </button>
+      </div>
+
+      <div class="np-utils">
+        <button type="button" class="util" @click="gotoLyrics">
+          <AppIcon name="i-lyrics" :size="21" /><span>歌词</span>
+        </button>
+        <button type="button" class="util" @click="showToast('示例数据：定时关闭暂未开放')">
+          <AppIcon name="i-timer" :size="21" /><span>定时</span>
+        </button>
+        <button type="button" class="util" @click="showToast('分享文案已复制（示例）')">
+          <AppIcon name="i-share" :size="21" /><span>分享</span>
+        </button>
+        <button type="button" class="util" :class="{ 'is-on': sheetOpen }" aria-haspopup="dialog" @click="openQueue">
+          <AppIcon name="i-queue" :size="21" /><span>队列</span>
+        </button>
+      </div>
+    </div>
+
+    <QueueSheet :open="sheetOpen" @close="closeQueue" />
+  </div>
+</template>
