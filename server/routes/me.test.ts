@@ -56,6 +56,13 @@ it('显示名为空白、过长或未提供任何字段返回 400', async () => 
   }
 })
 
+it('未登录访问 /api/me 子路径也被 requireAuth 拦截返回 401', async () => {
+  const { app } = await makeTestApp()
+  const res = await app.request('/api/me/anything')
+  expect(res.status).toBe(401)
+  expect(await res.json()).toMatchObject({ error: { code: 'unauthenticated' } })
+})
+
 it('未登录访问 /api/me 返回 401', async () => {
   const { app } = await makeTestApp()
   const getRes = await app.request('/api/me')

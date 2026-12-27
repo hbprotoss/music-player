@@ -35,7 +35,9 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
     '/api/auth',
     createAuthRoutes({ config: deps.config, userRepo, sessionRepo }),
   )
-  app.use('/api/me', requireAuth({ userRepo, sessionRepo }))
+  const meAuth = requireAuth({ userRepo, sessionRepo })
+  app.use('/api/me', meAuth)
+  app.use('/api/me/*', meAuth)
   app.route('/api/me', createMeRoutes({ userRepo }))
 
   app.notFound((c) => {
