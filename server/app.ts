@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
 import { migrate } from './db'
 import { requireAuth } from './auth/middleware'
+import { originGuard } from './auth/origin'
+import { LoginRateLimiter } from './auth/rateLimit'
 import { SessionRepo } from './auth/sessions'
 import { createAuthRoutes } from './routes/auth'
 import { createMeRoutes } from './routes/me'
@@ -29,11 +31,18 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   })
 
   const app = new Hono<AppEnv>()
+  const loginLimiter = new LoginRateLimiter({
+    maxFailures: 5,
+    windowMs: 15 * 60_000,
+    now: deps.now,
+  })
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
+  app.use('/api/*', originGuard(deps.config))
   app.get('/api/health', (c) => c.json({ ok: true }))
   app.route(
     '/api/auth',
-    createAuthRoutes({ config: deps.config, userRepo, sessionRepo }),
+    createAuthRoutes({ config: deps.config, userRepo, sessionRepo, limiter: loginLimiter, sleep }),
   )
   const meAuth = requireAuth({ userRepo, sessionRepo })
   app.use('/api/me', meAuth)

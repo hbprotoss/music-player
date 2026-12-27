@@ -1,8 +1,10 @@
 import { Hono, type Context } from 'hono'
 import type { AppConfig } from '../config'
+import { clientIp } from '../auth/clientIp'
 import { clearSessionCookie, readSessionToken, setSessionCookie } from '../auth/cookies'
 import { requireAuth } from '../auth/middleware'
 import { verifyPassword } from '../auth/password'
+import type { LoginRateLimiter } from '../auth/rateLimit'
 import type { SessionRepo } from '../auth/sessions'
 import type { AppEnv } from '../types'
 import { toPublicUser, type UserRepo } from '../users/repo'
@@ -11,6 +13,8 @@ interface AuthRouteDeps {
   config: AppConfig
   userRepo: UserRepo
   sessionRepo: SessionRepo
+  limiter: LoginRateLimiter
+  sleep: (ms: number) => Promise<void>
 }
 
 function invalidRequest(c: Context<AppEnv>): Response {
@@ -19,6 +23,14 @@ function invalidRequest(c: Context<AppEnv>): Response {
 
 function invalidCredentials(c: Context<AppEnv>): Response {
   return c.json({ error: { code: 'invalid_credentials', message: '用户名或密码错误' } }, 401)
+}
+
+function rateLimited(c: Context<AppEnv>, retryAfterSeconds: number): Response {
+  c.header('Retry-After', String(retryAfterSeconds))
+  return c.json(
+    { error: { code: 'rate_limited', message: '登录尝试过于频繁，请稍后再试' } },
+    429,
+  )
 }
 
 function parseLoginBody(raw: unknown): {
@@ -52,15 +64,28 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
     const input = parseLoginBody(raw)
     if (!input) return invalidRequest(c)
 
-    const user = deps.userRepo.findByUsername(input.username)
-    if (!user || !user.active) {
-      return invalidCredentials(c)
+    const key = `${clientIp(c, deps.config.trustProxy)}:${input.username.trim().toLowerCase()}`
+    const limit = deps.limiter.check(key)
+    if (limit.blocked) {
+      return rateLimited(c, limit.retryAfterSeconds ?? 60)
     }
-    const passwordOk = await verifyPassword(user.passwordHash, input.password)
-    if (!passwordOk) {
+
+    const failLogin = async (): Promise<Response> => {
+      deps.limiter.recordFailure(key)
+      await deps.sleep(deps.config.loginFailureDelayMs)
       return invalidCredentials(c)
     }
 
+    const user = deps.userRepo.findByUsername(input.username)
+    if (!user || !user.active) {
+      return failLogin()
+    }
+    const passwordOk = await verifyPassword(user.passwordHash, input.password)
+    if (!passwordOk) {
+      return failLogin()
+    }
+
+    deps.limiter.reset(key)
     const ttlSeconds = input.remember
       ? deps.config.rememberSessionTtlSeconds
       : deps.config.sessionTtlSeconds
