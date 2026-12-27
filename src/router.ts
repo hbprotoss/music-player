@@ -78,7 +78,9 @@ router.beforeEach(async (to) => {
 /* 任意接口返回 401 时清除登录态并跳转登录页（已在登录页则避免循环） */
 setUnauthorizedHandler(() => {
   clearAuth()
-  if (router.currentRoute.value.name !== 'login') {
-    void router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+  const current = router.currentRoute.value
+  // 首次导航（START_LOCATION）尚无匹配路由，交给守卫携带完整 redirect 重定向，避免竞态
+  if (current.matched.length > 0 && current.name !== 'login') {
+    void router.replace({ name: 'login', query: { redirect: current.fullPath } })
   }
 })
