@@ -8,6 +8,7 @@ import LyricsView from '@/views/LyricsView.vue'
 import SplashView from '@/views/SplashView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProfileView from '@/views/ProfileView.vue'
+import AdminUsersView from '@/views/AdminUsersView.vue'
 import { setUnauthorizedHandler } from '@/api/client'
 import { authState, clearAuth, ensureSession } from '@/stores/auth'
 
@@ -42,6 +43,7 @@ export const router = createRouter({
     { path: '/splash', name: 'splash', component: SplashView },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     { path: '/profile', name: 'profile', component: ProfileView },
+    { path: '/admin/users', name: 'admin-users', component: AdminUsersView, meta: { requiresAdmin: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

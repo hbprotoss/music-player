@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import type { ArtId } from '@/data/catalog'
 import { AVATAR_PRESETS, isAvatarId } from '@/lib/avatars'
 import { useOverlay } from '@/composables/useOverlay'
-import { authState, logout, updateProfile } from '@/stores/auth'
+import { authState, isAdmin, logout, updateProfile } from '@/stores/auth'
 import { showToast } from '@/stores/ui'
 import AppIcon from '@/components/AppIcon.vue'
 import Cover from '@/components/Cover.vue'
@@ -105,6 +105,17 @@ async function onLogout(): Promise<void> {
           </div>
         </div>
       </section>
+
+      <RouterLink v-if="isAdmin" :to="{ name: 'admin-users' }" class="profile-admin-link">
+        <span class="profile-admin-icon" aria-hidden="true">
+          <AppIcon name="i-headphones" :size="18" />
+        </span>
+        <span class="profile-admin-text">
+          <strong>管理家人账号</strong>
+          <small>创建成员、重置密码与绑定 Navidrome</small>
+        </span>
+        <AppIcon name="i-chev-right" :size="18" />
+      </RouterLink>
 
       <form class="auth-card" @submit.prevent="onSave">
         <div class="auth-head">
