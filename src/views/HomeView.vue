@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Album, MoodId, Track } from '@/data/catalog'
+import type { Album, ArtId, MoodId, Track } from '@/data/catalog'
 import { albumById, albums, continueItems, moodAlbums, moods, playlistById, trackById } from '@/data/catalog'
 import { dateLabel, formatTime, greetingFor } from '@/lib/format'
+import { isAvatarId } from '@/lib/avatars'
+import { authState } from '@/stores/auth'
 import { currentTrack, playQueue, playerState, togglePlay } from '@/stores/player'
 import AppDock from '@/components/AppDock.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -15,7 +17,11 @@ const router = useRouter()
 
 const now = new Date()
 const dateText = dateLabel(now)
-const hello = `${greetingFor(now)}，小满`
+const hello = computed(() => `${greetingFor(now)}，${authState.user?.displayName ?? ''}`)
+const avatarArt = computed<ArtId>(() => {
+  const art = authState.user?.avatar
+  return isAvatarId(art) ? art : 'night'
+})
 
 const mood = ref<MoodId>('foryou')
 const featured = computed<Album[]>(() =>
@@ -53,6 +59,10 @@ const continues = computed<ContinueCard[]>(() =>
   }),
 )
 
+function openProfile(): void {
+  void router.push({ name: 'profile' })
+}
+
 function openPlaylist(playlistId: string): void {
   void router.push({ name: 'playlist', params: { id: playlistId } })
 }
@@ -78,7 +88,14 @@ function onCardPlay(card: ContinueCard): void {
           <p class="eyebrow">{{ dateText }}</p>
           <h1 class="home-hello">{{ hello }}</h1>
         </div>
-        <button type="button" class="avatar" aria-label="个人中心">满<span></span></button>
+        <button
+          type="button"
+          class="avatar avatar-art"
+          aria-label="个人资料"
+          @click="openProfile"
+        >
+          <Cover :art="avatarArt" :size="42" :radius="21" />
+        </button>
       </div>
 
       <div class="chips chips-scroll no-bar" role="group" aria-label="心情筛选">

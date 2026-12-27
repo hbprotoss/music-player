@@ -7,6 +7,7 @@ import NowPlayingView from '@/views/NowPlayingView.vue'
 import LyricsView from '@/views/LyricsView.vue'
 import SplashView from '@/views/SplashView.vue'
 import LoginView from '@/views/LoginView.vue'
+import ProfileView from '@/views/ProfileView.vue'
 import { setUnauthorizedHandler } from '@/api/client'
 import { authState, clearAuth, ensureSession } from '@/stores/auth'
 
@@ -40,6 +41,7 @@ export const router = createRouter({
     { path: '/lyrics', name: 'lyrics', component: LyricsView, meta: { overlayDepth: 2 } },
     { path: '/splash', name: 'splash', component: SplashView },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
+    { path: '/profile', name: 'profile', component: ProfileView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
