@@ -22,3 +22,7 @@ Thumbs.db
 # temp
 .shots/
 .tmp-*/
+
+# local env and runtime data
+.env
+data/
