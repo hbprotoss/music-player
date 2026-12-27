@@ -2,8 +2,13 @@ import { Hono } from 'hono'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
 import { migrate } from './db'
+import { requireAuth } from './auth/middleware'
+import { SessionRepo } from './auth/sessions'
+import { createAuthRoutes } from './routes/auth'
+import { createMeRoutes } from './routes/me'
 import type { AppEnv } from './types'
 import { ensureInitialAdmin } from './users/bootstrap'
+import { UserRepo } from './users/repo'
 
 export interface AppDeps {
   config: AppConfig
@@ -17,9 +22,21 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   migrate(deps.db)
   await ensureInitialAdmin(deps.db, deps.config)
 
+  const userRepo = new UserRepo(deps.db)
+  const sessionRepo = new SessionRepo(deps.db, {
+    secret: deps.config.sessionSecret,
+    now: deps.now,
+  })
+
   const app = new Hono<AppEnv>()
 
   app.get('/api/health', (c) => c.json({ ok: true }))
+  app.route(
+    '/api/auth',
+    createAuthRoutes({ config: deps.config, userRepo, sessionRepo }),
+  )
+  app.use('/api/me', requireAuth({ userRepo, sessionRepo }))
+  app.route('/api/me', createMeRoutes({ userRepo }))
 
   app.notFound((c) => {
     return c.json(

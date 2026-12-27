@@ -1,0 +1,90 @@
+import { Hono, type Context } from 'hono'
+import type { AppConfig } from '../config'
+import { clearSessionCookie, readSessionToken, setSessionCookie } from '../auth/cookies'
+import { requireAuth } from '../auth/middleware'
+import { verifyPassword } from '../auth/password'
+import type { SessionRepo } from '../auth/sessions'
+import type { AppEnv } from '../types'
+import { toPublicUser, type UserRepo } from '../users/repo'
+
+interface AuthRouteDeps {
+  config: AppConfig
+  userRepo: UserRepo
+  sessionRepo: SessionRepo
+}
+
+function invalidRequest(c: Context<AppEnv>): Response {
+  return c.json({ error: { code: 'invalid_request', message: '请求参数不合法' } }, 400)
+}
+
+function invalidCredentials(c: Context<AppEnv>): Response {
+  return c.json({ error: { code: 'invalid_credentials', message: '用户名或密码错误' } }, 401)
+}
+
+function parseLoginBody(raw: unknown): {
+  username: string
+  password: string
+  remember: boolean
+} | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const body = raw as Record<string, unknown>
+  const { username, password, remember } = body
+  if (typeof username !== 'string' || username.trim().length === 0) return null
+  if (typeof password !== 'string' || password.length === 0) return null
+  if (remember !== undefined && typeof remember !== 'boolean') return null
+  return { username: username.trim(), password, remember: remember ?? false }
+}
+
+export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>()
+  const authMiddleware = requireAuth({
+    userRepo: deps.userRepo,
+    sessionRepo: deps.sessionRepo,
+  })
+
+  routes.post('/login', async (c) => {
+    let raw: unknown
+    try {
+      raw = await c.req.json()
+    } catch {
+      return invalidRequest(c)
+    }
+    const input = parseLoginBody(raw)
+    if (!input) return invalidRequest(c)
+
+    const user = deps.userRepo.findByUsername(input.username)
+    if (!user || !user.active) {
+      return invalidCredentials(c)
+    }
+    const passwordOk = await verifyPassword(user.passwordHash, input.password)
+    if (!passwordOk) {
+      return invalidCredentials(c)
+    }
+
+    const ttlSeconds = input.remember
+      ? deps.config.rememberSessionTtlSeconds
+      : deps.config.sessionTtlSeconds
+    const { token } = deps.sessionRepo.create(user.id, ttlSeconds)
+    setSessionCookie(c, token, {
+      secure: deps.config.cookieSecure,
+      ...(input.remember ? { maxAgeSeconds: deps.config.rememberSessionTtlSeconds } : {}),
+    })
+    return c.json({ user: toPublicUser(user) })
+  })
+
+  routes.post('/logout', (c) => {
+    const token = readSessionToken(c)
+    if (token) {
+      deps.sessionRepo.delete(token)
+    }
+    clearSessionCookie(c, { secure: deps.config.cookieSecure })
+    return c.body(null, 204)
+  })
+
+  routes.get('/session', authMiddleware, (c) => {
+    const user = c.get('user')
+    return c.json({ user: toPublicUser(user) })
+  })
+
+  return routes
+}
