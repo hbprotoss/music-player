@@ -33,6 +33,19 @@ it('空库且缺少管理员配置时抛错', async () => {
   ).rejects.toThrow()
 })
 
+it('ADMIN_PASSWORD_HASH 格式非法时抛错且不创建管理员', async () => {
+  const db = openDatabase(':memory:')
+  migrate(db)
+  await expect(
+    ensureInitialAdmin(db, {
+      ...config,
+      adminUsername: 'admin',
+      adminPasswordHash: 'not-an-argon2-hash',
+    }),
+  ).rejects.toThrow('ADMIN_PASSWORD_HASH 格式不正确')
+  expect(new UserRepo(db).count()).toBe(0)
+})
+
 it('优先使用 ADMIN_PASSWORD_HASH', async () => {
   const db = openDatabase(':memory:')
   migrate(db)

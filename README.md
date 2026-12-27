@@ -31,11 +31,11 @@ npm test          # 运行前端与 BFF 测试
   - `SESSION_SECRET`：会话令牌签名密钥，至少 32 字符；
   - `NAVIDROME_URL`：你的 Navidrome 地址（`http://` 或 `https://`）；
   - `ADMIN_USERNAME`、`ADMIN_PASSWORD_HASH`：初始管理员账号与密码哈希，用 `npm run hash-password -- '你的密码'` 生成哈希。
-  - 其他可选项见 `.env.example`：`PORT`、`DB_PATH`（默认 `./data/shiyin.sqlite`）、`APP_ORIGINS`、`TRUST_PROXY`、`COOKIE_SECURE`、`LOGIN_FAILURE_DELAY_MS`。
+  - 其他可选项见 `.env.example`：`PORT`、`HOST`（默认 `127.0.0.1`）、`DB_PATH`（默认 `./data/shiyin.sqlite`）、`APP_ORIGINS`、`TRUST_PROXY`、`COOKIE_SECURE`、`LOGIN_FAILURE_DELAY_MS`。
 - **启动与初始管理员**：`npm run dev` 同时启动前端（5173）与 BFF（8787）。首次启动（用户表为空）会按环境变量 `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` 创建管理员；不开放自助注册。
 - **使用流程**：未登录访问任何页面会跳转到 `/#/login`。管理员登录后在首页右上角头像进入资料页（`/#/profile`），可以修改显示名与预设头像；再进入「管理家人账号」（`/#/admin/users`）创建成员账号，并为成员绑定其 Navidrome 用户名与 API key（绑定前会校验凭据）。成员登录后同样从首页头像进入资料页，但看不到用户管理入口。
 - **会话**：登录后由 BFF 设置 `HttpOnly`、`SameSite=Lax` 的会话 Cookie（`shiyin_session`），勾选「记住我」会延长有效期；退出登录后回到登录页。写接口会校验 `Origin`：来源不在 `APP_ORIGINS` 中会被拒绝（无 `Origin` 的非浏览器请求放行）。
-- **公网部署**：需通过 HTTPS 反向代理对外提供服务，并设置 `COOKIE_SECURE=1`；仅在反向代理会正确覆盖 `X-Forwarded-For` 时设置 `TRUST_PROXY=1`；`APP_ORIGINS` 必须配置为实际站点来源（逗号分隔，如 `https://music.example.com`）。前端构建产物为相对路径 + hash 路由，BFF 通过 `/api/*` 提供接口。
+- **公网部署**：需通过 HTTPS 反向代理对外提供服务，并设置 `COOKIE_SECURE=1`；仅在反向代理会正确覆盖 `X-Forwarded-For` 时设置 `TRUST_PROXY=1`；`APP_ORIGINS` 必须配置为实际站点来源（逗号分隔，如 `https://music.example.com`）。前端构建产物为相对路径 + hash 路由，BFF 通过 `/api/*` 提供接口。BFF 默认只监听回环地址 `127.0.0.1`，保持在反向代理后面时不要修改 `HOST`；只有在防火墙或容器网络隔离确保外部无法直连 8787 端口时，才显式设置 `HOST=0.0.0.0`。
 - **范围说明**：本阶段曲库仍是占位数据，Navidrome 音乐数据接入（曲库、搜索、音频流等）在后续计划中实现。
 
 ## 已实现的页面

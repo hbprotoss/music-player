@@ -54,6 +54,24 @@ export class LoginRateLimiter {
     entry.count += 1
   }
 
+  attempt(key: string): RateLimitCheckResult {
+    const now = this.now()
+    this.pruneExpired(now)
+    const entry = this.entries.get(key)
+    if (!entry || now >= entry.resetAt) {
+      this.entries.set(key, { count: 1, resetAt: now + this.windowMs })
+      return { blocked: false }
+    }
+    if (entry.count >= this.maxFailures) {
+      return {
+        blocked: true,
+        retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+      }
+    }
+    entry.count += 1
+    return { blocked: false }
+  }
+
   reset(key: string): void {
     this.entries.delete(key)
   }

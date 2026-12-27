@@ -1,5 +1,6 @@
 export interface AppConfig {
   port: number
+  host: string
   dbPath: string
   sessionSecret: string
   navidromeUrl: string
@@ -55,7 +56,7 @@ function parseAllowedOrigins(env: NodeJS.ProcessEnv): string[] {
   if (raw === undefined) return [...DEFAULT_ALLOWED_ORIGINS]
   return raw
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter((origin) => origin.length > 0)
 }
 
@@ -86,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   return {
     port: parseInteger(env, 'PORT', 8787, { min: 1, max: 65535 }),
+    host: optional(env, 'HOST') ?? '127.0.0.1',
     dbPath: optional(env, 'DB_PATH') ?? './data/shiyin.sqlite',
     sessionSecret,
     navidromeUrl,

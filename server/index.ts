@@ -12,6 +12,6 @@ const config = loadConfig()
 const db = openDatabase(config.dbPath)
 const app = await createApp({ config, db })
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(`SHIYIN API listening on http://localhost:${info.port}`)
+serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
+  console.log(`SHIYIN API listening on http://${config.host}:${info.port}`)
 })

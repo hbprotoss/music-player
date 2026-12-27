@@ -20,6 +20,9 @@ export async function ensureInitialAdmin(db: DatabaseSync, config: AppConfig): P
 
   let resolvedHash: string
   if (passwordHash) {
+    if (!passwordHash.startsWith('$argon2id$')) {
+      throw new Error('ADMIN_PASSWORD_HASH 格式不正确，必须是 $argon2id$ 开头的密码哈希')
+    }
     resolvedHash = passwordHash
   } else {
     const error = validatePassword(password!)

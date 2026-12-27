@@ -131,3 +131,55 @@ it('缺少字段或非法 JSON 返回 400 invalid_request', async () => {
     expect(await res.json()).toMatchObject({ error: { code: 'invalid_request' } })
   }
 })
+
+it('并发错误密码请求最多 5 次返回 401，其余返回 429', async () => {
+  const { app } = await makeTestApp()
+  const responses = await Promise.all(
+    Array.from({ length: 20 }, () =>
+      app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+      }),
+    ),
+  )
+  const statuses = responses.map((res) => res.status)
+  expect(statuses.filter((status) => status === 401)).toHaveLength(5)
+  expect(statuses.filter((status) => status === 429)).toHaveLength(15)
+  expect(statuses.filter((status) => status === 200)).toHaveLength(0)
+  for (const res of responses.filter((r) => r.status === 429)) {
+    expect(res.headers.get('retry-after')).toBeTruthy()
+  }
+})
+
+it('成功登录会清零失败计数', async () => {
+  const { app } = await makeTestApp()
+  for (let i = 0; i < 4; i++) {
+    const res = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+    })
+    expect(res.status).toBe(401)
+  }
+  const ok = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password: 'admin-pass-1' }),
+  })
+  expect(ok.status).toBe(200)
+  for (let i = 0; i < 5; i++) {
+    const res = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+    })
+    expect(res.status).toBe(401)
+  }
+  const limited = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password: 'wrong-password' }),
+  })
+  expect(limited.status).toBe(429)
+})

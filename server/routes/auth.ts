@@ -4,6 +4,7 @@ import { clientIp } from '../auth/clientIp'
 import { clearSessionCookie, readSessionToken, setSessionCookie } from '../auth/cookies'
 import { requireAuth } from '../auth/middleware'
 import { verifyPassword } from '../auth/password'
+import { Semaphore } from '../auth/concurrency'
 import type { LoginRateLimiter } from '../auth/rateLimit'
 import type { SessionRepo } from '../auth/sessions'
 import type { AppEnv } from '../types'
@@ -49,6 +50,7 @@ function parseLoginBody(raw: unknown): {
 
 export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>()
+  const passwordVerifications = new Semaphore(4)
   const authMiddleware = requireAuth({
     userRepo: deps.userRepo,
     sessionRepo: deps.sessionRepo,
@@ -65,13 +67,13 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
     if (!input) return invalidRequest(c)
 
     const key = `${clientIp(c, deps.config.trustProxy)}:${input.username.trim().toLowerCase()}`
-    const limit = deps.limiter.check(key)
+    // 在任何 await 之前同步占用一次尝试，避免并发请求绕过登录限流。
+    const limit = deps.limiter.attempt(key)
     if (limit.blocked) {
       return rateLimited(c, limit.retryAfterSeconds ?? 60)
     }
 
     const failLogin = async (): Promise<Response> => {
-      deps.limiter.recordFailure(key)
       await deps.sleep(deps.config.loginFailureDelayMs)
       return invalidCredentials(c)
     }
@@ -80,7 +82,9 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
     if (!user || !user.active) {
       return failLogin()
     }
-    const passwordOk = await verifyPassword(user.passwordHash, input.password)
+    const passwordOk = await passwordVerifications.run(() =>
+      verifyPassword(user.passwordHash, input.password),
+    )
     if (!passwordOk) {
       return failLogin()
     }
