@@ -5,19 +5,38 @@
 | 阶段 | 位置 |
 | --- | --- |
 | 前端应用（Vue 3 + Vite + TypeScript + vite-plugin-pwa，移动端优先） | 仓库根目录 `src/` |
+| 后端 BFF（Hono + `node:sqlite`，登录会话、账号管理与 Navidrome 凭据绑定） | `server/` |
 | 界面设计稿 v0.2（静态展板：移动端 8 屏 / 桌面端 2 屏 / 设计规范） | [`design/index.html`](design/index.html)，浏览器直接打开 |
 
 ## 运行
 
 ```bash
 npm install
-npm run dev       # 开发：http://localhost:5173（已开 host，手机可连同一局域网访问；开发模式不启用 Service Worker）
-npm run build     # 类型检查（应用 + Service Worker）+ 构建到 dist/（含 manifest 与 sw.js）
-npm run preview   # 预览构建产物：http://localhost:4173（PWA / 离线能力在这里验证）
+cp .env.example .env              # 填写 SESSION_SECRET、NAVIDROME_URL、ADMIN_USERNAME、ADMIN_PASSWORD_HASH
+npm run hash-password -- '你的密码' # 生成 ADMIN_PASSWORD_HASH（密码长度 8–128）
+npm run dev       # 同时启动前端（http://localhost:5173）与 BFF（http://localhost:8787）；已开 host，手机可连同一局域网访问
+npm run build     # 类型检查（应用 + Service Worker + BFF）+ 构建到 dist/（含 manifest 与 sw.js）
+npm run preview   # 预览构建产物：http://localhost:4173（PWA / 离线能力在这里验证；需同时运行 BFF）
 npm run typecheck # 只做类型检查
+npm test          # 运行前端与 BFF 测试
 ```
 
-无需后端。曲库、专辑封面、音源都是占位内容，见下文「占位素材与生成脚本」。
+其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF，热重载）、`npm run start:server`（仅 BFF，不监听改动）。
+
+登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。本阶段曲库、专辑封面、音源仍是占位内容，见下文「占位素材与生成脚本」。
+
+## 登录与账号
+
+- **环境变量**：复制 `.env.example` 为 `.env`，填写：
+  - `SESSION_SECRET`：会话令牌签名密钥，至少 32 字符；
+  - `NAVIDROME_URL`：你的 Navidrome 地址（`http://` 或 `https://`）；
+  - `ADMIN_USERNAME`、`ADMIN_PASSWORD_HASH`：初始管理员账号与密码哈希，用 `npm run hash-password -- '你的密码'` 生成哈希。
+  - 其他可选项见 `.env.example`：`PORT`、`DB_PATH`（默认 `./data/shiyin.sqlite`）、`APP_ORIGINS`、`TRUST_PROXY`、`COOKIE_SECURE`、`LOGIN_FAILURE_DELAY_MS`。
+- **启动与初始管理员**：`npm run dev` 同时启动前端（5173）与 BFF（8787）。首次启动（用户表为空）会按环境变量 `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH` 创建管理员；不开放自助注册。
+- **使用流程**：未登录访问任何页面会跳转到 `/#/login`。管理员登录后在首页右上角头像进入资料页（`/#/profile`），可以修改显示名与预设头像；再进入「管理家人账号」（`/#/admin/users`）创建成员账号，并为成员绑定其 Navidrome 用户名与 API key（绑定前会校验凭据）。成员登录后同样从首页头像进入资料页，但看不到用户管理入口。
+- **会话**：登录后由 BFF 设置 `HttpOnly`、`SameSite=Lax` 的会话 Cookie（`shiyin_session`），勾选「记住我」会延长有效期；退出登录后回到登录页。写接口会校验 `Origin`：来源不在 `APP_ORIGINS` 中会被拒绝（无 `Origin` 的非浏览器请求放行）。
+- **公网部署**：需通过 HTTPS 反向代理对外提供服务，并设置 `COOKIE_SECURE=1`；仅在反向代理会正确覆盖 `X-Forwarded-For` 时设置 `TRUST_PROXY=1`；`APP_ORIGINS` 必须配置为实际站点来源（逗号分隔，如 `https://music.example.com`）。前端构建产物为相对路径 + hash 路由，BFF 通过 `/api/*` 提供接口。
+- **范围说明**：本阶段曲库仍是占位数据，Navidrome 音乐数据接入（曲库、搜索、音频流等）在后续计划中实现。
 
 ## 已实现的页面
 
@@ -31,8 +50,11 @@ npm run typecheck # 只做类型检查
 | `/now-playing?sheet=queue` | 播放队列 | 从底部升起的抽屉：当前曲目置顶；「接下来播放」可点选切换；编辑模式可移除；随机开关；「自动播放相似歌曲」开关 |
 | `/lyrics` | 歌词 | 按播放进度自动定位当前句并滚动居中；当前句放大加下划线；点击任意一句跳转到该句；保留精简控制条与波形 |
 | `/splash` | 启动页 | 新会话冷启动打开首页时先展示约 1.5 秒的品牌启动页，之后自动进入首页 |
+| `/login` | 登录 | 用户名 + 密码 +「记住我」；已登录访问会回到首页；未登录访问任何页面都会带 `redirect` 参数跳转到这里 |
+| `/profile` | 账号资料 | 显示当前账号信息、Navidrome 绑定状态；修改显示名与预设头像；退出登录；管理员额外显示「管理家人账号」入口 |
+| `/admin/users` | 管理家人账号 | 仅管理员可访问：创建成员、修改显示名、启用 / 停用、重置密码、绑定 / 重新绑定 / 解绑成员的 Navidrome 用户名与 API key |
 
-所有页面共用同一份播放状态：在音乐库、搜索结果或歌单里点歌只会切换底部迷你播放器；迷你播放器向上滑出正在播放页，正在播放再向上推出歌词页。
+所有页面共用同一份播放状态：在音乐库、搜索结果或歌单里点歌只会切换底部迷你播放器；迷你播放器向上滑出正在播放页，正在播放再向上推出歌词页。路由由登录守卫保护：除 `/login` 外都需要登录，`/admin/users` 还需要管理员角色。
 
 ## PWA 能力
 
@@ -80,24 +102,40 @@ npm run typecheck # 只做类型检查
 
 ```
 index.html                # 入口：SVG 精灵（图标 / 品牌标 / 8 张专辑封面）+ 首屏主题同步脚本
-vite.config.ts            # base './'、Vue、VitePWA（injectManifest + manifest + 图标 / 快捷方式）
+vite.config.ts            # base './'、Vue、VitePWA（injectManifest + manifest + 图标 / 快捷方式）、/api 开发与预览代理
 tsconfig.json             # 应用类型配置（不含 sw.ts）
 tsconfig.sw.json          # Service Worker 类型配置（WebWorker lib）
+tsconfig.server.json      # BFF 类型配置
+.env.example              # 环境变量样例（端口、数据库、会话密钥、Navidrome、初始管理员、Origin 等）
+server/
+├── index.ts              # BFF 入口：读取 .env、加载配置、打开 SQLite 并监听 8787
+├── app.ts                # Hono 应用：健康检查、Origin 校验、鉴权与各路由挂载
+├── config.ts             # 环境变量解析与校验
+├── db.ts                 # node:sqlite 打开与表结构迁移
+├── types.ts              # AppEnv 等共享类型
+├── auth/                 # 密码哈希（argon2id）、会话仓库、Cookie、鉴权中间件、Origin 校验、登录限流、客户端 IP
+├── users/                # 用户仓库与初始管理员创建
+├── routes/               # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）
+├── navidrome/            # Navidrome API 客户端（校验绑定凭据）
+├── security/             # API key 加密
+└── test/                 # 测试辅助
 src/
 ├── main.ts               # 创建应用、引入字体与样式、初始化播放器与 Media Session、注册 Service Worker
 ├── sw.ts                 # Service Worker：预缓存外壳；字体 / 音源运行时缓存；音源 Range 切片
 ├── App.vue               # 手机外框 + 页面切换过渡（升起 / 退场 / 淡入淡出）+ 轻提示
-├── router.ts             # 路由与冷启动启动页守卫
-├── views/                # HomeView / LibraryView / SearchView / CollectionView / NowPlayingView / LyricsView / SplashView
+├── router.ts             # 路由、登录守卫（未登录跳登录页、管理页要求管理员）与冷启动启动页守卫
+├── api/                  # API 客户端（统一错误处理、401 回登录）与认证 / 用户管理接口封装
+├── views/                # HomeView / LibraryView / SearchView / CollectionView / NowPlayingView / LyricsView / SplashView / LoginView / ProfileView / AdminUsersView
 ├── components/           # AppIcon、AlbumArt、Cover、EqBars、WaveBar、TrackRow、MiniPlayer、TabBar、AppDock、QueueSheet、Highlight
 ├── stores/
 │   ├── player.ts         # 真实 <audio> 播放、队列 / 循环 / 随机、喜欢与收藏、持久化、Media Session 同步
+│   ├── auth.ts           # 登录态仓库：会话检查、登录 / 退出、用户资料更新
 │   ├── ui.ts             # 主题切换、轻提示
 │   └── search.ts         # 搜索历史
 ├── data/
 │   ├── catalog.ts        # 示例曲库：8 张专辑 / 25 首歌曲 / 8 个歌单 / 热搜 / 歌词
 │   └── media.ts          # 音源与锁屏封面 URL 映射（import.meta.glob）
-├── lib/                  # 时间格式化、本地存储、Media Session 封装、离线音频缓存（下载 / 取消下载）
+├── lib/                  # 时间格式化、本地存储、Media Session 封装、离线音频缓存（下载 / 取消下载）、预设头像
 ├── assets/
 │   ├── audio/            # 占位音源 MP3（运行时缓存）
 │   ├── artwork/          # 锁屏封面 PNG（预缓存）
@@ -108,6 +146,7 @@ src/
 │   ├── screens.css       # 各界面样式
 │   ├── light.css         # 浅色「晨雾」令牌与组件覆写
 │   ├── app.css           # 页面过渡、队列抽屉过渡、音乐库列表、搜索结果、轻提示
+│   ├── auth.css          # 登录 / 资料 / 用户管理页样式
 │   └── fonts.css         # 内置拉丁字体 @font-face
 └── composables/          # useOverlay（关闭叠加层 / 二级页）
 public/
@@ -115,6 +154,7 @@ public/
 ├── icons/                # PWA 图标（192 / 512 / maskable 512）
 └── apple-touch-icon.png
 scripts/
+├── hash-password.ts      # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希
 ├── make_audio.py         # 合成占位音源
 ├── make_artwork.mjs      # 导出锁屏封面 PNG
 └── make_icons.py         # 生成 PWA 图标
@@ -123,9 +163,11 @@ design/                   # 界面设计稿 v0.2（静态展板，保留作设�
 
 ## 尚未实现 / 下一步
 
-1. **桌面端布局**：设计稿里的两块 1440 × 900 布局（桌面首页、沉浸歌词）尚未实现，目前宽屏下以手机外框展示。
-2. **占位功能**：新建歌单、定时关闭、分享、更多菜单；歌词翻译（「译」）；「自动播放相似歌曲」开关的实际行为；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
-3. **PWA 细节**：应用内安装引导、更新提示（目前静默自动更新）等尚未做。
+1. **Navidrome 音乐数据接入**：当前曲库仍是 `src/data/catalog.ts` 的占位数据；从 Navidrome 拉取曲库、搜索、音频流代理、歌词、收藏、播放记录、歌单读写等（见 [`docs/navidrome-integration-analysis.md`](docs/navidrome-integration-analysis.md) 一期剩余部分）在后续计划中实现。本阶段已完成的 Navidrome 相关工作只有成员绑定时的凭据校验。
+2. **账号功能补充**：头像上传（当前仅预设头像）；成员自助修改密码的独立入口（目前可由管理员在用户管理页重置密码）。
+3. **桌面端布局**：设计稿里的两块 1440 × 900 布局（桌面首页、沉浸歌词）尚未实现，目前宽屏下以手机外框展示。
+4. **占位功能**：新建歌单、定时关闭、分享、更多菜单；歌词翻译（「译」）；「自动播放相似歌曲」开关的实际行为；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
+5. **PWA 细节**：应用内安装引导、更新提示（目前静默自动更新）等尚未做。
 
 ## 界面设计稿（design/）
 

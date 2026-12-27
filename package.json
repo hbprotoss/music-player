@@ -11,6 +11,7 @@
     "start:server": "tsx server/index.ts",
     "hash-password": "tsx scripts/hash-password.ts",
     "test": "vitest run",
+    "preview": "vite preview",
     "build": "vue-tsc --noEmit && tsc -p tsconfig.sw.json && tsc -p tsconfig.server.json --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.sw.json && tsc -p tsconfig.server.json --noEmit"
   },
