@@ -1,12 +1,17 @@
 import { Hono, type Context } from 'hono'
 import { hashPassword, validatePassword } from '../auth/password'
 import type { SessionRepo } from '../auth/sessions'
+import type { AppConfig } from '../config'
+import { NavidromeBindingError, pingNavidrome } from '../navidrome/client'
+import { encryptSecret } from '../security/crypto'
 import type { AppEnv } from '../types'
 import { toPublicUser, type UserRepo } from '../users/repo'
 
 interface AdminUserRouteDeps {
+  config: AppConfig
   userRepo: UserRepo
   sessionRepo: SessionRepo
+  fetchImpl?: typeof fetch
 }
 
 function invalidRequest(c: Context<AppEnv>, message = '请求参数不合法'): Response {
@@ -97,6 +102,28 @@ function parsePatchBody(
   return { ok: true, value: patch }
 }
 
+function parseBindingBody(
+  raw: unknown,
+): { ok: true; value: { username: string; apiKey: string } } | { ok: false; message: string } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { ok: false, message: '请求参数不合法' }
+  }
+  const body = raw as Record<string, unknown>
+
+  if (typeof body.username !== 'string' || body.username.trim().length === 0) {
+    return { ok: false, message: 'Navidrome 用户名不能为空' }
+  }
+  if (typeof body.apiKey !== 'string') {
+    return { ok: false, message: 'API key 格式不正确' }
+  }
+  const apiKey = body.apiKey.trim()
+  if (!apiKey.startsWith('nds_') || apiKey.length <= 'nds_'.length) {
+    return { ok: false, message: 'API key 必须以 nds_ 开头' }
+  }
+
+  return { ok: true, value: { username: body.username.trim(), apiKey } }
+}
+
 function parseUserId(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) return null
   const id = Number(raw)
@@ -179,6 +206,58 @@ export function createAdminRoutes(deps: AdminUserRouteDeps): Hono<AppEnv> {
       deps.sessionRepo.deleteForUser(id)
     }
 
+    return c.json({ user: toPublicUser(updated) })
+  })
+
+  routes.put('/users/:id/navidrome', async (c) => {
+    const id = parseUserId(c.req.param('id'))
+    if (id === null) return userNotFound(c)
+
+    const target = deps.userRepo.findById(id)
+    if (!target) return userNotFound(c)
+
+    let raw: unknown
+    try {
+      raw = await c.req.json()
+    } catch {
+      return invalidRequest(c)
+    }
+    const parsed = parseBindingBody(raw)
+    if (!parsed.ok) return invalidRequest(c, parsed.message)
+    const { username, apiKey } = parsed.value
+
+    try {
+      await pingNavidrome({
+        baseUrl: deps.config.navidromeUrl,
+        username,
+        apiKey,
+        fetchImpl: deps.fetchImpl,
+      })
+    } catch (error) {
+      if (error instanceof NavidromeBindingError) {
+        if (error.kind === 'invalid') {
+          return c.json({ error: { code: 'navidrome_invalid', message: 'Navidrome 凭据校验失败' } }, 422)
+        }
+        return c.json({ error: { code: 'navidrome_unreachable', message: '无法连接 Navidrome 服务' } }, 502)
+      }
+      throw error
+    }
+
+    const apiKeyEnc = encryptSecret(apiKey, deps.config.sessionSecret)
+    const updated = deps.userRepo.setNavidromeBinding(id, { username, apiKeyEnc })
+    if (!updated) return userNotFound(c)
+    return c.json({ user: toPublicUser(updated) })
+  })
+
+  routes.delete('/users/:id/navidrome', (c) => {
+    const id = parseUserId(c.req.param('id'))
+    if (id === null) return userNotFound(c)
+
+    const target = deps.userRepo.findById(id)
+    if (!target) return userNotFound(c)
+
+    const updated = deps.userRepo.clearNavidromeBinding(id)
+    if (!updated) return userNotFound(c)
     return c.json({ user: toPublicUser(updated) })
   })
 

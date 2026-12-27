@@ -54,7 +54,10 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   const adminOnly = requireAdmin()
   app.use('/api/admin', adminAuth, adminOnly)
   app.use('/api/admin/*', adminAuth, adminOnly)
-  app.route('/api/admin', createAdminRoutes({ userRepo, sessionRepo }))
+  app.route(
+    '/api/admin',
+    createAdminRoutes({ config: deps.config, userRepo, sessionRepo, fetchImpl: deps.fetchImpl }),
+  )
 
   app.notFound((c) => {
     return c.json(
