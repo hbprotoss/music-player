@@ -1,0 +1,176 @@
+/* ==========================================================================
+   拾音 SHIYIN · 登录 / 资料 / 管理页共用样式
+   输入框 / 表单行 / 卡片 / 危险按钮 / 小标签，适配深色与浅色令牌
+   ========================================================================== */
+
+:root {
+  --danger: #FF8A7A;
+  --danger-soft: rgba(255, 107, 107, .12);
+  --danger-line: rgba(255, 107, 107, .34);
+}
+
+html[data-theme="light"] {
+  --danger: #B42318;
+  --danger-soft: rgba(180, 35, 24, .08);
+  --danger-line: rgba(180, 35, 24, .28);
+}
+
+/* ==========================================================================
+   页面骨架
+   ========================================================================== */
+.auth-screen { overflow: hidden; }
+.auth-content {
+  display: flex; flex-direction: column;
+  padding: 0 22px max(env(safe-area-inset-bottom), 26px);
+}
+
+/* 登录页品牌区 */
+.auth-brand {
+  flex: none; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding-top: 38px;
+}
+.auth-brand h1 {
+  margin-top: 20px; padding-left: .18em;
+  font-family: var(--font-serif); font-weight: 900; font-size: 34px;
+  letter-spacing: .18em; line-height: 1; color: var(--cream);
+}
+.auth-en {
+  margin-top: 10px; padding-left: .4em;
+  font-size: 10px; font-weight: 700; letter-spacing: .4em; line-height: 1;
+  color: var(--accent);
+}
+.auth-slogan {
+  margin-top: 18px; font-family: var(--font-serif); font-size: 13.5px;
+  letter-spacing: .12em; color: var(--cream-2); line-height: 1.5;
+}
+
+/* ==========================================================================
+   卡片
+   ========================================================================== */
+.auth-card {
+  flex: none; display: flex; flex-direction: column; gap: 14px;
+  margin-top: 28px; padding: 20px 18px;
+  border-radius: 24px;
+  background: var(--ink-2);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 22px 44px -28px rgba(0, 0, 0, .75);
+}
+html[data-theme="light"] .auth-card {
+  background: #FFFFFF;
+  box-shadow: 0 18px 34px -26px rgba(21, 33, 30, .34), 0 1px 2px rgba(21, 33, 30, .04);
+}
+
+.auth-head { margin-bottom: 2px; }
+.auth-head h2 {
+  margin-top: 5px; font-family: var(--font-serif); font-weight: 800; font-size: 24px;
+  letter-spacing: .03em; line-height: 1.25; color: var(--cream);
+}
+.auth-sub { margin-top: 6px; font-size: 12.5px; color: var(--cream-3); letter-spacing: .02em; line-height: 1.5; }
+
+/* ==========================================================================
+   表单
+   ========================================================================== */
+.auth-field { display: flex; flex-direction: column; gap: 7px; }
+.auth-field > span,
+.form-label {
+  font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--cream-2); line-height: 1.3;
+}
+
+.form-row { display: flex; flex-direction: column; gap: 7px; }
+.form-hint { font-size: 11.5px; line-height: 1.55; color: var(--cream-3); letter-spacing: .01em; }
+
+.auth-field input,
+.form-input {
+  width: 100%; height: 46px; padding: 0 14px;
+  border-radius: 14px; border: 1.5px solid var(--line-2);
+  background: var(--ink-1); color: var(--cream);
+  font-size: 14.5px; font-weight: 500; letter-spacing: .02em; line-height: 1;
+  outline: 0; -webkit-appearance: none; appearance: none;
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease), background .2s var(--ease);
+}
+html[data-theme="light"] .auth-field input,
+html[data-theme="light"] .form-input { background: var(--ink-1); }
+
+.auth-field input::placeholder,
+.form-input::placeholder { color: var(--cream-3); font-weight: 400; letter-spacing: .02em; }
+
+.auth-field input:focus,
+.form-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.auth-field input:disabled,
+.form-input:disabled { opacity: .6; cursor: not-allowed; }
+
+.auth-remember {
+  display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+  font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: var(--cream-2);
+  cursor: pointer; -webkit-user-select: none; user-select: none;
+}
+.auth-remember input[type="checkbox"] {
+  width: 16px; height: 16px; margin: 0; flex: none;
+  accent-color: var(--accent); cursor: pointer;
+}
+
+/* 错误提示 */
+.auth-error {
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--danger-soft); border: 1px solid var(--danger-line);
+  font-size: 12.5px; font-weight: 500; line-height: 1.5; letter-spacing: .01em;
+  color: var(--danger);
+}
+.auth-error:empty { display: none; }
+
+.auth-submit { width: 100%; height: 46px; margin-top: 2px; font-size: 14.5px; }
+.auth-submit:disabled { opacity: .6; cursor: progress; filter: none; }
+.auth-submit:disabled:active { transform: none; }
+
+.auth-foot {
+  flex: none; margin-top: auto; padding-top: 22px; text-align: center;
+  font-size: 10px; font-weight: 600; letter-spacing: .24em; line-height: 1.8;
+  color: var(--cream-4);
+}
+
+/* ==========================================================================
+   共用按钮 / 标签
+   ========================================================================== */
+.btn-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 42px; padding: 0 18px; border-radius: 999px; flex: none;
+  background: var(--danger-soft); color: var(--danger);
+  border: 1px solid var(--danger-line);
+  font-size: 13px; font-weight: 600; letter-spacing: .02em; line-height: 1; white-space: nowrap;
+  transition: transform .2s var(--ease), filter .2s var(--ease);
+}
+.btn-danger:active { transform: scale(.97); filter: brightness(.96); }
+.btn-danger:disabled { opacity: .55; cursor: not-allowed; }
+
+.meta-tag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; flex: none;
+  border-radius: 999px; background: var(--ink-3); border: 1px solid var(--line-2);
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1;
+  color: var(--cream-2); white-space: nowrap;
+}
+.meta-tag.is-accent {
+  background: var(--accent-soft); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.meta-tag.is-danger {
+  background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line);
+}
+
+/* ==========================================================================
+   宽屏外框适配
+   ========================================================================== */
+@media (min-width: 760px) {
+  .auth-content { padding: 0 24px max(env(safe-area-inset-bottom), 28px); }
+  .auth-brand { padding-top: 46px; }
+}
+
+@media (max-height: 700px) {
+  .auth-brand { padding-top: 20px; }
+  .auth-brand h1 { margin-top: 14px; font-size: 30px; }
+  .auth-slogan { margin-top: 12px; }
+  .auth-card { margin-top: 18px; }
+}

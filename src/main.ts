@@ -10,6 +10,7 @@ import './styles/base.css'
 import './styles/screens.css'
 import './styles/light.css'
 import './styles/app.css'
+import './styles/auth.css'
 
 import App from './App.vue'
 import { router } from './router'

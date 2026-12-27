@@ -6,11 +6,18 @@ import CollectionView from '@/views/CollectionView.vue'
 import NowPlayingView from '@/views/NowPlayingView.vue'
 import LyricsView from '@/views/LyricsView.vue'
 import SplashView from '@/views/SplashView.vue'
+import LoginView from '@/views/LoginView.vue'
+import { setUnauthorizedHandler } from '@/api/client'
+import { authState, clearAuth, ensureSession } from '@/stores/auth'
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** 叠加层深度：0 普通页面，1 正在播放，2 歌词（用于决定切换方向） */
     overlayDepth?: number
+    /** 公开路由：无需登录即可访问 */
+    public?: boolean
+    /** 需要管理员角色 */
+    requiresAdmin?: boolean
   }
 }
 
@@ -32,13 +39,29 @@ export const router = createRouter({
     { path: '/now-playing', name: 'now-playing', component: NowPlayingView, meta: { overlayDepth: 1 } },
     { path: '/lyrics', name: 'lyrics', component: LyricsView, meta: { overlayDepth: 2 } },
     { path: '/splash', name: 'splash', component: SplashView },
+    { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
 /* 冷启动（本次会话首次打开首页）时先展示品牌启动页；深链直接进入目标页 */
 let bootChecked = false
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  await ensureSession()
+
+  if (to.meta.public) {
+    if (authState.user && to.name === 'login') return { name: 'home' }
+    return true
+  }
+
+  if (!authState.user) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.requiresAdmin && authState.user.role !== 'admin') {
+    return { name: 'home' }
+  }
+
   if (!bootChecked) {
     bootChecked = true
     let started = false
@@ -50,4 +73,12 @@ router.beforeEach((to) => {
     if (!started && to.name === 'home') return { name: 'splash' }
   }
   return true
+})
+
+/* 任意接口返回 401 时清除登录态并跳转登录页（已在登录页则避免循环） */
+setUnauthorizedHandler(() => {
+  clearAuth()
+  if (router.currentRoute.value.name !== 'login') {
+    void router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+  }
 })
