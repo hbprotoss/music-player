@@ -269,7 +269,7 @@ export function getArtists(): Artist[] {
   return [...map.values()].sort((x, y) => y.trackCount - x.trackCount)
 }
 
-export function lyricsFor(track: Track): string[] {
+export function lyricsFor(track: { title: string; lyrics?: string[] }): string[] {
   return track.lyrics ?? [`《${track.title}》`, '歌词暂未收录', '先听旋律吧']
 }
 

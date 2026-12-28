@@ -2,22 +2,24 @@
    拾音 SHIYIN · Media Session（锁屏 / 通知栏 / 耳机线控）
    把当前曲目、播放状态与进度同步给系统媒体面板，并接收系统发来的控制指令
    ========================================================================== */
-import type { Track } from '@/data/catalog'
-import { artworkUrl } from '@/data/media'
+import type { Track } from '@/api/music'
+import { trackArtworkUrl } from '@/lib/musicMedia'
 
 export function mediaSessionSupported(): boolean {
   return typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined'
 }
 
-export function setMediaMetadata(track: Track): void {
+export type MediaTrack = Pick<Track, 'title' | 'artist' | 'album'> & { coverArt?: Track['coverArt'] }
+
+export function setMediaMetadata(track: MediaTrack): void {
   if (!mediaSessionSupported()) return
   try {
-    const art = artworkUrl(track.art)
+    const art = trackArtworkUrl(track)
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
       artist: track.artist,
       album: track.album,
-      artwork: art ? [{ src: art, sizes: '512x512', type: 'image/png' }] : [],
+      ...(art ? { artwork: [{ src: art, sizes: '512x512', type: 'image/png' }] } : {}),
     })
   } catch {
     /* 忽略 */

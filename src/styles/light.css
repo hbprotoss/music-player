@@ -62,15 +62,18 @@ html[data-theme="light"] .screen::after { opacity: .07; mix-blend-mode: multiply
    ========================================================================== */
 html[data-theme="light"] .ambient::before { opacity: .3; }
 html[data-theme="light"] .ambient::after { opacity: .2; }
-html[data-theme="light"] .ambient-art > svg { filter: blur(44px) saturate(1.3) brightness(1.5); opacity: .52; }
+html[data-theme="light"] .ambient-art > svg,
+html[data-theme="light"] .ambient-art > img { filter: blur(44px) saturate(1.3) brightness(1.5); opacity: .52; }
 html[data-theme="light"] .ambient-art .ambient-shade {
   background: linear-gradient(180deg, rgba(242, 245, 243, .38) 0%, rgba(242, 245, 243, .62) 42%, rgba(242, 245, 243, .96) 100%);
 }
-html[data-theme="light"] .ambient-deep > svg { filter: blur(54px) saturate(1.25) brightness(1.55); opacity: .42; }
+html[data-theme="light"] .ambient-deep > svg,
+html[data-theme="light"] .ambient-deep > img { filter: blur(54px) saturate(1.25) brightness(1.55); opacity: .42; }
 html[data-theme="light"] .ambient-deep .ambient-shade {
   background: linear-gradient(180deg, rgba(242, 245, 243, .52) 0%, rgba(242, 245, 243, .72) 45%, rgba(242, 245, 243, .97) 100%);
 }
-html[data-theme="light"] .ambient-hero > svg { filter: blur(46px) saturate(1.25) brightness(1.4); opacity: .6; }
+html[data-theme="light"] .ambient-hero > svg,
+html[data-theme="light"] .ambient-hero > img { filter: blur(46px) saturate(1.25) brightness(1.4); opacity: .6; }
 html[data-theme="light"] .ambient-hero .ambient-shade {
   background: linear-gradient(180deg, rgba(242, 245, 243, .32) 0%, rgba(242, 245, 243, .56) 44%, var(--ink-1) 97%);
 }
