@@ -2,18 +2,23 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/client'
 import { fetchLyrics, type Lyrics, type LyricsLine } from '@/api/music'
+import { useDesktop } from '@/composables/useDesktop'
 import { useOverlay } from '@/composables/useOverlay'
 import { activeLyricIndex, lyricSeekTime } from '@/lib/lyrics'
+import { formatTime } from '@/lib/format'
 import {
   currentTrack,
   duration,
   hasCurrentTrack,
+  isLiked,
   next,
   playerState,
   prev,
   progress,
+  remaining,
   seekRatio,
   seekTo,
+  toggleLike,
   togglePlay,
   toggleShuffle,
 } from '@/stores/player'
@@ -23,17 +28,21 @@ import AppIcon from '@/components/AppIcon.vue'
 import Cover from '@/components/Cover.vue'
 import WaveBar from '@/components/WaveBar.vue'
 
+const isDesktop = useDesktop()
 const { close } = useOverlay('/now-playing')
 
 const lyrics = ref<Lyrics | null>(null)
 const loading = ref(false)
 const error = ref('')
+const showTranslation = ref(true)
 
 const lines = computed<LyricsLine[]>(() => lyrics.value?.lines ?? [])
 
 const hasTranslation = computed(() =>
   lines.value.some((line) => typeof line.translation === 'string' && line.translation.length > 0),
 )
+
+const liked = computed(() => hasCurrentTrack.value && isLiked(currentTrack.value.id))
 
 let requestId = 0
 
@@ -126,10 +135,179 @@ function lineClass(i: number): string {
 function seekLine(i: number): void {
   seekTo(lyricSeekTime(lines.value, i, duration.value))
 }
+
+function onToggleLike(): void {
+  if (hasCurrentTrack.value) void toggleLike(currentTrack.value.id)
+}
 </script>
 
 <template>
-  <div class="screen ly-screen">
+  <!-- PC 端沉浸歌词：左侧完整播放控制与黑胶封面，右侧毛玻璃歌词面板 -->
+  <div v-if="isDesktop" class="screen ly-screen d-ly-screen ly-screen-desktop">
+    <div class="ambient ambient-art ambient-deep" aria-hidden="true">
+      <AlbumArt :cover-art="currentTrack.coverArt" :art="'night'" />
+      <i class="ambient-shade"></i>
+    </div>
+
+    <header class="di-top">
+      <button type="button" class="btn-ghost" @click="close">
+        <AppIcon name="i-chev-left" :size="18" />
+        <span>返回</span>
+      </button>
+      <div class="di-top-mid">
+        <p class="eyebrow">正在播放 · LYRICS</p>
+        <p>{{ hasCurrentTrack ? playerState.sourceLabel || currentTrack.album : '暂无歌曲' }}</p>
+      </div>
+      <div class="di-top-right">
+        <button type="button" class="iconbtn round-40" aria-label="分享" @click="showToast('分享文案已复制（示例）')">
+          <AppIcon name="i-share" :size="18" />
+        </button>
+      </div>
+    </header>
+
+    <div class="di-body">
+      <section class="di-left" aria-label="当前歌曲">
+        <div class="di-cover">
+          <div class="disc" :class="{ 'is-paused': !playerState.isPlaying }" aria-hidden="true"><i></i></div>
+          <Cover :cover-art="currentTrack.coverArt" :art="'night'" size="340" :radius="30" />
+        </div>
+
+        <div class="di-info">
+          <h2>{{ hasCurrentTrack ? currentTrack.title : '还没有播放中的歌曲' }}</h2>
+          <p v-if="hasCurrentTrack">
+            {{ currentTrack.artist }} <span>·</span> 专辑《{{ currentTrack.album }}》
+          </p>
+          <p v-else>去音乐库挑一首喜欢的歌，或从首页心情歌单开始播放。</p>
+        </div>
+
+        <div class="di-wave">
+          <WaveBar
+            :progress="progress"
+            :bars="56"
+            :seed="3"
+            label="播放进度"
+            :interactive="hasCurrentTrack"
+            @seek="seekRatio"
+          />
+          <div class="wave-times">
+            <span class="is-cur">{{ formatTime(hasCurrentTrack ? playerState.position : 0) }}</span>
+            <span>-{{ formatTime(hasCurrentTrack ? remaining : 0) }}</span>
+          </div>
+        </div>
+
+        <div class="di-controls">
+          <button
+            type="button"
+            class="ctrl"
+            :class="{ 'is-on': playerState.shuffle }"
+            aria-label="随机播放"
+            :aria-pressed="playerState.shuffle"
+            :disabled="!hasCurrentTrack"
+            @click="toggleShuffle"
+          >
+            <AppIcon name="i-shuffle" :size="20" />
+          </button>
+          <button type="button" class="ctrl" aria-label="上一首" :disabled="!hasCurrentTrack" @click="prev">
+            <AppIcon name="i-prev" :size="28" />
+          </button>
+          <button
+            type="button"
+            class="play-big di-play"
+            :aria-label="playerState.isPlaying ? '暂停' : '播放'"
+            :disabled="!hasCurrentTrack"
+            @click="togglePlay"
+          >
+            <AppIcon :name="playerState.isPlaying ? 'i-pause' : 'i-play'" :size="26" />
+          </button>
+          <button type="button" class="ctrl" aria-label="下一首" :disabled="!hasCurrentTrack" @click="next">
+            <AppIcon name="i-next" :size="28" />
+          </button>
+          <button type="button" class="ctrl" aria-label="分享" @click="showToast('分享文案已复制（示例）')">
+            <AppIcon name="i-share" :size="20" />
+          </button>
+        </div>
+
+        <div class="di-utils">
+          <button
+            type="button"
+            :class="{ 'is-liked': liked }"
+            :aria-label="liked ? '取消喜欢' : '喜欢'"
+            :aria-pressed="liked"
+            :disabled="!hasCurrentTrack"
+            @click="onToggleLike"
+          >
+            <AppIcon :name="liked ? 'i-heart-fill' : 'i-heart'" :size="16" />
+            <span>{{ liked ? '已喜欢' : '喜欢' }}</span>
+          </button>
+          <button type="button" @click="showToast('定时关闭暂未开放')">
+            <AppIcon name="i-timer" :size="16" /><span>定时</span>
+          </button>
+          <button type="button" @click="showToast('分享文案已复制（示例）')">
+            <AppIcon name="i-share" :size="16" /><span>分享</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="di-lyrics" aria-label="歌词">
+        <div class="di-lyrics-head">
+          <div>
+            <p class="eyebrow accent">LYRICS</p>
+            <h3>歌词</h3>
+          </div>
+          <div class="di-lyrics-tools">
+            <button
+              v-if="hasTranslation"
+              type="button"
+              class="pill-toggle"
+              :class="{ 'is-on': showTranslation }"
+              :aria-pressed="showTranslation"
+              title="显示 / 隐藏翻译"
+              @click="showTranslation = !showTranslation"
+            >
+              译<sup>文</sup>
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref="lyricsEl"
+          class="lyrics lyrics-desktop"
+          :class="{ 'is-empty': stateMessage !== '' || error !== '' }"
+          role="group"
+          aria-label="歌词（点击某句可跳转）"
+        >
+          <template v-if="error">
+            <p class="q-empty">歌词加载失败</p>
+            <p v-if="error !== '歌词加载失败'" class="ly-error-detail">{{ error }}</p>
+            <button type="button" class="ly-retry" @click="loadLyrics">重试</button>
+          </template>
+          <p v-else-if="stateMessage" class="q-empty">{{ stateMessage }}</p>
+          <template v-else>
+            <button
+              v-for="(line, i) in lines"
+              :key="`${currentTrack.id}-${i}`"
+              type="button"
+              class="ly"
+              :class="lineClass(i)"
+              :aria-current="i === activeIndex ? 'true' : undefined"
+              @click="seekLine(i)"
+            >
+              <span>{{ line.text }}</span>
+              <small v-if="showTranslation && line.translation">{{ line.translation }}</small>
+            </button>
+          </template>
+        </div>
+
+        <div class="di-lyrics-foot">
+          <span>{{ hasCurrentTrack ? `${currentTrack.artist} · ${currentTrack.album}` : 'SHIYIN' }}</span>
+          <span>点击任意一句跳转到该句</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 移动端歌词 -->
+  <div v-else class="screen ly-screen">
     <div class="ambient ambient-art ambient-deep" aria-hidden="true">
       <AlbumArt :cover-art="currentTrack.coverArt" :art="'night'" />
       <i class="ambient-shade"></i>

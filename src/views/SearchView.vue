@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useDesktop } from '@/composables/useDesktop'
 import { ApiError } from '@/api/client'
 import type { Album, SearchResult } from '@/api/music'
 import { loadDiscover, searchLibrary } from '@/stores/catalog'
@@ -15,6 +16,7 @@ import TrackRow from '@/components/TrackRow.vue'
 defineOptions({ name: 'SearchView' })
 
 const router = useRouter()
+const isDesktop = useDesktop()
 
 const inputEl = ref<HTMLInputElement | null>(null)
 const query = ref('')
@@ -82,13 +84,24 @@ watch(query, (q) => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('shiyin:focus-search', onFocusShortcut)
   clearTimeout(timer)
   controller?.abort()
   controller = null
 })
 
+function focusSearch(): void {
+  void nextTick(() => inputEl.value?.focus())
+}
+
+function onFocusShortcut(): void {
+  if (isDesktop.value) focusSearch()
+}
+
 onMounted(() => {
   void getDiscover()
+  if (isDesktop.value) focusSearch()
+  window.addEventListener('shiyin:focus-search', onFocusShortcut)
 })
 
 function applySearch(term: string): void {

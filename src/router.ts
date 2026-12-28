@@ -11,7 +11,9 @@ import LoginView from '@/views/LoginView.vue'
 import ProfileView from '@/views/ProfileView.vue'
 import AdminUsersView from '@/views/AdminUsersView.vue'
 import { setUnauthorizedHandler } from '@/api/client'
+import { isDesktop } from '@/composables/useDesktop'
 import { authState, clearAuth, ensureSession } from '@/stores/auth'
+import { showToast } from '@/stores/ui'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -64,8 +66,13 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (to.meta.requiresAdmin && authState.user.role !== 'admin') {
-    return { name: 'home' }
+  if (to.meta.requiresAdmin) {
+    if (authState.user.role !== 'admin') return { name: 'home' }
+    // 所有账号管理功能只在 PC 端开放
+    if (!isDesktop.value) {
+      showToast('账号管理功能请在电脑端使用')
+      return { name: 'home' }
+    }
   }
 
   if (!bootChecked) {

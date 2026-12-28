@@ -30,6 +30,7 @@ export interface QueueSource {
 const PLAYER_KEY = 'shiyin-player'
 const LIKED_KEY = 'shiyin-liked'
 const LIKED_COLLECTIONS_KEY = 'shiyin-liked-collections'
+const VOLUME_KEY = 'shiyin-volume'
 
 export const EMPTY_TRACK: Track = {
   id: '',
@@ -93,6 +94,12 @@ function readPersisted(): PersistedPlayer | null {
   }
 }
 
+function readVolume(): number {
+  const raw = readJSON<unknown>(VOLUME_KEY, null)
+  const n = typeof raw === 'number' ? raw : Number(raw)
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.8
+}
+
 const storedLiked = readJSON<unknown>(LIKED_KEY, null)
 const storedLikedCollections = readJSON<unknown>(LIKED_COLLECTIONS_KEY, null)
 const persisted = readPersisted()
@@ -114,6 +121,8 @@ export const playerState = reactive({
   sourceKind: (persisted?.sourceKind ?? null) as QueueSource['kind'] | null,
   sourceId: persisted?.sourceId ?? '',
   autoPlaySimilar: true,
+  /** 播放音量（0–1），桌面播放条可调，保存在本机 */
+  volume: readVolume(),
   liked: isStringArray(storedLiked) ? storedLiked : [],
   likedCollections: isStringArray(storedLikedCollections) ? storedLikedCollections : [],
 })
@@ -194,6 +203,7 @@ function ensureAudio(): HTMLAudioElement {
   if (audio) return audio
   const el = new Audio()
   el.preload = 'metadata'
+  el.volume = playerState.volume
 
   el.addEventListener('loadedmetadata', () => {
     playerState.audioDuration = Number.isFinite(el.duration) ? el.duration : 0
@@ -442,6 +452,13 @@ export function removeAt(index: number): void {
 
 export function toggleShuffle(): void {
   playerState.shuffle = !playerState.shuffle
+}
+
+export function setVolume(value: number): void {
+  const v = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0))
+  playerState.volume = v
+  if (audio) audio.volume = v
+  writeJSON(VOLUME_KEY, v)
 }
 
 export function cycleRepeat(): void {

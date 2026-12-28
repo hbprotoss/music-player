@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useDesktop } from '@/composables/useDesktop'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import type { ArtId } from '@/lib/art'
@@ -13,6 +14,7 @@ import Cover from '@/components/Cover.vue'
 defineOptions({ name: 'ProfileView' })
 
 const router = useRouter()
+const isDesktop = useDesktop()
 const { close } = useOverlay('/')
 
 const user = computed(() => authState.user)
@@ -77,7 +79,7 @@ async function onLogout(): Promise<void> {
 </script>
 
 <template>
-  <div class="screen auth-screen" style="--a1: #FF7A45; --a2: #7C5CFC">
+  <div class="screen auth-screen profile-screen" style="--a1: #FF7A45; --a2: #7C5CFC">
     <div class="ambient" aria-hidden="true"></div>
 
     <div class="content auth-content profile-content">
@@ -142,16 +144,21 @@ async function onLogout(): Promise<void> {
         <p class="form-hint">选择会保存在本机，下次打开自动应用。</p>
       </section>
 
-      <RouterLink v-if="isAdmin" :to="{ name: 'admin-users' }" class="profile-admin-link">
+      <RouterLink v-if="isAdmin && isDesktop" :to="{ name: 'admin-users' }" class="profile-admin-link">
         <span class="profile-admin-icon" aria-hidden="true">
           <AppIcon name="i-headphones" :size="18" />
         </span>
         <span class="profile-admin-text">
-          <strong>管理家人账号</strong>
-          <small>创建成员、重置密码与绑定 Navidrome</small>
+          <strong>账号管理控制台</strong>
+          <small>创建成员、重置密码与绑定 Navidrome（PC 端专属）</small>
         </span>
         <AppIcon name="i-chev-right" :size="18" />
       </RouterLink>
+
+      <p v-else-if="isAdmin" class="profile-admin-hint">
+        <AppIcon name="i-headphones" :size="16" />
+        <span>账号管理功能仅在电脑端开放，请在电脑浏览器中打开。</span>
+      </p>
 
       <form class="auth-card" @submit.prevent="onSave">
         <div class="auth-head">

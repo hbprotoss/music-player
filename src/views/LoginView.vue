@@ -45,7 +45,7 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="screen auth-screen" style="--a1: #FF6B3D; --a2: #7C5CFC">
+  <div class="screen auth-screen login-screen" style="--a1: #FF6B3D; --a2: #7C5CFC">
     <div class="ambient" aria-hidden="true"></div>
 
     <div class="content auth-content">

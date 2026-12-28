@@ -69,7 +69,12 @@ function pick(index: number): void {
           <h3>播放队列</h3>
           <p>{{ playerState.sourceLabel }}</p>
         </div>
-        <button type="button" class="text-btn" @click="editing = !editing">{{ editing ? '完成' : '编辑' }}</button>
+        <div class="sheet-head-actions">
+          <button type="button" class="text-btn" @click="editing = !editing">{{ editing ? '完成' : '编辑' }}</button>
+          <button type="button" class="iconbtn sheet-close" aria-label="关闭播放队列" @click="emit('close')">
+            <AppIcon name="i-close" :size="18" />
+          </button>
+        </div>
       </div>
 
       <div class="q-now">
