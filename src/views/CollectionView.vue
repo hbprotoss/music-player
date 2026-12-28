@@ -13,7 +13,6 @@ import {
   playerState,
   playTracks,
   toggleCollectionLike,
-  toggleShuffle,
 } from '@/stores/player'
 import { showToast } from '@/stores/ui'
 import AlbumArt from '@/components/AlbumArt.vue'
@@ -134,9 +133,8 @@ function playAll(): void {
 
 function shuffleAll(): void {
   if (!vm.value || !vm.value.tracks.length) return
-  if (!playerState.shuffle) toggleShuffle()
   const start = Math.floor(Math.random() * vm.value.tracks.length)
-  playTracks(vm.value.tracks, start, vm.value.label, { kind: props.kind, id: props.id })
+  playTracks(vm.value.tracks, start, vm.value.label, { kind: props.kind, id: props.id }, true)
   goNowPlaying()
 }
 

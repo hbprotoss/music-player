@@ -19,7 +19,6 @@ import {
   remaining,
   toggleCollectionLike,
   togglePlay,
-  toggleShuffle,
 } from '@/stores/player'
 import { showToast } from '@/stores/ui'
 import AlbumArt from '@/components/AlbumArt.vue'
@@ -139,9 +138,8 @@ async function playAlbum(album: Album, random = false): Promise<void> {
       showToast('这张专辑里还没有歌曲')
       return
     }
-    if (random && !playerState.shuffle) toggleShuffle()
     const start = random ? Math.floor(Math.random() * songs.length) : 0
-    playTracks(songs, start, `来自专辑《${album.title}》`, { kind: 'album', id: album.id })
+    playTracks(songs, start, `来自专辑《${album.title}》`, { kind: 'album', id: album.id }, random)
   } catch (e) {
     showToast(e instanceof ApiError ? e.message : '无法播放这张专辑')
   }

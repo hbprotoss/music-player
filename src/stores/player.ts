@@ -46,6 +46,8 @@ interface PersistedPlayer {
   index: number
   position: number
   shuffle: boolean
+  /** 随机播放时的实际播放顺序（队列下标序列），非随机时为空 */
+  shuffleOrder?: number[]
   repeat: RepeatMode
   sourceLabel: string
   sourceKind?: QueueSource['kind']
@@ -55,6 +57,16 @@ interface PersistedPlayer {
 
 function isTrackSnapshot(value: unknown): value is Track {
   return Boolean(value) && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
+}
+
+function isPermutation(value: unknown, length: number): value is number[] {
+  if (!Array.isArray(value) || value.length !== length) return false
+  const seen = new Uint8Array(length)
+  for (const item of value) {
+    if (!Number.isInteger(item) || item < 0 || item >= length || seen[item]) return false
+    seen[item] = 1
+  }
+  return true
 }
 
 function readPersisted(): PersistedPlayer | null {
@@ -86,6 +98,7 @@ function readPersisted(): PersistedPlayer | null {
     index,
     position,
     shuffle: Boolean(data.shuffle),
+    shuffleOrder: isPermutation(data.shuffleOrder, queue.length) ? data.shuffleOrder.slice() : [],
     repeat: data.repeat === 'one' || data.repeat === 'off' ? data.repeat : 'list',
     sourceLabel: typeof data.sourceLabel === 'string' ? data.sourceLabel : '',
     sourceKind: data.sourceKind === 'playlist' || data.sourceKind === 'album' ? data.sourceKind : undefined,
@@ -114,7 +127,9 @@ export const playerState = reactive({
   /** 音频实际时长（秒）；元数据加载前为 0，用曲库时长兜底 */
   audioDuration: 0,
   isPlaying: false,
-  shuffle: persisted?.shuffle ?? true,
+  shuffle: persisted?.shuffle ?? false,
+  /** 随机播放时的实际播放顺序（队列下标序列） */
+  shuffleOrder: persisted?.shuffleOrder ?? ([] as number[]),
   repeat: (persisted?.repeat ?? 'list') as RepeatMode,
   /** 队列来源，显示在播放页顶部，例如「来自歌单 · 深夜电台 Vol.12」 */
   sourceLabel: persisted?.sourceLabel ?? '',
@@ -156,16 +171,82 @@ export const remaining = computed(() =>
   hasCurrentTrack.value ? Math.max(0, duration.value - playerState.position) : 0,
 )
 
-/** 「接下来播放」：当前曲目之后的队列（循环模式下会绕回队首） */
+function identityOrder(n: number): number[] {
+  return Array.from({ length: n }, (_, i) => i)
+}
+
+function shuffledCopy(items: number[]): number[] {
+  const arr = items.slice()
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+/** 随机顺序：当前曲目排在最前，其余曲目打乱 */
+function shuffledOrderFrom(current: number): number[] {
+  const n = playerState.queue.length
+  if (n <= 0) return []
+  const cur = Math.min(Math.max(0, current), n - 1)
+  const rest: number[] = []
+  for (let i = 0; i < n; i++) if (i !== cur) rest.push(i)
+  return [cur, ...shuffledCopy(rest)]
+}
+
+/** 播放中打开随机：已听过的歌保持在前，保证「上一首」回到真实听过的曲目 */
+function shuffledOrderKeepingHistory(current: number): number[] {
+  const n = playerState.queue.length
+  if (n <= 0) return []
+  const cur = Math.min(Math.max(0, current), n - 1)
+  const prefix: number[] = []
+  for (let i = 0; i < cur; i++) prefix.push(i)
+  const rest: number[] = []
+  for (let i = cur + 1; i < n; i++) rest.push(i)
+  return [...prefix, cur, ...shuffledCopy(rest)]
+}
+
+/** 当前播放顺序：非随机时为曲库顺序，随机时为打乱后的下标序列 */
+function playOrder(): number[] {
+  const n = playerState.queue.length
+  if (!playerState.shuffle) return identityOrder(n)
+  if (!isPermutation(playerState.shuffleOrder, n)) {
+    playerState.shuffleOrder = shuffledOrderKeepingHistory(playerState.index)
+  }
+  return playerState.shuffleOrder
+}
+
+/** 按当前播放顺序前进 / 后退一步；到边界且不循环时返回 null */
+function stepIndex(from: number, delta: 1 | -1, wrap: boolean): number | null {
+  const n = playerState.queue.length
+  if (n <= 0) return null
+  if (n === 1) return wrap ? from : null
+  if (!playerState.shuffle) {
+    const raw = from + delta
+    if (raw < 0 || raw >= n) return wrap ? (raw + n) % n : null
+    return raw
+  }
+  const order = playOrder()
+  const pos = order.indexOf(from)
+  if (pos < 0) return null
+  const raw = pos + delta
+  if (raw < 0 || raw >= n) return wrap ? (raw + n) % n : null
+  return order[raw]
+}
+
+/** 「接下来播放」：按实际播放顺序列出当前曲目之后的队列（循环模式下会绕回队首） */
 export const upcoming = computed<{ track: Track; index: number }[]>(() => {
   const n = playerState.queue.length
   if (n <= 1) return []
-  const wrap = playerState.repeat !== 'off' || playerState.shuffle
+  const order = playOrder()
+  const pos = order.indexOf(playerState.index)
+  if (pos < 0) return []
+  const wrap = playerState.repeat !== 'off'
   const list: { track: Track; index: number }[] = []
   for (let k = 1; k < n; k++) {
-    const raw = playerState.index + k
+    const raw = pos + k
     if (raw >= n && !wrap) break
-    const idx = raw % n
+    const idx = order[raw % n]
     const track = resolveTrack(playerState.queue[idx])
     if (track) list.push({ track, index: idx })
   }
@@ -346,23 +427,13 @@ function resumePlayback(): void {
 /* --------------------------------------------------------------------------
    动作
    -------------------------------------------------------------------------- */
-function nextIndex(from: number): number {
-  const n = playerState.queue.length
-  if (n <= 1) return 0
-  if (playerState.shuffle) {
-    let i = from
-    while (i === from) i = Math.floor(Math.random() * n)
-    return i
-  }
-  return (from + 1) % n
-}
-
-/** 用一份真实曲目开始播放；source 用于持久化队列来源 */
+/** 用一份真实曲目开始播放；source 用于持久化队列来源，shuffle 为 true 时按随机顺序播放 */
 export function playTracks(
   tracks: Track[],
   startIndex: number,
   label: string,
   source?: QueueSource,
+  shuffle = false,
 ): void {
   const valid = tracks.filter((track) => Boolean(track && track.id))
   if (!valid.length) return
@@ -374,6 +445,8 @@ export function playTracks(
   playerState.sourceLabel = label
   playerState.sourceKind = source ? source.kind : null
   playerState.sourceId = source ? source.id : ''
+  playerState.shuffle = shuffle
+  playerState.shuffleOrder = shuffle ? shuffledOrderFrom(i) : []
   playerState.position = 0
   playerState.isPlaying = true
   syncSource(0)
@@ -388,8 +461,10 @@ export function togglePlay(): void {
 
 export function next(): void {
   if (!playerState.queue.length) return
+  const target = stepIndex(playerState.index, 1, playerState.repeat !== 'off')
+  if (target == null) return
   scrobbleTracker.finish()
-  playerState.index = nextIndex(playerState.index)
+  playerState.index = target
   playerState.position = 0
   playerState.isPlaying = true
   syncSource(0)
@@ -398,19 +473,19 @@ export function next(): void {
 }
 
 export function prev(): void {
-  // 播放超过 3 秒：回到本曲开头；否则上一首
-  if (playerState.position > 3) {
+  if (!playerState.queue.length) return
+  if (playerState.queue.length <= 1) {
     seekAudio(0)
     return
   }
-  const n = playerState.queue.length
-  if (n <= 1) {
+  const target = stepIndex(playerState.index, -1, playerState.repeat !== 'off')
+  if (target == null) {
     seekAudio(0)
     return
   }
   scrobbleTracker.finish()
   const wasPlaying = playerState.isPlaying
-  playerState.index = (playerState.index - 1 + n) % n
+  playerState.index = target
   playerState.position = 0
   syncSource(0)
   if (wasPlaying) startPlayback()
@@ -446,12 +521,20 @@ export function jumpTo(index: number): void {
 /** 从队列中移除某一首（不能移除正在播放的） */
 export function removeAt(index: number): void {
   if (index === playerState.index || index < 0 || index >= playerState.queue.length) return
+  const oldLength = playerState.queue.length
   playerState.queue.splice(index, 1)
   if (index < playerState.index) playerState.index -= 1
+  const order = playerState.shuffleOrder
+  playerState.shuffleOrder = isPermutation(order, oldLength)
+    ? order.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))
+    : []
 }
 
 export function toggleShuffle(): void {
   playerState.shuffle = !playerState.shuffle
+  playerState.shuffleOrder = playerState.shuffle
+    ? shuffledOrderKeepingHistory(playerState.index)
+    : []
 }
 
 export function setVolume(value: number): void {
@@ -587,9 +670,10 @@ function handleTrackEnd(): void {
     startPlayback()
     return
   }
-  if (playerState.shuffle || playerState.repeat === 'list') {
+  const target = stepIndex(playerState.index, 1, playerState.repeat === 'list')
+  if (target != null) {
     scrobbleTracker.finish()
-    playerState.index = nextIndex(playerState.index)
+    playerState.index = target
     playerState.position = 0
     playerState.isPlaying = true
     syncSource(0)
@@ -598,16 +682,6 @@ function handleTrackEnd(): void {
     return
   }
   // 不循环：按顺序走到队尾后停下
-  if (playerState.index < n - 1) {
-    scrobbleTracker.finish()
-    playerState.index += 1
-    playerState.position = 0
-    playerState.isPlaying = true
-    syncSource(0)
-    startPlayback()
-    persist()
-    return
-  }
   scrobbleTracker.finish()
   playerState.position = duration.value
   playerState.isPlaying = false
@@ -630,6 +704,7 @@ function persist(): void {
     index: playerState.index,
     position: Math.round(playerState.position * 10) / 10,
     shuffle: playerState.shuffle,
+    shuffleOrder: playerState.shuffle ? playerState.shuffleOrder : undefined,
     repeat: playerState.repeat,
     sourceLabel: playerState.sourceLabel,
     sourceKind: playerState.sourceKind ?? undefined,
@@ -646,6 +721,7 @@ watch(
     playerState.sourceKind,
     playerState.sourceId,
     playerState.shuffle,
+    playerState.shuffleOrder,
     playerState.repeat,
   ],
   () => persist(),
