@@ -335,3 +335,27 @@ html[data-theme="light"] .admin-self-note { background: var(--ink-1); }
 .admin-btn.is-danger {
   background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line);
 }
+
+/* 外观主题选择 */
+.theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.theme-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 12px 6px 10px; border-radius: 14px; border: 1.5px solid var(--line);
+  background: rgba(245, 239, 228, .04); color: var(--cream);
+  text-align: center; transition: border-color .2s var(--ease), background .2s var(--ease), transform .2s var(--ease);
+}
+.theme-opt:active { transform: scale(.97); }
+.theme-opt.is-active {
+  border-color: var(--accent); background: var(--accent-soft);
+}
+.theme-opt-icon {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(245, 239, 228, .07); color: var(--cream);
+}
+.theme-opt.is-active .theme-opt-icon { background: var(--accent); color: var(--accent-ink); }
+.theme-opt strong { font-size: 13px; font-weight: 700; }
+.theme-opt small { font-size: 10.5px; line-height: 1.35; color: var(--cream-3); }
+html[data-theme="light"] .theme-opt { background: rgba(255, 255, 255, .72); }
+html[data-theme="light"] .theme-opt.is-active { background: var(--accent-soft); }
+html[data-theme="light"] .theme-opt-icon { background: rgba(21, 33, 30, .06); }
+html[data-theme="light"] .theme-opt.is-active .theme-opt-icon { background: var(--accent); color: var(--accent-ink); }

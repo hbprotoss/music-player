@@ -6,7 +6,7 @@ import type { ArtId } from '@/lib/art'
 import { AVATAR_PRESETS, isAvatarId } from '@/lib/avatars'
 import { useOverlay } from '@/composables/useOverlay'
 import { authState, isAdmin, logout, updateProfile } from '@/stores/auth'
-import { showToast } from '@/stores/ui'
+import { showToast, themePreference, setThemePreference, type ThemePreference } from '@/stores/ui'
 import AppIcon from '@/components/AppIcon.vue'
 import Cover from '@/components/Cover.vue'
 
@@ -24,6 +24,16 @@ const selectedAvatar = ref<ArtId>(isAvatarId(initialAvatar) ? initialAvatar : 'n
 const saving = ref(false)
 const loggingOut = ref(false)
 const error = ref('')
+
+const themeOptions: { id: ThemePreference; label: string; hint: string; icon: string }[] = [
+  { id: 'system', label: '跟随系统', hint: '随设备深浅色自动切换', icon: 'i-disc' },
+  { id: 'light', label: '浅色', hint: '晨雾 · 明亮通透', icon: 'i-sun' },
+  { id: 'dark', label: '深色', hint: '夜幕 · 沉浸暗调', icon: 'i-moon' },
+]
+
+function onPickTheme(pref: ThemePreference): void {
+  setThemePreference(pref)
+}
 
 async function onSave(): Promise<void> {
   if (saving.value) return
@@ -104,6 +114,32 @@ async function onLogout(): Promise<void> {
             </span>
           </div>
         </div>
+      </section>
+
+      <section class="auth-card" aria-labelledby="profile-appearance">
+        <div class="auth-head">
+          <p class="eyebrow accent">APPEARANCE</p>
+          <h2 id="profile-appearance">外观主题</h2>
+        </div>
+        <div class="theme-options" role="radiogroup" aria-label="外观主题">
+          <button
+            v-for="opt in themeOptions"
+            :key="opt.id"
+            type="button"
+            class="theme-opt"
+            :class="{ 'is-active': themePreference === opt.id }"
+            role="radio"
+            :aria-checked="themePreference === opt.id"
+            @click="onPickTheme(opt.id)"
+          >
+            <span class="theme-opt-icon" aria-hidden="true">
+              <AppIcon :name="opt.icon" :size="19" />
+            </span>
+            <strong>{{ opt.label }}</strong>
+            <small>{{ opt.hint }}</small>
+          </button>
+        </div>
+        <p class="form-hint">选择会保存在本机，下次打开自动应用。</p>
       </section>
 
       <RouterLink v-if="isAdmin" :to="{ name: 'admin-users' }" class="profile-admin-link">
