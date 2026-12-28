@@ -8,12 +8,21 @@ import {
   mapAlbumDetail,
   mapAlbums,
   mapArtistDetail,
+  mapArtists,
   mapPlaylistDetail,
+  mapPlaylists,
   mapTrack,
+  mapTracks,
   parseLyricsBySongId,
   splitPlainLyrics,
 } from '../navidrome/dto'
-import type { DiscoverDto, LyricsDto, MoodDto, SearchResultDto } from '../navidrome/dto'
+import type {
+  DiscoverDto,
+  LyricsDto,
+  MoodDto,
+  SearchResultDto,
+  StarredDto,
+} from '../navidrome/dto'
 import { SubsonicClient, SubsonicError } from '../navidrome/subsonic'
 import type { AppEnv } from '../types'
 import type { UserRepo } from '../users/repo'
@@ -49,6 +58,70 @@ const ALBUM_SORTS = Object.keys(ALBUM_SORT_TYPES) as AlbumSort[]
 
 const SEARCH_TYPES = ['all', 'song', 'album', 'artist', 'playlist'] as const
 type SearchType = (typeof SEARCH_TYPES)[number]
+
+const STAR_TYPES = ['song', 'album', 'artist', 'playlist'] as const
+type StarType = (typeof STAR_TYPES)[number]
+
+const STAR_PARAMS: Record<StarType, string> = {
+  song: 'id',
+  album: 'albumId',
+  artist: 'artistId',
+  playlist: 'playlistId',
+}
+
+const MAX_SCROBBLE_SUBMISSIONS = 100
+
+interface ScrobbleItem {
+  id: string
+  time?: number
+  submission?: boolean
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  return value as Record<string, unknown>
+}
+
+async function readJsonBody(c: Context<AppEnv>): Promise<unknown> {
+  try {
+    return await c.req.json()
+  } catch {
+    return null
+  }
+}
+
+function parseStarBody(body: unknown): { id: string; type: StarType; starred: boolean } | null {
+  const raw = asRecord(body)
+  if (!raw) return null
+  const { id, type, starred } = raw
+  if (typeof id !== 'string' || id.trim().length === 0) return null
+  if (typeof type !== 'string' || !(STAR_TYPES as readonly string[]).includes(type)) return null
+  if (typeof starred !== 'boolean') return null
+  return { id, type: type as StarType, starred }
+}
+
+function parseScrobbleSubmissions(body: unknown): ScrobbleItem[] | null {
+  const raw = asRecord(body)
+  if (!raw) return null
+  const submissions = raw.submissions
+  if (!Array.isArray(submissions)) return null
+  if (submissions.length < 1 || submissions.length > MAX_SCROBBLE_SUBMISSIONS) return null
+  const result: ScrobbleItem[] = []
+  for (const entry of submissions) {
+    const item = asRecord(entry)
+    if (!item) return null
+    if (typeof item.id !== 'string' || item.id.trim().length === 0) return null
+    if (item.time !== undefined && (typeof item.time !== 'number' || !Number.isFinite(item.time))) {
+      return null
+    }
+    if (item.submission !== undefined && typeof item.submission !== 'boolean') return null
+    const parsed: ScrobbleItem = { id: item.id }
+    if (item.time !== undefined) parsed.time = item.time as number
+    if (item.submission !== undefined) parsed.submission = item.submission as boolean
+    result.push(parsed)
+  }
+  return result
+}
 
 function albumsFromAlbumList2(res: Record<string, unknown>) {
   const albumList2 = res.albumList2
@@ -149,6 +222,13 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
   const get = (path: string, handler: Handler<AppEnv>) => {
     routes.get(path, ...guards, handler)
   }
+  const put = (path: string, handler: Handler<AppEnv>) => {
+    routes.put(path, ...guards, handler)
+  }
+  const post = (path: string, handler: Handler<AppEnv>) => {
+    routes.post(path, ...guards, handler)
+  }
+  const now = deps.now ?? (() => Date.now())
 
   get('/library/stats', async (c) => {
     const snapshot = await catalog.getLibrary(c.get('user').id, c.get('navidrome'))
@@ -397,6 +477,49 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
       c.get('navidrome'),
     )
     return c.json({ albums: albumsFromAlbumList2(res) })
+  })
+
+  put('/star', async (c) => {
+    const parsed = parseStarBody(await readJsonBody(c))
+    if (!parsed) return invalidRequest(c)
+    const params: Record<string, string> = { [STAR_PARAMS[parsed.type]]: parsed.id }
+    await client.request(parsed.starred ? 'star' : 'unstar', params, c.get('navidrome'))
+    catalog.invalidate(c.get('user').id)
+    return c.json({ ok: true, starred: parsed.starred })
+  })
+
+  get('/starred', async (c) => {
+    const res = await client.request<Record<string, unknown>>(
+      'getStarred2',
+      {},
+      c.get('navidrome'),
+    )
+    const starred2 = asRecord(res.starred2)
+    const result: StarredDto = {
+      tracks: mapTracks(starred2?.song),
+      albums: mapAlbums(starred2?.album),
+      artists: mapArtists(starred2?.artist),
+      playlists: mapPlaylists(starred2?.playlist),
+    }
+    return c.json(result)
+  })
+
+  post('/scrobble', async (c) => {
+    const submissions = parseScrobbleSubmissions(await readJsonBody(c))
+    if (!submissions) return invalidRequest(c)
+    const creds = c.get('navidrome')
+    for (const item of submissions) {
+      await client.request(
+        'scrobble',
+        {
+          id: item.id,
+          time: item.time ?? now(),
+          submission: item.submission ?? true,
+        },
+        creds,
+      )
+    }
+    return c.json({ ok: true, count: submissions.length })
   })
 
   get('/cover/:coverArtId', async (c) => {
