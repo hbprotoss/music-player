@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ApiError } from '@/api/client'
+import type { Track } from '@/api/music'
 import { useOverlay } from '@/composables/useOverlay'
-import type { ArtId, Track } from '@/data/catalog'
-import { albumById, playlistById, tracksOf } from '@/data/catalog'
 import { formatTime, formatTotalDuration } from '@/lib/format'
 import { allTracksCached, cacheTracks, removeCachedTracks } from '@/lib/offlineAudio'
+import { loadAlbumDetail, loadPlaylistDetail } from '@/stores/catalog'
 import {
   currentTrack,
   isCollectionLiked,
-  playQueue,
   playerState,
+  playTracks,
   toggleCollectionLike,
   toggleShuffle,
 } from '@/stores/player'
@@ -25,6 +26,8 @@ const props = defineProps<{ kind: 'playlist' | 'album'; id: string }>()
 
 const router = useRouter()
 const { close } = useOverlay('/')
+const loading = ref(false)
+const error = ref('')
 const downloaded = ref(false)
 const downloading = ref(false)
 const downloadPercent = ref(0)
@@ -33,7 +36,7 @@ interface CollectionVM {
   title: string
   eyebrow: string
   pill: string
-  art: ArtId
+  coverArt?: string
   curator: string
   metaTop: string
   metaBottom: string
@@ -43,43 +46,78 @@ interface CollectionVM {
   likeKey: string
 }
 
-const vm = computed<CollectionVM | null>(() => {
-  if (props.kind === 'playlist') {
-    const p = playlistById(props.id)
-    if (!p) return null
-    const ts = tracksOf(p.trackIds)
-    const total = ts.reduce((sum, t) => sum + t.duration, 0)
-    return {
-      title: p.title,
-      eyebrow: p.eyebrow,
-      pill: '歌单',
-      art: p.art,
-      curator: p.curator,
-      metaTop: `${ts.length} 首 · ${formatTotalDuration(total)}`,
-      metaBottom: p.saves,
-      tracks: ts,
-      ids: ts.map((t) => t.id),
-      label: `来自歌单 · ${p.title.replace(/\n/g, ' ')}`,
-      likeKey: `playlist:${p.id}`,
+const vm = ref<CollectionVM | null>(null)
+let requestId = 0
+
+async function loadDetail(): Promise<void> {
+  const currentRequest = ++requestId
+  loading.value = true
+  error.value = ''
+  vm.value = null
+  downloaded.value = false
+  downloading.value = false
+  downloadPercent.value = 0
+
+  try {
+    let next: CollectionVM
+    if (props.kind === 'playlist') {
+      const { playlist, tracks } = await loadPlaylistDetail(props.id)
+      const total = tracks.reduce((sum, t) => sum + t.duration, 0)
+      const title = playlist.title
+      next = {
+        title,
+        eyebrow: playlist.comment?.trim() || 'PLAYLIST · 歌单',
+        pill: '歌单',
+        coverArt: playlist.coverArt || tracks[0]?.coverArt,
+        curator: playlist.owner || 'Navidrome',
+        metaTop: `${tracks.length} 首 · ${formatTotalDuration(total)}`,
+        metaBottom: playlist.public ? '公开歌单' : '私人歌单',
+        tracks,
+        ids: tracks.map((t) => t.id),
+        label: `来自歌单 · ${title.replace(/\n/g, ' ')}`,
+        likeKey: `playlist:${props.id}`,
+      }
+    } else {
+      const { album, songs } = await loadAlbumDetail(props.id)
+      const total = songs.reduce((sum, t) => sum + t.duration, 0)
+      const title = album.title
+      next = {
+        title,
+        eyebrow: 'ALBUM' + (album.year ? ` · ${album.year}` : ''),
+        pill: '专辑',
+        coverArt: album.coverArt || songs[0]?.coverArt,
+        curator: album.artist,
+        metaTop: `${songs.length} 首 · ${formatTotalDuration(total)}`,
+        metaBottom: album.year ? `${album.year} 年发行` : album.genre || '专辑',
+        tracks: songs,
+        ids: songs.map((t) => t.id),
+        label: `来自专辑《${title}》`,
+        likeKey: `album:${props.id}`,
+      }
     }
+
+    if (currentRequest !== requestId) return
+    vm.value = next
+    const cached = await allTracksCached(next.ids).catch(() => false)
+    if (currentRequest !== requestId) return
+    downloaded.value = cached
+  } catch (e) {
+    if (currentRequest !== requestId) return
+    error.value = e instanceof ApiError ? e.message : `无法加载${props.kind === 'playlist' ? '歌单' : '专辑'}`
+  } finally {
+    if (currentRequest === requestId) loading.value = false
   }
-  const a = albumById(props.id)
-  if (!a) return null
-  const ts = tracksOf(a.trackIds)
-  const total = ts.reduce((sum, t) => sum + t.duration, 0)
-  return {
-    title: a.title,
-    eyebrow: `ALBUM · ${a.year}`,
-    pill: '专辑',
-    art: a.art,
-    curator: a.artist,
-    metaTop: `${ts.length} 首 · ${formatTotalDuration(total)}`,
-    metaBottom: `${a.year} 年发行`,
-    tracks: ts,
-    ids: ts.map((t) => t.id),
-    label: `来自专辑《${a.title}》`,
-    likeKey: `album:${a.id}`,
-  }
+}
+
+watch(
+  () => [props.kind, props.id],
+  () => {
+    void loadDetail()
+  },
+)
+
+onMounted(() => {
+  void loadDetail()
 })
 
 const likedCollection = computed(() => (vm.value ? isCollectionLiked(vm.value.likeKey) : false))
@@ -89,22 +127,22 @@ function goNowPlaying(): void {
 }
 
 function playAll(): void {
-  if (!vm.value || !vm.value.ids.length) return
-  playQueue(vm.value.ids, 0, vm.value.label)
+  if (!vm.value || !vm.value.tracks.length) return
+  playTracks(vm.value.tracks, 0, vm.value.label, { kind: props.kind, id: props.id })
   goNowPlaying()
 }
 
 function shuffleAll(): void {
-  if (!vm.value || !vm.value.ids.length) return
+  if (!vm.value || !vm.value.tracks.length) return
   if (!playerState.shuffle) toggleShuffle()
-  const start = Math.floor(Math.random() * vm.value.ids.length)
-  playQueue(vm.value.ids, start, vm.value.label)
+  const start = Math.floor(Math.random() * vm.value.tracks.length)
+  playTracks(vm.value.tracks, start, vm.value.label, { kind: props.kind, id: props.id })
   goNowPlaying()
 }
 
 function playAt(index: number): void {
   if (!vm.value) return
-  playQueue(vm.value.ids, index, vm.value.label)
+  playTracks(vm.value.tracks, index, vm.value.label, { kind: props.kind, id: props.id })
   goNowPlaying()
 }
 
@@ -136,23 +174,33 @@ async function toggleDownload(): Promise<void> {
   }
 }
 
-onMounted(async () => {
-  if (!vm.value) return
-  downloaded.value = await allTracksCached(vm.value.ids).catch(() => false)
-})
-
-function toggleLikeCollection(): void {
-  if (!vm.value) return
-  toggleCollectionLike(vm.value.likeKey)
-  showToast(likedCollection.value ? '已收藏' : '已取消收藏')
+async function toggleLikeCollection(): Promise<void> {
+  if (!vm.value || !vm.value.likeKey) return
+  const key = vm.value.likeKey
+  const ok = await toggleCollectionLike(key)
+  if (!ok) return // 失败提示由 toggleCollectionLike 内部统一处理
+  if (vm.value?.likeKey !== key) return
+  showToast(isCollectionLiked(key) ? '已收藏' : '已取消收藏')
 }
 </script>
 
 <template>
   <div class="screen pl-screen">
-    <template v-if="vm">
+    <template v-if="loading">
+      <div class="empty-state">
+        <b>正在加载…</b>
+      </div>
+    </template>
+
+    <div v-else-if="error" class="empty-state">
+      <b>加载失败</b>
+      <p>{{ error }}</p>
+      <button type="button" class="btn-primary" @click="loadDetail">重试</button>
+    </div>
+
+    <template v-else-if="vm">
       <div class="ambient ambient-hero" aria-hidden="true">
-        <AlbumArt :art="vm.art" />
+        <AlbumArt :cover-art="vm.coverArt" :art="'night'" />
         <i class="ambient-shade"></i>
       </div>
 
@@ -172,7 +220,7 @@ function toggleLikeCollection(): void {
       </div>
 
       <div class="pl-hero">
-        <Cover :art="vm.art" :size="134" :radius="24">
+        <Cover :cover-art="vm.coverArt" :art="'night'" :size="134" :radius="24">
           <span class="cover-pill">{{ vm.pill }}</span>
         </Cover>
         <div class="pl-info">
@@ -233,7 +281,7 @@ function toggleLikeCollection(): void {
             <EqBars v-if="currentTrack.id === t.id && playerState.isPlaying" size="sm" />
             <template v-else>{{ i + 1 }}</template>
           </span>
-          <Cover :art="t.art" :size="44" :radius="12" />
+          <Cover :cover-art="t.coverArt" :art="'night'" :size="44" :radius="12" />
           <div class="pl-text">
             <h4>{{ t.title }}</h4>
             <p>{{ t.artist }} · {{ t.album }}</p>
