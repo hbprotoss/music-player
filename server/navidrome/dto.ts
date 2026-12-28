@@ -371,3 +371,53 @@ export function mapPlaylistDetail(
     return null
   }
 }
+
+export function parseLyricsBySongId(raw: unknown): LyricsDto | null {
+  try {
+    const root = record(raw)
+    if (!root) return null
+    const lyricsList = record(root.lyricsList) ?? root
+    const structured = lyricsList.structuredLyrics
+    if (!Array.isArray(structured)) return null
+    for (const entryValue of structured) {
+      const entry = record(entryValue)
+      if (!entry) continue
+      if (!Array.isArray(entry.line)) continue
+      const lines: LyricsLineDto[] = []
+      for (const lineValue of entry.line) {
+        const line = record(lineValue)
+        if (!line) continue
+        const value = str(line.value)
+        const text = value.length > 0 ? value : str(line.text)
+        if (text.length === 0) continue
+        const dto: LyricsLineDto = { text }
+        if (typeof line.start === 'number' && Number.isFinite(line.start)) dto.start = line.start
+        if (typeof line.end === 'number' && Number.isFinite(line.end)) dto.end = line.end
+        if (typeof line.translation === 'string' && line.translation.length > 0) {
+          dto.translation = line.translation
+        }
+        lines.push(dto)
+      }
+      if (lines.length > 0) return { synced: Boolean(entry.synced), lines }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function splitPlainLyrics(raw: unknown): LyricsDto {
+  let text = ''
+  if (typeof raw === 'string') {
+    text = raw
+  } else {
+    const lyrics = record(raw)
+    if (lyrics && typeof lyrics.value === 'string') text = lyrics.value
+  }
+  const lines: LyricsLineDto[] = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => ({ text: line }))
+  return { synced: false, lines }
+}

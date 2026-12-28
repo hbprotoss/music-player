@@ -4,9 +4,17 @@ import { requireAuth } from '../auth/middleware'
 import { requireNavidromeBinding } from '../auth/navidrome'
 import type { SessionRepo } from '../auth/sessions'
 import { CatalogService } from '../navidrome/catalog'
-import { mapAlbums, mapTrack } from '../navidrome/dto'
-import type { DiscoverDto, MoodDto, SearchResultDto } from '../navidrome/dto'
-import { SubsonicClient } from '../navidrome/subsonic'
+import {
+  mapAlbumDetail,
+  mapAlbums,
+  mapArtistDetail,
+  mapPlaylistDetail,
+  mapTrack,
+  parseLyricsBySongId,
+  splitPlainLyrics,
+} from '../navidrome/dto'
+import type { DiscoverDto, LyricsDto, MoodDto, SearchResultDto } from '../navidrome/dto'
+import { SubsonicClient, SubsonicError } from '../navidrome/subsonic'
 import type { AppEnv } from '../types'
 import type { UserRepo } from '../users/repo'
 
@@ -195,6 +203,75 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
     const track = mapTrack(res.song)
     if (!track) return notFound(c)
     return c.json({ track })
+  })
+
+  get('/albums/:id', async (c) => {
+    const res = await client.request<Record<string, unknown>>(
+      'getAlbum',
+      { id: c.req.param('id') },
+      c.get('navidrome'),
+    )
+    const detail = mapAlbumDetail(res.album)
+    if (!detail) return notFound(c)
+    return c.json(detail)
+  })
+
+  get('/artists/:id', async (c) => {
+    const id = c.req.param('id')
+    const res = await client.request<Record<string, unknown>>(
+      'getArtist',
+      { id },
+      c.get('navidrome'),
+    )
+    const detail = mapArtistDetail(res.artist)
+    if (!detail) return notFound(c)
+    const snapshot = await catalog.getLibrary(c.get('user').id, c.get('navidrome'))
+    const songs = snapshot.songs.filter((song) => song.artistId === id)
+    return c.json({ artist: detail.artist, albums: detail.albums, songs })
+  })
+
+  get('/playlists/:id', async (c) => {
+    const res = await client.request<Record<string, unknown>>(
+      'getPlaylist',
+      { id: c.req.param('id') },
+      c.get('navidrome'),
+    )
+    const detail = mapPlaylistDetail(res.playlist)
+    if (!detail) return notFound(c)
+    return c.json(detail)
+  })
+
+  get('/tracks/:id/lyrics', async (c) => {
+    const id = c.req.param('id')
+    const creds = c.get('navidrome')
+    const lyricsRes = await client.request<Record<string, unknown>>(
+      'getLyricsBySongId',
+      { id },
+      creds,
+    )
+    const structured = parseLyricsBySongId(lyricsRes)
+    if (structured) return c.json(structured)
+
+    const songRes = await client.request<Record<string, unknown>>('getSong', { id }, creds)
+    const song = mapTrack(songRes.song)
+    const artist = song?.artist ?? ''
+    const title = song?.title ?? ''
+
+    let plainRes: Record<string, unknown>
+    try {
+      plainRes = await client.request<Record<string, unknown>>(
+        'getLyrics',
+        { artist, title },
+        creds,
+      )
+    } catch (error) {
+      if (error instanceof SubsonicError && error.code === 70) {
+        const empty: LyricsDto = { synced: false, lines: [] }
+        return c.json(empty)
+      }
+      throw error
+    }
+    return c.json(splitPlainLyrics(plainRes.lyrics))
   })
 
   get('/search', async (c) => {
