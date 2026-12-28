@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client'
 import { fetchLyrics, type Lyrics, type LyricsLine } from '@/api/music'
 import { useDesktop } from '@/composables/useDesktop'
 import { useOverlay } from '@/composables/useOverlay'
+import { consumeLyricsMorph } from '@/lib/morph'
 import { activeLyricIndex, lyricSeekTime } from '@/lib/lyrics'
 import { formatTime } from '@/lib/format'
 import {
@@ -30,6 +31,7 @@ import WaveBar from '@/components/WaveBar.vue'
 
 const isDesktop = useDesktop()
 const { close } = useOverlay('/now-playing')
+const rootEl = ref<HTMLElement | null>(null)
 
 const lyrics = ref<Lyrics | null>(null)
 const loading = ref(false)
@@ -123,6 +125,7 @@ watch(
 )
 
 onMounted(() => {
+  if (rootEl.value) consumeLyricsMorph(rootEl.value)
   void nextTick(() => centerActive(false))
 })
 
@@ -143,7 +146,7 @@ function onToggleLike(): void {
 
 <template>
   <!-- PC 端沉浸歌词：左侧完整播放控制与黑胶封面，右侧毛玻璃歌词面板 -->
-  <div v-if="isDesktop" class="screen ly-screen d-ly-screen ly-screen-desktop">
+  <div v-if="isDesktop" ref="rootEl" class="screen ly-screen d-ly-screen ly-screen-desktop">
     <div class="ambient ambient-art ambient-deep" aria-hidden="true">
       <AlbumArt :cover-art="currentTrack.coverArt" :art="'night'" />
       <i class="ambient-shade"></i>
@@ -307,7 +310,7 @@ function onToggleLike(): void {
   </div>
 
   <!-- 移动端歌词 -->
-  <div v-else class="screen ly-screen">
+  <div v-else ref="rootEl" class="screen ly-screen">
     <div class="ambient ambient-art ambient-deep" aria-hidden="true">
       <AlbumArt :cover-art="currentTrack.coverArt" :art="'night'" />
       <i class="ambient-shade"></i>

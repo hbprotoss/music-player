@@ -15,6 +15,11 @@ router.afterEach((to, from) => {
     transitionName.value = 'view-none'
     return
   }
+  // 正在播放 → 歌词：由共享元素 FLIP 动画接管，页面本身不再整页上滑
+  if (from.name === 'now-playing' && to.name === 'lyrics') {
+    transitionName.value = 'view-morph'
+    return
+  }
   const fromDepth = from.meta.overlayDepth ?? 0
   const toDepth = to.meta.overlayDepth ?? 0
   transitionName.value = toDepth > fromDepth ? 'view-up' : toDepth < fromDepth ? 'view-down' : 'view-fade'

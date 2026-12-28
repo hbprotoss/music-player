@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDesktop } from '@/composables/useDesktop'
 import { useOverlay } from '@/composables/useOverlay'
+import { captureLyricsMorph } from '@/lib/morph'
 import { formatTime } from '@/lib/format'
 import { formatLabel } from '@/lib/musicMedia'
 import {
@@ -28,6 +30,8 @@ import WaveBar from '@/components/WaveBar.vue'
 
 const route = useRoute()
 const router = useRouter()
+const isDesktop = useDesktop()
+const rootEl = ref<HTMLElement | null>(null)
 const { close } = useOverlay('/')
 
 const sheetOpen = ref(route.query.sheet === 'queue')
@@ -62,12 +66,13 @@ function closeQueue(): void {
 }
 
 function gotoLyrics(): void {
+  if (rootEl.value) captureLyricsMorph(rootEl.value, isDesktop.value)
   void router.push({ name: 'lyrics' })
 }
 </script>
 
 <template>
-  <div class="screen np-screen">
+  <div ref="rootEl" class="screen np-screen">
     <div class="ambient ambient-art" aria-hidden="true">
       <AlbumArt :cover-art="hasCurrentTrack ? currentTrack.coverArt : null" :art="'night'" />
       <i class="ambient-shade"></i>
