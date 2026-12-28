@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Album, ArtId, MoodId, Track } from '@/data/catalog'
-import { albumById, albums, continueItems, moodAlbums, moods, playlistById, trackById } from '@/data/catalog'
+import { ApiError } from '@/api/client'
+import type { Album, LibraryStats, Mood } from '@/api/music'
 import { dateLabel, formatTime, greetingFor } from '@/lib/format'
+import type { ArtId } from '@/lib/art'
 import { isAvatarId } from '@/lib/avatars'
 import { authState } from '@/stores/auth'
-import { currentTrack, playQueue, playerState, togglePlay } from '@/stores/player'
+import { loadMood, loadMoods, loadStats } from '@/stores/catalog'
+import {
+  currentTrack,
+  hasCurrentTrack,
+  playerState,
+  progress,
+  remaining,
+  togglePlay,
+} from '@/stores/player'
+import { showToast } from '@/stores/ui'
 import AppDock from '@/components/AppDock.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Cover from '@/components/Cover.vue'
@@ -23,59 +33,83 @@ const avatarArt = computed<ArtId>(() => {
   return isAvatarId(art) ? art : 'night'
 })
 
-const mood = ref<MoodId>('foryou')
-const featured = computed<Album[]>(() =>
-  moodAlbums[mood.value].map((id) => albumById(id)).filter((a): a is Album => Boolean(a)),
-)
+const moods = ref<Mood[]>([])
+const mood = ref('foryou')
+const featured = ref<Album[]>([])
+const stats = ref<LibraryStats | null>(null)
+const loading = ref(false)
+const error = ref('')
 
 interface ContinueCard {
-  track: Track
-  playlistId: string
-  playlistTitle: string
+  track: typeof currentTrack.value
   percent: number
-  kicker: string
   meta: string
-  isCurrent: boolean
+  kicker: string
+  canOpenSource: boolean
 }
 
-const continues = computed<ContinueCard[]>(() =>
-  continueItems.flatMap((item) => {
-    const playlist = playlistById(item.playlistId)
-    const track = trackById(item.trackId)
-    if (!playlist || !track) return []
-    const title = playlist.title.replace(/\n/g, ' ')
-    const percent = Math.min(100, Math.max(0, item.percent))
-    const left = Math.max(0, track.duration - Math.round((track.duration * percent) / 100))
-    const meta = item.meta === 'remaining' ? `已听 ${percent}% · 剩余 ${formatTime(left)}` : `已听 ${percent}% · 共 ${playlist.trackIds.length} 首`
-    return [{
-      track,
-      playlistId: playlist.id,
-      playlistTitle: title,
-      percent,
-      kicker: `歌单 · ${title}`,
-      meta,
-      isCurrent: currentTrack.value.id === track.id,
-    }]
-  }),
-)
+const continueCard = computed<ContinueCard | null>(() => {
+  if (!hasCurrentTrack.value) return null
+  const track = currentTrack.value
+  const percent = Math.round(progress.value * 100)
+  return {
+    track,
+    percent,
+    meta: `已听 ${percent}% · 剩余 ${formatTime(remaining.value)}`,
+    kicker: playerState.sourceLabel,
+    canOpenSource: Boolean(playerState.sourceKind && playerState.sourceId),
+  }
+})
+
+async function selectMood(id: string): Promise<void> {
+  mood.value = id
+  error.value = ''
+  try {
+    const albums = await loadMood(id)
+    if (mood.value !== id) return
+    featured.value = albums
+  } catch (e) {
+    if (mood.value !== id) return
+    featured.value = []
+    const message = e instanceof ApiError ? e.message : '无法加载精选专辑'
+    error.value = message
+    showToast(message)
+  }
+}
+
+async function loadHome(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const [ms, s] = await Promise.all([loadMoods(true), loadStats(true)])
+    moods.value = ms
+    stats.value = s
+    if (!ms.some((m) => m.id === mood.value)) mood.value = ms[0]?.id ?? 'foryou'
+    await selectMood(mood.value)
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '无法加载首页'
+  } finally {
+    loading.value = false
+  }
+}
 
 function openProfile(): void {
   void router.push({ name: 'profile' })
 }
 
-function openPlaylist(playlistId: string): void {
-  void router.push({ name: 'playlist', params: { id: playlistId } })
-}
-
-function onCardPlay(card: ContinueCard): void {
-  if (card.isCurrent) {
-    togglePlay()
+function openSource(): void {
+  const card = continueCard.value
+  if (!card) return
+  if (card.canOpenSource && playerState.sourceKind && playerState.sourceId) {
+    void router.push({ name: playerState.sourceKind, params: { id: playerState.sourceId } })
     return
   }
-  const playlist = playlistById(card.playlistId)
-  if (!playlist) return
-  playQueue(playlist.trackIds, Math.max(0, playlist.trackIds.indexOf(card.track.id)), `来自歌单 · ${card.playlistTitle}`)
+  togglePlay()
 }
+
+onMounted(() => {
+  void loadHome()
+})
 </script>
 
 <template>
@@ -98,75 +132,83 @@ function onCardPlay(card: ContinueCard): void {
         </button>
       </div>
 
-      <div class="chips chips-scroll no-bar" role="group" aria-label="心情筛选">
-        <button
-          v-for="m in moods"
-          :key="m.id"
-          type="button"
-          class="chip"
-          :class="{ 'is-active': mood === m.id }"
-          :aria-pressed="mood === m.id"
-          @click="mood = m.id"
-        >
-          {{ m.label }}
-        </button>
+      <template v-if="loading">
+        <p class="q-empty">正在加载…</p>
+      </template>
+
+      <div v-else-if="error" class="empty-state">
+        <b>加载失败</b>
+        <p>{{ error }}</p>
+        <button type="button" class="btn-primary" @click="loadHome">重试</button>
       </div>
 
-      <section class="home-sec" aria-labelledby="sec-continue">
-        <div class="sec-head">
-          <h3 id="sec-continue" class="sec-title">继续聆听 <em class="it">Keep on</em></h3>
-          <RouterLink class="sec-more" :to="{ name: 'library' }">全部 <AppIcon name="i-arrow-right" :size="14" /></RouterLink>
-        </div>
-        <div class="continue-row no-bar">
-          <article
-            v-for="c in continues"
-            :key="c.track.id"
-            class="continue-card"
-            :class="{ 'is-current': c.isCurrent }"
+      <template v-else>
+        <div v-if="moods.length" class="chips chips-scroll no-bar" role="group" aria-label="心情筛选">
+          <button
+            v-for="m in moods"
+            :key="m.id"
+            type="button"
+            class="chip"
+            :class="{ 'is-active': mood === m.id }"
+            :aria-pressed="mood === m.id"
+            @click="selectMood(m.id)"
           >
-            <button
-              type="button"
-              class="continue-open"
-              :aria-label="`打开歌单 ${c.playlistTitle}`"
-              @click="openPlaylist(c.playlistId)"
-            ></button>
-            <Cover :art="c.track.art" :size="64" :radius="16" />
-            <div class="continue-info">
-              <p class="continue-kicker">{{ c.kicker }}</p>
-              <h4 class="continue-title">{{ c.track.title }}</h4>
-              <div class="continue-bar" aria-hidden="true"><i :style="{ width: c.percent + '%' }"></i></div>
-              <p class="continue-meta">{{ c.meta }}</p>
-            </div>
-            <button
-              type="button"
-              class="continue-play"
-              :aria-label="c.isCurrent && playerState.isPlaying ? `暂停 ${c.track.title}` : `播放 ${c.track.title}`"
-              @click="onCardPlay(c)"
-            >
-              <AppIcon :name="c.isCurrent && playerState.isPlaying ? 'i-pause' : 'i-play'" :size="13" />
-            </button>
-          </article>
+            {{ m.label }}
+          </button>
         </div>
-      </section>
 
-      <section class="home-sec" aria-labelledby="sec-foryou">
-        <div class="sec-head">
-          <h3 id="sec-foryou" class="sec-title">为你精选 <em class="it">For you</em></h3>
-          <RouterLink class="sec-more" :to="{ name: 'library' }">全部 {{ albums.length }} <AppIcon name="i-arrow-right" :size="14" /></RouterLink>
-        </div>
-        <div class="album-grid">
-          <RouterLink
-            v-for="a in featured"
-            :key="a.id"
-            class="album-card"
-            :to="{ name: 'album', params: { id: a.id } }"
-          >
-            <Cover :art="a.art" fluid />
-            <h4>{{ a.title }}</h4>
-            <p>{{ a.artist }} · {{ a.year }}</p>
-          </RouterLink>
-        </div>
-      </section>
+        <section v-if="continueCard" class="home-sec" aria-labelledby="sec-continue">
+          <div class="sec-head">
+            <h3 id="sec-continue" class="sec-title">继续聆听 <em class="it">Keep on</em></h3>
+            <RouterLink class="sec-more" :to="{ name: 'library' }">全部 <AppIcon name="i-arrow-right" :size="14" /></RouterLink>
+          </div>
+          <div class="continue-row no-bar">
+            <article class="continue-card is-current">
+              <button
+                type="button"
+                class="continue-open"
+                :aria-label="`打开 ${continueCard.track.title}`"
+                @click="openSource"
+              ></button>
+              <Cover :cover-art="continueCard.track.coverArt" :art="continueCard.track.art" :size="64" :radius="16" />
+              <div class="continue-info">
+                <p v-if="continueCard.kicker" class="continue-kicker">{{ continueCard.kicker }}</p>
+                <h4 class="continue-title">{{ continueCard.track.title }}</h4>
+                <div class="continue-bar" aria-hidden="true"><i :style="{ width: continueCard.percent + '%' }"></i></div>
+                <p class="continue-meta">{{ continueCard.meta }}</p>
+              </div>
+              <button
+                type="button"
+                class="continue-play"
+                :aria-label="playerState.isPlaying ? `暂停 ${continueCard.track.title}` : `播放 ${continueCard.track.title}`"
+                @click="togglePlay"
+              >
+                <AppIcon :name="playerState.isPlaying ? 'i-pause' : 'i-play'" :size="13" />
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section class="home-sec" aria-labelledby="sec-foryou">
+          <div class="sec-head">
+            <h3 id="sec-foryou" class="sec-title">为你精选 <em class="it">For you</em></h3>
+            <RouterLink class="sec-more" :to="{ name: 'library' }">全部 {{ stats?.albums ?? 0 }} <AppIcon name="i-arrow-right" :size="14" /></RouterLink>
+          </div>
+          <div v-if="featured.length" class="album-grid">
+            <RouterLink
+              v-for="a in featured"
+              :key="a.id"
+              class="album-card"
+              :to="{ name: 'album', params: { id: a.id } }"
+            >
+              <Cover :cover-art="a.coverArt" fluid />
+              <h4>{{ a.title }}</h4>
+              <p>{{ a.artist }}<span v-if="a.year"> · {{ a.year }}</span></p>
+            </RouterLink>
+          </div>
+          <p v-else class="q-empty">这个心情下还没有专辑</p>
+        </section>
+      </template>
     </main>
 
     <AppDock />
