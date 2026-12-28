@@ -27,9 +27,11 @@
     grid-column: 1 / -1; grid-row: 1 / -1;
   }
   /* 沉浸页（正在播放 / 歌词）是整窗覆盖层：主界面保持三栏布局不重排；
-     退场时也保持视口尺寸，避免切回网格瞬间被缩进右侧内容区 */
+     退场时也保持视口尺寸，避免切回网格瞬间被缩进右侧内容区。
+     必须显式抬高层级：播放条 / 侧栏仍保持挂载，其中带定位的元素
+     （如播放条右侧图标按钮）在 DOM 中位于覆盖层之后，否则会压到覆盖层之上 */
   .app-stage.is-desktop.is-immersive .app-shell > .screen:not(.view-up-leave-active) {
-    position: fixed; inset: 0;
+    position: fixed; inset: 0; z-index: 10;
   }
   .app-stage.is-desktop .view-down-leave-active { position: fixed; inset: 0; }
   .app-stage.is-desktop .app-frame::before,
