@@ -388,14 +388,27 @@ export function parseLyricsBySongId(raw: unknown): LyricsDto | null {
         const line = record(lineValue)
         if (!line) continue
         const value = str(line.value)
-        const text = value.length > 0 ? value : str(line.text)
-        if (text.length === 0) continue
-        const dto: LyricsLineDto = { text }
+        const rawText = value.length > 0 ? value : str(line.text)
+        // 双语歌词可能把原文与译文放在同一行的 value 中（用换行分隔），拆成原文 + 译文两行
+        const segments = rawText
+          .split(/\r?\n/)
+          .map((segment) => segment.trim())
+          .filter((segment) => segment.length > 0)
+        if (segments.length === 0) continue
+        const explicitTranslation =
+          typeof line.translation === 'string' && line.translation.length > 0
+            ? line.translation
+            : ''
+        const dto: LyricsLineDto = {
+          text: explicitTranslation ? segments.join('\n') : segments[0],
+        }
         // OpenSubsonic structuredLyrics 时间轴单位为毫秒，前端 DTO 统一为秒
         if (typeof line.start === 'number' && Number.isFinite(line.start)) dto.start = line.start / 1000
         if (typeof line.end === 'number' && Number.isFinite(line.end)) dto.end = line.end / 1000
-        if (typeof line.translation === 'string' && line.translation.length > 0) {
-          dto.translation = line.translation
+        if (explicitTranslation) {
+          dto.translation = explicitTranslation
+        } else if (segments.length > 1) {
+          dto.translation = segments.slice(1).join('\n')
         }
         lines.push(dto)
       }

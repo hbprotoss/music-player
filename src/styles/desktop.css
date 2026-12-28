@@ -492,7 +492,10 @@
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 88%, transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 88%, transparent 100%);
   }
-  .lyrics-desktop .ly { text-align: left; font-size: 21px; color: var(--cream); }
+  .lyrics-desktop .ly {
+    text-align: left; font-size: 21px; color: var(--cream);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
   .lyrics-desktop .ly.is-past { opacity: .22; }
   .lyrics-desktop .ly.is-next { opacity: .44; }
   .lyrics-desktop .ly.is-active {

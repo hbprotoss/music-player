@@ -243,6 +243,8 @@ it('parseLyricsBySongId 将毫秒时间轴转换为秒并保留缺失字段', ()
             { start: 2000, value: '第二句' },
             { value: '无时间轴' },
             { start: Number.NaN, end: Infinity, value: '非法时间' },
+            { start: 3000, value: '双语的原文\n译文' },
+            { start: 4000, value: '已有明确译文\n保留换行', translation: 'explicit' },
           ],
         },
       ],
@@ -255,6 +257,8 @@ it('parseLyricsBySongId 将毫秒时间轴转换为秒并保留缺失字段', ()
       { start: 2, text: '第二句' },
       { text: '无时间轴' },
       { text: '非法时间' },
+      { start: 3, text: '双语的原文', translation: '译文' },
+      { start: 4, text: '已有明确译文\n保留换行', translation: 'explicit' },
     ],
   })
   expect(parseLyricsBySongId(null)).toBeNull()
