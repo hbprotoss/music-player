@@ -5,6 +5,7 @@ import { requireNavidromeBinding } from '../auth/navidrome'
 import type { SessionRepo } from '../auth/sessions'
 import { CatalogService } from '../navidrome/catalog'
 import { mapAlbums, mapTrack } from '../navidrome/dto'
+import type { DiscoverDto, MoodDto, SearchResultDto } from '../navidrome/dto'
 import { SubsonicClient } from '../navidrome/subsonic'
 import type { AppEnv } from '../types'
 import type { UserRepo } from '../users/repo'
@@ -37,6 +38,38 @@ const ALBUM_SORT_TYPES = {
 } as const
 type AlbumSort = keyof typeof ALBUM_SORT_TYPES
 const ALBUM_SORTS = Object.keys(ALBUM_SORT_TYPES) as AlbumSort[]
+
+const SEARCH_TYPES = ['all', 'song', 'album', 'artist', 'playlist'] as const
+type SearchType = (typeof SEARCH_TYPES)[number]
+
+function albumsFromAlbumList2(res: Record<string, unknown>) {
+  const albumList2 = res.albumList2
+  const album =
+    typeof albumList2 === 'object' && albumList2 !== null && !Array.isArray(albumList2)
+      ? (albumList2 as Record<string, unknown>).album
+      : undefined
+  return mapAlbums(album)
+}
+
+function extractGenres(res: Record<string, unknown>): string[] {
+  const genres = res.genres
+  const list =
+    typeof genres === 'object' && genres !== null && !Array.isArray(genres)
+      ? (genres as Record<string, unknown>).genre
+      : undefined
+  if (!Array.isArray(list)) return []
+  const result: string[] = []
+  for (const entry of list) {
+    if (typeof entry === 'string') {
+      if (entry.length > 0) result.push(entry)
+      continue
+    }
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue
+    const value = (entry as Record<string, unknown>).value
+    if (typeof value === 'string' && value.length > 0) result.push(value)
+  }
+  return result
+}
 
 function invalidRequest(c: Context<AppEnv>, message = '请求参数不合法'): Response {
   return c.json({ error: { code: 'invalid_request', message } }, 400)
@@ -140,12 +173,7 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
       { type: ALBUM_SORT_TYPES[sort], size: limit, offset },
       c.get('navidrome'),
     )
-    const albumList2 = res.albumList2
-    const album =
-      typeof albumList2 === 'object' && albumList2 !== null && !Array.isArray(albumList2)
-        ? (albumList2 as Record<string, unknown>).album
-        : undefined
-    return c.json({ albums: mapAlbums(album), offset, limit })
+    return c.json({ albums: albumsFromAlbumList2(res), offset, limit })
   })
 
   get('/artists', async (c) => {
@@ -167,6 +195,108 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
     const track = mapTrack(res.song)
     if (!track) return notFound(c)
     return c.json({ track })
+  })
+
+  get('/search', async (c) => {
+    const type = parseEnum<SearchType>(c.req.query('type'), SEARCH_TYPES, 'all')
+    if (type === null) return invalidRequest(c)
+    const q = c.req.query('q')?.trim() ?? ''
+    if (q === '') {
+      const empty: SearchResultDto = {
+        query: '',
+        tracks: [],
+        albums: [],
+        artists: [],
+        playlists: [],
+        total: 0,
+      }
+      return c.json(empty)
+    }
+
+    const snapshot = await catalog.getLibrary(c.get('user').id, c.get('navidrome'))
+    const needle = q.toLowerCase()
+    const hit = (...values: (string | undefined)[]): boolean =>
+      values.some((value) => typeof value === 'string' && value.toLowerCase().includes(needle))
+
+    const tracks =
+      type === 'all' || type === 'song'
+        ? snapshot.songs.filter((song) => hit(song.title, song.artist, song.album, song.genre))
+        : []
+    const albums =
+      type === 'all' || type === 'album'
+        ? snapshot.albums.filter((album) => hit(album.title, album.artist, album.genre))
+        : []
+    const artists =
+      type === 'all' || type === 'artist'
+        ? snapshot.artists.filter((artist) => hit(artist.name))
+        : []
+    const playlists =
+      type === 'all' || type === 'playlist'
+        ? snapshot.playlists.filter((playlist) =>
+            hit(playlist.title, playlist.comment, playlist.owner),
+          )
+        : []
+
+    const result: SearchResultDto = {
+      query: q,
+      tracks,
+      albums,
+      artists,
+      playlists,
+      total: tracks.length + albums.length + artists.length + playlists.length,
+    }
+    return c.json(result)
+  })
+
+  get('/discover', async (c) => {
+    const creds = c.get('navidrome')
+    const [newestRes, frequentRes, recentRes, starredRes, randomRes, genresRes] = await Promise.all([
+      client.request<Record<string, unknown>>('getAlbumList2', { type: 'newest', size: 20 }, creds),
+      client.request<Record<string, unknown>>('getAlbumList2', { type: 'frequent', size: 20 }, creds),
+      client.request<Record<string, unknown>>('getAlbumList2', { type: 'recent', size: 20 }, creds),
+      client.request<Record<string, unknown>>('getAlbumList2', { type: 'starred', size: 20 }, creds),
+      client.request<Record<string, unknown>>('getAlbumList2', { type: 'random', size: 20 }, creds),
+      client.request<Record<string, unknown>>('getGenres', {}, creds),
+    ])
+    const result: DiscoverDto = {
+      newest: albumsFromAlbumList2(newestRes),
+      frequent: albumsFromAlbumList2(frequentRes),
+      recent: albumsFromAlbumList2(recentRes),
+      starred: albumsFromAlbumList2(starredRes),
+      random: albumsFromAlbumList2(randomRes),
+      genres: extractGenres(genresRes),
+    }
+    return c.json(result)
+  })
+
+  get('/moods', async (c) => {
+    const res = await client.request<Record<string, unknown>>('getGenres', {}, c.get('navidrome'))
+    const moods: MoodDto[] = [
+      { id: 'foryou', label: '为你推荐' },
+      ...extractGenres(res).map((genre) => ({ id: `genre:${genre}`, label: genre })),
+    ]
+    return c.json({ moods })
+  })
+
+  get('/moods/:id', async (c) => {
+    const id = c.req.param('id') ?? ''
+    let params: Record<string, string | number>
+    if (id === 'foryou') {
+      params = { type: 'random', size: 12 }
+    } else if (id.startsWith('genre:')) {
+      const genre = id.slice('genre:'.length)
+      if (genre.length === 0) return notFound(c)
+      params = { type: 'byGenre', genre, size: 12 }
+    } else {
+      return notFound(c)
+    }
+
+    const res = await client.request<Record<string, unknown>>(
+      'getAlbumList2',
+      params,
+      c.get('navidrome'),
+    )
+    return c.json({ albums: albumsFromAlbumList2(res) })
   })
 
   return routes
