@@ -26,7 +26,7 @@ const props = defineProps<{ kind: 'playlist' | 'album'; id: string }>()
 
 const router = useRouter()
 const { close } = useOverlay('/')
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 const downloaded = ref(false)
 const downloading = ref(false)
@@ -148,10 +148,12 @@ function playAt(index: number): void {
 
 async function toggleDownload(): Promise<void> {
   if (!vm.value || downloading.value) return
+  const request = requestId
   const ids = vm.value.ids
 
   if (downloaded.value) {
     await removeCachedTracks(ids).catch(() => {})
+    if (request !== requestId) return
     downloaded.value = false
     showToast('已取消下载，离线缓存已清除')
     return
@@ -161,16 +163,19 @@ async function toggleDownload(): Promise<void> {
   downloadPercent.value = 0
   try {
     await cacheTracks(ids, (done, total) => {
+      if (request !== requestId) return
       downloadPercent.value = Math.round((done / total) * 100)
     })
+    if (request !== requestId) return
     downloaded.value = true
     showToast(`已下载 ${ids.length} 首，没有网络也能听`)
   } catch {
+    if (request !== requestId) return
     downloaded.value = false
     // 已下载的部分保留：下次进来按钮仍显示「未完全下载」，可再次点击续传
     showToast('下载中断，请检查网络后重试')
   } finally {
-    downloading.value = false
+    if (request === requestId) downloading.value = false
   }
 }
 
