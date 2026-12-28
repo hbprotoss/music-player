@@ -91,6 +91,7 @@ function prefersReducedMotion(): boolean {
 
 function capture(root: HTMLElement, desktop: boolean, kind: 'forward' | 'back'): void {
   const defs = desktop ? DESKTOP_PAIRS : MOBILE_PAIRS
+  const rootRect = root.getBoundingClientRect()
   const pairs: PairSnapshot[] = []
   for (const def of defs) {
     const fromSel = kind === 'forward' ? def.from : def.to
@@ -101,11 +102,19 @@ function capture(root: HTMLElement, desktop: boolean, kind: 'forward' | 'back'):
     if (!rect.width || !rect.height) continue
     const style = getComputedStyle(el)
     const radius = parseFloat(style.borderTopLeftRadius) || 0
+    // 记录相对页面根节点的坐标：切换瞬间新旧页面可能同时处于文档流中，
+    // 用绝对视口坐标会受页面纵向错位影响。
     pairs.push({
       to: toSel,
       mode: def.mode ?? 'morph',
       duration: def.duration ?? 480,
-      from: { left: rect.left, top: rect.top, width: rect.width, height: rect.height, radius },
+      from: {
+        left: rect.left - rootRect.left,
+        top: rect.top - rootRect.top,
+        width: rect.width,
+        height: rect.height,
+        radius,
+      },
     })
   }
   pending = pairs.length ? { kind, desktop, pairs } : null
@@ -139,9 +148,16 @@ function animateExtra(el: HTMLElement, def: ExtraDef): void {
   )
 }
 
-function animateMorph(el: HTMLElement, pair: PairSnapshot): void {
-  const to = el.getBoundingClientRect()
-  if (!to.width || !to.height) return
+function animateMorph(el: HTMLElement, pair: PairSnapshot, rootRect: DOMRect): void {
+  const rect = el.getBoundingClientRect()
+  if (!rect.width || !rect.height) return
+  // 目标坐标同样换算到页面根节点坐标系，与采集时的 from 保持一致
+  const to = {
+    left: rect.left - rootRect.left,
+    top: rect.top - rootRect.top,
+    width: rect.width,
+    height: rect.height,
+  }
   const { from } = pair
 
   if (pair.mode === 'fade') {
@@ -186,9 +202,10 @@ function consume(root: HTMLElement): void {
   pending = null
   if (!snapshot || prefersReducedMotion()) return
 
+  const rootRect = root.getBoundingClientRect()
   for (const pair of snapshot.pairs) {
     const el = root.querySelector<HTMLElement>(pair.to)
-    if (el) animateMorph(el, pair)
+    if (el) animateMorph(el, pair, rootRect)
   }
 
   const extras =
