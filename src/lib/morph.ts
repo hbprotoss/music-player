@@ -52,6 +52,7 @@ const MOBILE_PAIRS: PairDef[] = [
 const DESKTOP_PAIRS: PairDef[] = [
   { from: '.np-head', to: '.di-top', duration: 380 },
   { from: '.np-cover .cover', to: '.di-cover .cover', duration: 580 },
+  { from: '.np-cover .disc', to: '.di-cover .disc', duration: 580 },
   { from: '.np-info > div', to: '.di-info', duration: 520 },
   { from: '.np-wave', to: '.di-wave', duration: 480 },
   { from: '.np-controls', to: '.di-controls', duration: 480 },
@@ -71,9 +72,7 @@ const MOBILE_BACK_EXTRAS: ExtraDef[] = [
   { selector: '.np-cover .disc', fadeOnly: true, delay: 120, duration: 360 },
 ]
 
-const DESKTOP_BACK_EXTRAS: ExtraDef[] = [
-  { selector: '.np-cover .disc', fadeOnly: true, delay: 120, duration: 360 },
-]
+const DESKTOP_BACK_EXTRAS: ExtraDef[] = []
 
 const EASE_OUT = 'cubic-bezier(.22, 1, .36, 1)'
 const EASE_SOFT = 'cubic-bezier(.22, .8, .24, 1)'
@@ -89,6 +88,27 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+/**
+ * 测量元素未旋转的布局盒（相对页面根节点）。
+ * 黑胶唱片持续自转，getBoundingClientRect 会得到旋转后膨胀的外接矩形，
+ * 改用外接矩形中心 + offsetWidth/Height 还原其真实布局尺寸。
+ */
+function measureBox(el: HTMLElement, rootRect: DOMRect): RectSnapshot {
+  const rect = el.getBoundingClientRect()
+  const spinning = el.classList.contains('disc')
+  const width = spinning ? el.offsetWidth : rect.width
+  const height = spinning ? el.offsetHeight : rect.height
+  const left = rect.left + rect.width / 2 - width / 2
+  const top = rect.top + rect.height / 2 - height / 2
+  return {
+    left: left - rootRect.left,
+    top: top - rootRect.top,
+    width,
+    height,
+    radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+  }
+}
+
 function capture(root: HTMLElement, desktop: boolean, kind: 'forward' | 'back'): void {
   const defs = desktop ? DESKTOP_PAIRS : MOBILE_PAIRS
   const rootRect = root.getBoundingClientRect()
@@ -96,25 +116,17 @@ function capture(root: HTMLElement, desktop: boolean, kind: 'forward' | 'back'):
   for (const def of defs) {
     const fromSel = kind === 'forward' ? def.from : def.to
     const toSel = kind === 'forward' ? def.to : def.from
-    const el = root.querySelector(fromSel)
+    const el = root.querySelector<HTMLElement>(fromSel)
     if (!el) continue
-    const rect = el.getBoundingClientRect()
-    if (!rect.width || !rect.height) continue
-    const style = getComputedStyle(el)
-    const radius = parseFloat(style.borderTopLeftRadius) || 0
+    const from = measureBox(el, rootRect)
+    if (!from.width || !from.height) continue
     // 记录相对页面根节点的坐标：切换瞬间新旧页面可能同时处于文档流中，
     // 用绝对视口坐标会受页面纵向错位影响。
     pairs.push({
       to: toSel,
       mode: def.mode ?? 'morph',
       duration: def.duration ?? 480,
-      from: {
-        left: rect.left - rootRect.left,
-        top: rect.top - rootRect.top,
-        width: rect.width,
-        height: rect.height,
-        radius,
-      },
+      from,
     })
   }
   pending = pairs.length ? { kind, desktop, pairs } : null
@@ -149,15 +161,8 @@ function animateExtra(el: HTMLElement, def: ExtraDef): void {
 }
 
 function animateMorph(el: HTMLElement, pair: PairSnapshot, rootRect: DOMRect): void {
-  const rect = el.getBoundingClientRect()
-  if (!rect.width || !rect.height) return
-  // 目标坐标同样换算到页面根节点坐标系，与采集时的 from 保持一致
-  const to = {
-    left: rect.left - rootRect.left,
-    top: rect.top - rootRect.top,
-    width: rect.width,
-    height: rect.height,
-  }
+  const to = measureBox(el, rootRect)
+  if (!to.width || !to.height) return
   const { from } = pair
 
   if (pair.mode === 'fade') {
@@ -176,6 +181,19 @@ function animateMorph(el: HTMLElement, pair: PairSnapshot, rootRect: DOMRect): v
   const dx = from.left + from.width / 2 - (to.left + to.width / 2)
   const dy = from.top + from.height / 2 - (to.top + to.height / 2)
   const startTransform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+
+  // 黑胶唱片自身有 rotate 自转动画：用独立的 translate / scale 属性做 FLIP，
+  // 与 transform 上的自转叠加，避免切换期间记录/覆盖旋转矩阵。
+  if (el.classList.contains('disc')) {
+    el.animate(
+      [
+        { translate: `${dx}px ${dy}px`, scale: `${sx} ${sy}` },
+        { translate: '0 0', scale: '1 1' },
+      ],
+      { duration: pair.duration, easing: EASE_OUT, fill: 'backwards' },
+    )
+    return
+  }
 
   const keyframes: Keyframe[] = [{ transform: startTransform }, { transform: 'none' }]
 
