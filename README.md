@@ -23,7 +23,7 @@ npm test          # 运行前端与 BFF 测试
 
 其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF，热重载）、`npm run start:server`（仅 BFF，不监听改动）。
 
-登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。本阶段曲库、专辑封面、音源仍是占位内容，见下文「占位素材与生成脚本」。
+登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。前端曲库、专辑封面与音源目前仍是占位内容（见下文「占位素材与生成脚本」）；BFF 已提供 Navidrome 曲库与播放接口，见「Navidrome 曲库与播放接口（BFF）」。
 
 ## 登录与账号
 
@@ -36,7 +36,40 @@ npm test          # 运行前端与 BFF 测试
 - **使用流程**：未登录访问任何页面会跳转到 `/#/login`。管理员登录后在首页右上角头像进入资料页（`/#/profile`），可以修改显示名与预设头像；再进入「管理家人账号」（`/#/admin/users`）创建成员账号，并为成员绑定其 Navidrome 用户名与 API key（绑定前会校验凭据）。成员登录后同样从首页头像进入资料页，但看不到用户管理入口。
 - **会话**：登录后由 BFF 设置 `HttpOnly`、`SameSite=Lax` 的会话 Cookie（`shiyin_session`），勾选「记住我」会延长有效期；退出登录后回到登录页。写接口会校验 `Origin`：来源不在 `APP_ORIGINS` 中会被拒绝（无 `Origin` 的非浏览器请求放行）。
 - **公网部署**：需通过 HTTPS 反向代理对外提供服务，并设置 `COOKIE_SECURE=1`；仅在反向代理会正确覆盖 `X-Forwarded-For` 时设置 `TRUST_PROXY=1`；`APP_ORIGINS` 必须配置为实际站点来源（逗号分隔，如 `https://music.example.com`）。前端构建产物为相对路径 + hash 路由，BFF 通过 `/api/*` 提供接口。BFF 默认只监听回环地址 `127.0.0.1`，保持在反向代理后面时不要修改 `HOST`；只有在防火墙或容器网络隔离确保外部无法直连 8787 端口时，才显式设置 `HOST=0.0.0.0`。
-- **范围说明**：本阶段曲库仍是占位数据，Navidrome 音乐数据接入（曲库、搜索、音频流等）在后续计划中实现。
+- **范围说明**：BFF 的音乐接口（曲库、搜索、封面、音频流、歌词、收藏、播放上报）已实现，见下文「Navidrome 曲库与播放接口（BFF）」；本阶段前端仍使用占位曲库与占位音源，下一步前端计划会接入这些接口。
+
+## Navidrome 曲库与播放接口（BFF）
+
+`server/routes/music.ts` 在 `/api` 下提供曲库浏览与播放相关接口，均由 BFF 按当前登录用户绑定的 Navidrome 用户名与 API key 调用上游：
+
+- **需要登录且已绑定 Navidrome**：未登录返回 `401 unauthenticated`；应用账号未绑定 Navidrome（或绑定已失效）返回 `409 navidrome_not_bound`。绑定由管理员在「管理家人账号」中完成。
+- **多用户隔离**：每个用户始终使用自己的 Navidrome 凭据请求上游，曲库缓存也按应用用户隔离；管理员只能访问自己的曲库与凭据，不能访问其他成员的凭据或曲库，管理权限也不会绕过数据隔离。
+- **错误映射**：Subsonic 40 / 42 / 43 → `502 navidrome_auth_failed`，50 → `403 navidrome_forbidden`，70 → `404 not_found`；网络异常或上游响应异常 → `502 navidrome_unreachable`。错误响应不会泄露上游详情或 `nds_` API key。
+
+### 接口一览
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/library/stats` | 歌曲 / 专辑 / 歌手 / 歌单数量 |
+| GET | `/api/songs` | 全库歌曲，支持 `sort`（`recent` / `title` / `duration`）、`order`、`offset`、`limit`、`artistId` |
+| GET | `/api/albums` | 专辑列表，支持 `sort`（`newest` / `recent` / `frequent` / `starred` / `alphabetical` / `random`）、`offset`、`limit` |
+| GET | `/api/artists` | 歌手列表 |
+| GET | `/api/playlists` | 歌单列表 |
+| GET | `/api/albums/:id`、`/api/artists/:id`、`/api/playlists/:id` | 专辑 / 歌手 / 歌单详情与曲目 |
+| GET | `/api/tracks/:id` | 曲目详情 |
+| GET | `/api/tracks/:id/lyrics` | 歌词（优先同步行；无同步歌词时回退纯文本） |
+| GET | `/api/search?q=&type=` | 搜索歌曲 / 专辑 / 歌手 / 歌单；基于 BFF 缓存的全库做「包含」匹配（不区分大小写），不是 Navidrome 原生前缀搜索 |
+| GET | `/api/discover`、`/api/moods`、`/api/moods/:id` | 发现页（最近添加 / 常听 / 最近播放 / 收藏 / 随机 / 曲风）与心情 / 曲风专辑 |
+| GET | `/api/starred` | 收藏的歌曲 / 专辑 / 歌手 / 歌单 |
+| PUT | `/api/star` | 喜欢 / 收藏 / 取消，请求体 `{ id, type, starred }`（`type` 为 `song` / `album` / `artist` / `playlist`） |
+| POST | `/api/scrobble` | 播放上报，请求体 `{ submissions: [{ id, time?, submission? }] }`，支持批量补报 |
+| GET | `/api/cover/:coverArtId?size=` | 封面代理（`size` 默认 512，范围 32–2048），返回稳定同源 URL |
+| GET | `/api/tracks/:id/audio` | 音频代理，取 Navidrome 原文件并透传 `Range` / `If-Range`（返回 `206` / `416` 与 `Content-Range`），地址为稳定同源 URL |
+
+- 曲库元数据按用户短时缓存（约 60 秒，`search3` 全量分页 + `getPlaylists`），因此搜索支持对全库的「包含」匹配；`star` 后会刷新当前用户的缓存。
+- 封面与音频地址为稳定的同源 URL（`/api/cover/{coverArtId}?size=`、`/api/tracks/{id}/audio`），不含会轮换的 token 或时间戳，鉴权使用同源会话 Cookie，可直接用于 `<audio>`、Media Session 与 Service Worker 离线缓存（`shiyin-media-v1` 匹配 `/api/tracks/*/audio`）。
+- **尚未实现**：显式转码（音频代理目前始终取原文件）、歌单写操作（新建 / 修改 / 删除）、播放队列跨设备同步（`playqueue`）、相似歌曲。
+- **前端状态**：本阶段前端仍使用 `src/data/catalog.ts` 的占位曲库与占位音源；这些 BFF 接口已就绪，下一步前端计划会接入（替换曲库、封面 / 音源地址，并接入搜索、收藏、播放上报与离线下载）。
 
 ## 已实现的页面
 
@@ -115,8 +148,8 @@ server/
 ├── types.ts              # AppEnv 等共享类型
 ├── auth/                 # 密码哈希（argon2id）、会话仓库、Cookie、鉴权中间件、Origin 校验、登录限流、客户端 IP
 ├── users/                # 用户仓库与初始管理员创建
-├── routes/               # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）
-├── navidrome/            # Navidrome API 客户端（校验绑定凭据）
+├── routes/               # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）、/api 音乐接口（曲库、搜索、封面、音频、收藏、播放上报）
+├── navidrome/            # Subsonic 客户端、曲库缓存、DTO 映射、绑定校验与错误映射
 ├── security/             # API key 加密
 └── test/                 # 测试辅助
 src/
@@ -163,7 +196,7 @@ design/                   # 界面设计稿 v0.2（静态展板，保留作设�
 
 ## 尚未实现 / 下一步
 
-1. **Navidrome 音乐数据接入**：当前曲库仍是 `src/data/catalog.ts` 的占位数据；从 Navidrome 拉取曲库、搜索、音频流代理、歌词、收藏、播放记录、歌单读写等（见 [`docs/navidrome-integration-analysis.md`](docs/navidrome-integration-analysis.md) 一期剩余部分）在后续计划中实现。本阶段已完成的 Navidrome 相关工作只有成员绑定时的凭据校验。
+1. **前端接入 Navidrome 曲库**：BFF 已实现曲库、搜索、封面、音频流代理、歌词、收藏与播放上报接口（见「Navidrome 曲库与播放接口（BFF）」），但前端目前仍使用 `src/data/catalog.ts` 与 `src/data/media.ts` 的占位数据；下一步前端计划会替换占位曲库并接入这些接口。BFF 侧尚未实现转码、歌单写操作、播放队列跨设备同步与相似歌曲（见 [`docs/navidrome-integration-analysis.md`](docs/navidrome-integration-analysis.md)）。
 2. **账号功能补充**：头像上传（当前仅预设头像）；成员自助修改密码的独立入口（目前可由管理员在用户管理页重置密码）。
 3. **桌面端布局**：设计稿里的两块 1440 × 900 布局（桌面首页、沉浸歌词）尚未实现，目前宽屏下以手机外框展示。
 4. **占位功能**：新建歌单、定时关闭、分享、更多菜单；歌词翻译（「译」）；「自动播放相似歌曲」开关的实际行为；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
