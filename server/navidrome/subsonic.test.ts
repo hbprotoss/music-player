@@ -3,11 +3,11 @@ import { SubsonicClient, SubsonicError } from './subsonic'
 
 const creds = { username: 'xiaoman', apiKey: 'nds_test_key' }
 
-it('buildUrl 使用 base 子路径并带上认证与固定参数', () => {
+it('buildUrl 使用 base 子路径并只带 apiKey 认证与固定参数', () => {
   const c = new SubsonicClient({ baseUrl: 'https://music.example.com/sub/' })
   const url = c.buildUrl('getAlbum', { id: 'al-1' }, creds)
   expect(url.pathname).toBe('/sub/rest/getAlbum')
-  expect(url.searchParams.get('u')).toBe('xiaoman')
+  expect(url.searchParams.get('u')).toBeNull()
   expect(url.searchParams.get('apiKey')).toBe('nds_test_key')
   expect(url.searchParams.get('v')).toBe('1.16.1')
   expect(url.searchParams.get('c')).toBe('shiyin')
@@ -57,14 +57,14 @@ it('缺少对象型 subsonic-response 抛 unreachable', async () => {
   await expect(c.request('ping', {}, creds)).rejects.toMatchObject({ kind: 'unreachable' })
 })
 
-it('params 不能覆盖 u / apiKey / v / c / f', () => {
+it('params 不能覆盖认证参数且不发送 u', () => {
   const c = new SubsonicClient({ baseUrl: 'https://music.example.com' })
   const url = c.buildUrl(
     'search3',
     { u: 'evil', apiKey: 'evil', v: '9', c: 'evil', f: 'xml', query: 'a' },
     creds,
   )
-  expect(url.searchParams.get('u')).toBe('xiaoman')
+  expect(url.searchParams.get('u')).toBeNull()
   expect(url.searchParams.get('apiKey')).toBe('nds_test_key')
   expect(url.searchParams.get('v')).toBe('1.16.1')
   expect(url.searchParams.get('c')).toBe('shiyin')

@@ -5,6 +5,9 @@ export interface SubsonicCredentials {
 
 export type SubsonicParam = string | number | boolean | undefined
 
+// Navidrome 的 API key 认证不能与用户名参数 u 同时出现（Subsonic code 43）。
+const AUTH_PARAMS = new Set(['u', 'apiKey', 'v', 'c', 'f'])
+
 export interface SubsonicErrorInfo {
   kind: 'unreachable' | 'failed'
   code?: number
@@ -56,9 +59,8 @@ export class SubsonicClient {
     const base = this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`
     const url = new URL(`rest/${method}`, base)
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined) url.searchParams.set(key, String(value))
+      if (value !== undefined && !AUTH_PARAMS.has(key)) url.searchParams.set(key, String(value))
     }
-    url.searchParams.set('u', creds.username)
     url.searchParams.set('apiKey', creds.apiKey)
     url.searchParams.set('v', this.apiVersion)
     url.searchParams.set('c', this.clientName)

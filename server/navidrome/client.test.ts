@@ -5,11 +5,11 @@ function okResponse() {
   return new Response(JSON.stringify({ 'subsonic-response': { status: 'ok' } }), { status: 200 })
 }
 
-it('用 u / apiKey / v / c / f 参数请求 rest/ping 并接受 ok', async () => {
+it('用 apiKey / v / c / f 参数请求 rest/ping（不发送 u）并接受 ok', async () => {
   const fetchImpl = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input))
     expect(url.pathname).toBe('/rest/ping')
-    expect(url.searchParams.get('u')).toBe('xiaoman')
+    expect(url.searchParams.get('u')).toBeNull()
     expect(url.searchParams.get('apiKey')).toBe('nds_test')
     expect(url.searchParams.get('v')).toBe('1.16.1')
     expect(url.searchParams.get('c')).toBe('shiyin')

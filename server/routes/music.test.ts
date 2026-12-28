@@ -170,7 +170,7 @@ it('albums 调用 getAlbumList2 并按 sort 映射 type、size、offset', async 
   expect(firstUrl.searchParams.get('type')).toBe('frequent')
   expect(firstUrl.searchParams.get('size')).toBe('5')
   expect(firstUrl.searchParams.get('offset')).toBe('10')
-  expect(firstUrl.searchParams.get('u')).toBe('admin')
+  expect(firstUrl.searchParams.get('u')).toBeNull()
   expect(firstUrl.searchParams.get('apiKey')).toBe('nds_test_key')
 
   const alpha = await app.request('/api/albums?sort=alphabetical', { headers })

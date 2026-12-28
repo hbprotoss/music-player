@@ -40,7 +40,7 @@ function makeIsolatedFetch() {
     const u = url.searchParams.get('u')
     const apiKey = url.searchParams.get('apiKey')
     calls.push({ path: url.pathname, u, apiKey })
-    const member = u === 'xiaoman'
+    const member = apiKey === MEMBER_KEY
 
     if (url.pathname.endsWith('/rest/search3')) {
       const id = member ? 'member-song' : 'admin-song'
@@ -143,7 +143,7 @@ it('多用户凭据与曲库缓存隔离：各自用自己凭据、看到各自�
 
   // 管理员先拉取并缓存曲库后，成员首次访问仍需用成员自己的凭据拉取自己的曲库
   expect(calls).toHaveLength(2)
-  expect(calls.every((call) => call.u === 'admin' && call.apiKey === ADMIN_KEY)).toBe(true)
+  expect(calls.every((call) => call.u === null && call.apiKey === ADMIN_KEY)).toBe(true)
 
   const memberStatsRes = await app.request('/api/library/stats', { headers: memberHeaders })
   expect(memberStatsRes.status).toBe(200)
@@ -161,17 +161,12 @@ it('多用户凭据与曲库缓存隔离：各自用自己凭据、看到各自�
 
   // 每个用户 stats + songs 各触发一次 search3 与 getPlaylists；第二次走各自缓存
   expect(calls).toHaveLength(4)
-  const adminCalls = calls.filter((call) => call.u === 'admin')
-  const memberCalls = calls.filter((call) => call.u === 'xiaoman')
+  const adminCalls = calls.filter((call) => call.apiKey === ADMIN_KEY)
+  const memberCalls = calls.filter((call) => call.apiKey === MEMBER_KEY)
   expect(adminCalls).toHaveLength(2)
   expect(memberCalls).toHaveLength(2)
-  expect(adminCalls.every((call) => call.apiKey === ADMIN_KEY)).toBe(true)
-  expect(memberCalls.every((call) => call.apiKey === MEMBER_KEY)).toBe(true)
-  expect(calls.some((call) => call.u === 'xiaoman' && call.apiKey === ADMIN_KEY)).toBe(false)
-  expect(calls.some((call) => call.u === 'admin' && call.apiKey === MEMBER_KEY)).toBe(false)
-  expect(calls.every((call) => (call.u === 'admin' ? call.apiKey === ADMIN_KEY : call.apiKey === MEMBER_KEY))).toBe(
-    true,
-  )
+  expect(calls.every((call) => call.u === null)).toBe(true)
+  expect(calls.every((call) => call.apiKey === ADMIN_KEY || call.apiKey === MEMBER_KEY)).toBe(true)
 
   // 响应中只包含各自曲库，不泄露对方曲目；再次请求命中缓存不产生上游调用
   const allAdminJson = JSON.stringify({ adminStats, adminSongs })
@@ -204,7 +199,7 @@ it('多用户凭据与曲库缓存隔离：各自用自己凭据、看到各自�
   const lastCall = calls[calls.length - 1]
   expect(lastCall).toMatchObject({
     path: '/rest/getAlbumList2',
-    u: 'admin',
+    u: null,
     apiKey: ADMIN_KEY,
   })
   expect(JSON.stringify(spoofed)).not.toContain('member-song')

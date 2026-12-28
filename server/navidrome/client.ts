@@ -27,7 +27,6 @@ export interface PingNavidromeOptions {
 export async function pingNavidrome(opts: PingNavidromeOptions): Promise<void> {
   const base = opts.baseUrl.endsWith('/') ? opts.baseUrl : `${opts.baseUrl}/`
   const url = new URL('rest/ping', base)
-  url.searchParams.set('u', opts.username)
   url.searchParams.set('apiKey', opts.apiKey)
   url.searchParams.set('v', '1.16.1')
   url.searchParams.set('c', 'shiyin')

@@ -63,7 +63,7 @@ it('绑定成功：调用 ping、加密入库、响应不泄露 key', async () =
 it('绑定成功：username 与 apiKey 去除首尾空白后使用', async () => {
   const fetchImpl = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input))
-    expect(url.searchParams.get('u')).toBe('xiaoman')
+    expect(url.searchParams.get('u')).toBeNull()
     expect(url.searchParams.get('apiKey')).toBe('nds_super_secret')
     return okPingResponse()
   })

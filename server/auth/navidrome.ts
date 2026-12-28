@@ -52,6 +52,7 @@ export function mapNavidromeError(c: Context<AppEnv>, error: SubsonicError): Res
     case 40:
     case 42:
     case 43:
+    case 44:
       return c.json(
         { error: { code: 'navidrome_auth_failed', message: 'Navidrome 凭据无效，请重新绑定' } },
         502,
