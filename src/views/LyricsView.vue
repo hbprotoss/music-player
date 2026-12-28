@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ApiError } from '@/api/client'
+import { fetchLyrics, type Lyrics, type LyricsLine } from '@/api/music'
 import { useOverlay } from '@/composables/useOverlay'
-import { lyricsFor } from '@/data/catalog'
+import { activeLyricIndex, lyricSeekTime } from '@/lib/lyrics'
 import {
   currentTrack,
+  duration,
+  hasCurrentTrack,
   next,
   playerState,
   prev,
   progress,
   seekRatio,
+  seekTo,
   togglePlay,
   toggleShuffle,
 } from '@/stores/player'
@@ -20,12 +25,57 @@ import WaveBar from '@/components/WaveBar.vue'
 
 const { close } = useOverlay('/now-playing')
 
-const lines = computed(() => lyricsFor(currentTrack.value))
+const lyrics = ref<Lyrics | null>(null)
+const loading = ref(false)
+const error = ref('')
 
-/** 按播放进度把歌词均分：进度 43% 落在第 5 句（与设计稿一致） */
-const activeIndex = computed(() => {
-  const n = lines.value.length
-  return Math.min(n - 1, Math.max(0, Math.floor(progress.value * n)))
+const lines = computed<LyricsLine[]>(() => lyrics.value?.lines ?? [])
+
+const hasTranslation = computed(() =>
+  lines.value.some((line) => typeof line.translation === 'string' && line.translation.length > 0),
+)
+
+let requestId = 0
+
+async function loadLyrics(): Promise<void> {
+  const currentRequest = ++requestId
+  error.value = ''
+  lyrics.value = null
+
+  if (!hasCurrentTrack.value) {
+    loading.value = false
+    return
+  }
+
+  loading.value = true
+  try {
+    const result = await fetchLyrics(currentTrack.value.id)
+    if (currentRequest !== requestId) return
+    lyrics.value = result
+  } catch (e) {
+    if (currentRequest !== requestId) return
+    error.value = e instanceof ApiError ? e.message : '歌词加载失败'
+  } finally {
+    if (currentRequest === requestId) loading.value = false
+  }
+}
+
+watch(
+  () => currentTrack.value.id,
+  () => {
+    void loadLyrics()
+  },
+  { immediate: true },
+)
+
+const activeIndex = computed(() => activeLyricIndex(lines.value, playerState.position, duration.value))
+
+const stateMessage = computed(() => {
+  if (!hasCurrentTrack.value) return '当前没有播放中的歌曲'
+  if (loading.value) return '正在加载歌词…'
+  if (error.value) return ''
+  if (lines.value.length === 0) return '这首歌暂时没有歌词'
+  return ''
 })
 
 const lyricsEl = ref<HTMLElement | null>(null)
@@ -48,6 +98,10 @@ watch(activeIndex, () => {
   void nextTick(() => centerActive(true))
 })
 
+watch(lines, () => {
+  void nextTick(() => centerActive(false))
+})
+
 watch(
   () => currentTrack.value.id,
   () => {
@@ -66,14 +120,14 @@ function lineClass(i: number): string {
 }
 
 function seekLine(i: number): void {
-  seekRatio((i + 0.5) / lines.value.length)
+  seekTo(lyricSeekTime(lines.value, i, duration.value))
 }
 </script>
 
 <template>
   <div class="screen ly-screen">
     <div class="ambient ambient-art ambient-deep" aria-hidden="true">
-      <AlbumArt :art="currentTrack.art" />
+      <AlbumArt :cover-art="currentTrack.coverArt" :art="'night'" />
       <i class="ambient-shade"></i>
     </div>
 
@@ -91,26 +145,41 @@ function seekLine(i: number): void {
     </div>
 
     <div class="ly-chip">
-      <Cover :art="currentTrack.art" :size="46" :radius="13" />
+      <Cover :cover-art="currentTrack.coverArt" :art="'night'" :size="46" :radius="13" />
       <div class="ly-chip-text">
         <h4>{{ currentTrack.title }}</h4>
         <p>{{ currentTrack.artist }} · {{ currentTrack.album }}</p>
       </div>
-      <span class="ly-chip-tag" aria-hidden="true">译</span>
+      <span v-if="hasTranslation" class="ly-chip-tag" aria-hidden="true">译</span>
     </div>
 
-    <div ref="lyricsEl" class="lyrics" role="group" aria-label="歌词（点击某句可跳转）">
-      <button
-        v-for="(line, i) in lines"
-        :key="`${currentTrack.id}-${i}`"
-        type="button"
-        class="ly"
-        :class="lineClass(i)"
-        :aria-current="i === activeIndex ? 'true' : undefined"
-        @click="seekLine(i)"
-      >
-        {{ line }}
-      </button>
+    <div
+      ref="lyricsEl"
+      class="lyrics"
+      :class="{ 'is-empty': stateMessage !== '' || error !== '' }"
+      role="group"
+      aria-label="歌词（点击某句可跳转）"
+    >
+      <template v-if="error">
+        <p class="q-empty">歌词加载失败</p>
+        <p v-if="error !== '歌词加载失败'" class="ly-error-detail">{{ error }}</p>
+        <button type="button" class="ly-retry" @click="loadLyrics">重试</button>
+      </template>
+      <p v-else-if="stateMessage" class="q-empty">{{ stateMessage }}</p>
+      <template v-else>
+        <button
+          v-for="(line, i) in lines"
+          :key="`${currentTrack.id}-${i}`"
+          type="button"
+          class="ly"
+          :class="lineClass(i)"
+          :aria-current="i === activeIndex ? 'true' : undefined"
+          @click="seekLine(i)"
+        >
+          <span>{{ line.text }}</span>
+          <small v-if="line.translation">{{ line.translation }}</small>
+        </button>
+      </template>
     </div>
 
     <div class="ly-bottom">

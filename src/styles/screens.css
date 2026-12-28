@@ -226,6 +226,18 @@
   content: ""; position: absolute; left: 50%; bottom: 0; width: 22px; height: 3px; margin-left: -11px;
   border-radius: 99px; background: var(--accent); box-shadow: 0 0 14px rgba(255, 107, 61, .9);
 }
+.ly small {
+  display: block; margin-top: 4px; font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+  line-height: 1.4; color: var(--cream-3); letter-spacing: 0; white-space: normal;
+}
+.lyrics.is-empty { justify-content: center; }
+.lyrics.is-empty::before,
+.lyrics.is-empty::after { display: none; }
+.ly-error-detail { margin-top: -12px; font-size: 12px; color: var(--cream-3); text-align: center; }
+.ly-retry {
+  padding: 8px 20px; border-radius: 999px; font-family: var(--font-serif); font-size: 13px; font-weight: 700;
+  color: var(--cream); background: rgba(245, 239, 228, .08); border: 1px solid var(--line-2);
+}
 .ly-bottom { flex: none; padding: 0 24px max(env(safe-area-inset-bottom), 14px); }
 .wave-sm { height: 22px; gap: 1.8px; padding: 0 6px; }
 .wave-sm i { background: rgba(245, 239, 228, .18); }
