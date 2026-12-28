@@ -39,9 +39,12 @@ registerRoute(
 const MEDIA_CACHE = 'shiyin-media-v1'
 const KEEP_CACHES = ['shiyin-fonts-v1', MEDIA_CACHE]
 
-// 占位音源（.mp3）：CacheFirst + Range 支持
+// 音源（稳定音频接口 / 占位 .mp3）：CacheFirst + Range 支持
 registerRoute(
-  ({ request, url }) => request.destination === 'audio' || url.pathname.endsWith('.mp3'),
+  ({ request, url }) =>
+    request.destination === 'audio' ||
+    url.pathname.endsWith('.mp3') ||
+    /\/api\/tracks\/[^/]+\/audio$/.test(url.pathname),
   async ({ request }) => {
     const cache = await caches.open(MEDIA_CACHE)
     const key = request.url.split('#')[0]
@@ -49,7 +52,7 @@ registerRoute(
     let full = await cache.match(key, { ignoreVary: true })
     if (!full) {
       // 不带 Range 拉整首，保证缓存里存的是完整的 200 响应（206 不能直接缓存）
-      const res = await fetch(key)
+      const res = await fetch(key, { credentials: 'same-origin' })
       if (!res.ok) return res
       await cache.put(key, res.clone())
       full = res

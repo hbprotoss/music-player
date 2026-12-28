@@ -3,7 +3,7 @@
    与 Service Worker 共用同一个 Cache Storage（shiyin-media-v1）：
    歌单 / 专辑页的「下载」把整张列表的音源预先拉取进来，离线也能播放
    ========================================================================== */
-import { audioUrl } from '@/data/media'
+import { audioUrl } from '@/lib/musicMedia'
 
 const CACHE_NAME = 'shiyin-media-v1'
 
@@ -38,7 +38,7 @@ export async function cacheTracks(ids: string[], onProgress?: (done: number, tot
   for (let i = 0; i < ids.length; i++) {
     const url = absoluteAudioUrl(ids[i])
     if (url && !(await cache.match(url))) {
-      const res = await fetch(url)
+      const res = await fetch(url, { credentials: 'same-origin' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       await cache.put(url, res)
     }

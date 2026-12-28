@@ -1,29 +1,46 @@
 /* ==========================================================================
    拾音 SHIYIN · 播放器状态（单例）
-   真实 <audio> 播放（占位音源见 src/assets/audio）；队列、喜欢、上次播放位置写入本地存储；
-   同时同步 Media Session（锁屏 / 通知栏 / 耳机线控）
+   真实 <audio> 播放（稳定音频接口 / 过渡占位音源）；队列、喜欢、上次播放位置写入本地存储；
+   同时同步 Media Session（锁屏 / 通知栏 / 耳机线控）与 Subsonic 播放上报
    ========================================================================== */
 import { computed, reactive, watch } from 'vue'
-import type { Track } from '@/data/catalog'
-import { playlistById, trackById, tracks } from '@/data/catalog'
-import { audioUrl } from '@/data/media'
-import { isStringArray, readJSON, writeJSON } from '@/lib/storage'
+import type { StarType, Track } from '@/api/music'
+import { fetchStarred, scrobble, setStar } from '@/api/music'
+import { trackById as legacyTrackById } from '@/data/catalog'
+import { audioUrl as legacyAudioUrl } from '@/data/media'
+import { DEFAULT_ART_ID } from '@/lib/art'
 import {
   bindMediaActions,
   setMediaMetadata,
   setMediaPlaybackState,
   setMediaPosition,
 } from '@/lib/mediaSession'
+import { audioUrl } from '@/lib/musicMedia'
+import { createScrobbleTracker } from '@/lib/scrobble'
+import { isStringArray, readJSON, writeJSON } from '@/lib/storage'
+import { cacheTracks, trackById } from '@/stores/catalog'
 import { showToast } from '@/stores/ui'
 
 export type RepeatMode = 'list' | 'one' | 'off'
+
+export interface QueueSource {
+  kind: 'playlist' | 'album'
+  id: string
+}
 
 const PLAYER_KEY = 'shiyin-player'
 const LIKED_KEY = 'shiyin-liked'
 const LIKED_COLLECTIONS_KEY = 'shiyin-liked-collections'
 
-const DEFAULT_QUEUE: string[] = playlistById('deepnight')?.trackIds.slice() ?? tracks.map((t) => t.id)
-const DEFAULT_SOURCE = '来自歌单 · 深夜电台 Vol.12'
+export const EMPTY_TRACK: Track = {
+  id: '',
+  title: '',
+  artist: '',
+  album: '',
+  duration: 0,
+  starred: false,
+  art: DEFAULT_ART_ID,
+}
 
 interface PersistedPlayer {
   queue: string[]
@@ -32,34 +49,59 @@ interface PersistedPlayer {
   shuffle: boolean
   repeat: RepeatMode
   sourceLabel: string
+  sourceKind?: QueueSource['kind']
+  sourceId?: string
+  tracks: Record<string, Track>
+}
+
+function isTrackSnapshot(value: unknown): value is Track {
+  return Boolean(value) && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
 }
 
 function readPersisted(): PersistedPlayer | null {
   const data = readJSON<Partial<PersistedPlayer> | null>(PLAYER_KEY, null)
   if (!data || typeof data !== 'object' || !isStringArray(data.queue)) return null
-  const queue = data.queue.filter((id) => Boolean(trackById(id)))
+
+  const rawTracks = data.tracks && typeof data.tracks === 'object' ? data.tracks : {}
+  const snapshot: Record<string, Track> = {}
+  for (const [id, track] of Object.entries(rawTracks)) {
+    if (isTrackSnapshot(track)) snapshot[id] = track
+  }
+  const known = Object.values(snapshot)
+  if (known.length) cacheTracks(known)
+
+  const queue = data.queue.filter((id) => Boolean(snapshot[id]))
   if (!queue.length) return null
   const index = Math.min(Math.max(0, Math.floor(Number(data.index) || 0)), queue.length - 1)
-  const track = trackById(queue[index])
+  const track = snapshot[queue[index]]
   const maxPos = track ? track.duration : 0
   let position = Math.min(Math.max(0, Number(data.position) || 0), maxPos)
   // 上次听到结尾：下次从开头开始，而不是停在一首"已播完"的歌上
   if (maxPos > 1 && position >= maxPos - 1) position = 0
+
+  const tracks: Record<string, Track> = {}
+  for (const id of queue) tracks[id] = snapshot[id]
+
   return {
     queue,
     index,
     position,
     shuffle: Boolean(data.shuffle),
     repeat: data.repeat === 'one' || data.repeat === 'off' ? data.repeat : 'list',
-    sourceLabel: typeof data.sourceLabel === 'string' && data.sourceLabel ? data.sourceLabel : DEFAULT_SOURCE,
+    sourceLabel: typeof data.sourceLabel === 'string' ? data.sourceLabel : '',
+    sourceKind: data.sourceKind === 'playlist' || data.sourceKind === 'album' ? data.sourceKind : undefined,
+    sourceId: typeof data.sourceId === 'string' ? data.sourceId : undefined,
+    tracks,
   }
 }
 
+const storedLiked = readJSON<unknown>(LIKED_KEY, null)
+const storedLikedCollections = readJSON<unknown>(LIKED_COLLECTIONS_KEY, null)
 const persisted = readPersisted()
 
 export const playerState = reactive({
   /** 当前播放队列（曲目 id） */
-  queue: persisted?.queue ?? DEFAULT_QUEUE,
+  queue: persisted?.queue ?? ([] as string[]),
   /** 队列中当前曲目的下标 */
   index: persisted?.index ?? 0,
   /** 播放进度（秒） */
@@ -70,22 +112,45 @@ export const playerState = reactive({
   shuffle: persisted?.shuffle ?? true,
   repeat: (persisted?.repeat ?? 'list') as RepeatMode,
   /** 队列来源，显示在播放页顶部，例如「来自歌单 · 深夜电台 Vol.12」 */
-  sourceLabel: persisted?.sourceLabel ?? DEFAULT_SOURCE,
+  sourceLabel: persisted?.sourceLabel ?? '',
+  sourceKind: (persisted?.sourceKind ?? null) as QueueSource['kind'] | null,
+  sourceId: persisted?.sourceId ?? '',
   autoPlaySimilar: true,
-  liked: isStringArray(readJSON<unknown>(LIKED_KEY, null)) ? readJSON<string[]>(LIKED_KEY, []) : ['night-sea'],
-  likedCollections: isStringArray(readJSON<unknown>(LIKED_COLLECTIONS_KEY, null)) ? readJSON<string[]>(LIKED_COLLECTIONS_KEY, []) : [],
+  liked: isStringArray(storedLiked) ? storedLiked : [],
+  likedCollections: isStringArray(storedLikedCollections) ? storedLikedCollections : [],
 })
+
+function resolveTrack(id: string | undefined): Track | undefined {
+  if (!id) return undefined
+  const cached = trackById(id)
+  if (cached) return cached
+  const legacy = legacyTrackById(id)
+  return legacy ? (legacy as unknown as Track) : undefined
+}
 
 /* --------------------------------------------------------------------------
    派生状态
    -------------------------------------------------------------------------- */
-export const currentTrack = computed<Track>(() => trackById(playerState.queue[playerState.index]) ?? tracks[0])
+export const currentTrack = computed<Track>(
+  () => resolveTrack(playerState.queue[playerState.index]) ?? EMPTY_TRACK,
+)
 
-export const duration = computed(() => (playerState.audioDuration > 0 ? playerState.audioDuration : currentTrack.value.duration))
+export const hasCurrentTrack = computed(() => currentTrack.value.id !== '')
 
-export const progress = computed(() => Math.min(1, Math.max(0, playerState.position / duration.value)))
+export const duration = computed(() => {
+  if (!hasCurrentTrack.value) return 0
+  return playerState.audioDuration > 0 ? playerState.audioDuration : currentTrack.value.duration
+})
 
-export const remaining = computed(() => Math.max(0, duration.value - playerState.position))
+export const progress = computed(() => {
+  const total = duration.value
+  if (!(total > 0)) return 0
+  return Math.min(1, Math.max(0, playerState.position / total))
+})
+
+export const remaining = computed(() =>
+  hasCurrentTrack.value ? Math.max(0, duration.value - playerState.position) : 0,
+)
 
 /** 「接下来播放」：当前曲目之后的队列（循环模式下会绕回队首） */
 export const upcoming = computed<{ track: Track; index: number }[]>(() => {
@@ -97,7 +162,7 @@ export const upcoming = computed<{ track: Track; index: number }[]>(() => {
     const raw = playerState.index + k
     if (raw >= n && !wrap) break
     const idx = raw % n
-    const track = trackById(playerState.queue[idx])
+    const track = resolveTrack(playerState.queue[idx])
     if (track) list.push({ track, index: idx })
   }
   return list
@@ -113,6 +178,10 @@ let loadedUrl = ''
 let pendingSeek: number | null = null
 let saveTick = 0
 let posTick = 0
+
+const scrobbleTracker = createScrobbleTracker({
+  send: (submissions) => scrobble(submissions),
+})
 
 function clampPosition(seconds: number, max = duration.value): number {
   return Math.min(Math.max(0, seconds), Math.max(0, max))
@@ -142,7 +211,10 @@ function ensureAudio(): HTMLAudioElement {
   })
 
   el.addEventListener('timeupdate', () => {
-    if (!el.seeking) playerState.position = clampPosition(el.currentTime)
+    if (!el.seeking) {
+      playerState.position = clampPosition(el.currentTime)
+      scrobbleTracker.update(playerState.position)
+    }
   })
 
   el.addEventListener('play', () => {
@@ -163,19 +235,36 @@ function ensureAudio(): HTMLAudioElement {
   return el
 }
 
+function clearAudioSource(): void {
+  if (audio) {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  }
+  loadedUrl = ''
+  pendingSeek = null
+  playerState.audioDuration = 0
+  playerState.isPlaying = false
+}
+
 /**
  * 把当前曲目同步到 <audio>。
  * @param startAt 需要跳到的位置（秒）；不换歌时也可单独传，用来做 seek
  */
 function syncSource(startAt: number | null): void {
-  const el = ensureAudio()
-  const track = currentTrack.value
-  const url = audioUrl(track.id)
-  if (!url) {
-    playerState.isPlaying = false
-    showToast('这首示例歌曲没有音源')
+  if (!hasCurrentTrack.value) {
+    clearAudioSource()
     return
   }
+  const track = currentTrack.value
+  // 过渡兼容：仍带占位封面字段的旧占位曲目继续用占位音源，真实曲目走稳定音频接口
+  const url = track.art ? legacyAudioUrl(track.id) : audioUrl(track.id)
+  if (!url) {
+    playerState.isPlaying = false
+    showToast('这首歌没有可播放的音源')
+    return
+  }
+  const el = ensureAudio()
   if (url !== loadedUrl) {
     loadedUrl = url
     pendingSeek = startAt
@@ -191,6 +280,7 @@ function syncSource(startAt: number | null): void {
 
 /** 跳到某个时间点（秒）；元数据未就绪时先记下来，就绪后再跳 */
 function seekAudio(seconds: number): void {
+  if (!hasCurrentTrack.value) return
   const el = ensureAudio()
   const pos = clampPosition(seconds)
   playerState.position = pos
@@ -208,8 +298,16 @@ function seekAudio(seconds: number): void {
 }
 
 function startPlayback(): void {
+  if (!hasCurrentTrack.value) {
+    playerState.isPlaying = false
+    syncPlaybackState()
+    return
+  }
   const el = ensureAudio()
   if (!loadedUrl) syncSource(playerState.position)
+  if (!loadedUrl) return
+  const track = currentTrack.value
+  scrobbleTracker.start(track.id, track.duration)
   playerState.isPlaying = true
   syncPlaybackState()
   const p = el.play()
@@ -235,7 +333,7 @@ function pausePlayback(): void {
 
 /** 从暂停恢复；若已播到结尾则从头开始 */
 function resumePlayback(): void {
-  if (playerState.isPlaying) return
+  if (playerState.isPlaying || !hasCurrentTrack.value) return
   if (duration.value - playerState.position < 0.05) seekAudio(0)
   if (!loadedUrl) syncSource(playerState.position)
   startPlayback()
@@ -255,19 +353,44 @@ function nextIndex(from: number): number {
   return (from + 1) % n
 }
 
-/** 用一份曲目列表开始播放 */
-export function playQueue(ids: string[], startIndex: number, label: string): void {
-  const valid = ids.filter((id) => Boolean(trackById(id)))
+/** 用一份真实曲目开始播放；source 用于持久化队列来源 */
+export function playTracks(
+  tracks: Track[],
+  startIndex: number,
+  label: string,
+  source?: QueueSource,
+): void {
+  const valid = tracks.filter((track) => Boolean(track && track.id))
   if (!valid.length) return
-  const i = Math.min(Math.max(0, startIndex), valid.length - 1)
-  playerState.queue = valid
+  cacheTracks(valid)
+  const i = Math.min(Math.max(0, Math.floor(Number(startIndex) || 0)), valid.length - 1)
+  scrobbleTracker.finish()
+  playerState.queue = valid.map((track) => track.id)
   playerState.index = i
   playerState.sourceLabel = label
+  playerState.sourceKind = source ? source.kind : null
+  playerState.sourceId = source ? source.id : ''
   playerState.position = 0
   playerState.isPlaying = true
   syncSource(0)
   startPlayback()
   persist()
+}
+
+/** 过渡兼容：按 id 解析曲目（catalog 缓存优先，旧占位曲库兜底）后播放 */
+export function playQueue(
+  ids: string[],
+  startIndex: number,
+  label: string,
+  source?: QueueSource,
+): void {
+  const tracks: Track[] = []
+  for (const id of ids) {
+    const track = resolveTrack(id)
+    if (track) tracks.push(track)
+  }
+  if (!tracks.length) return
+  playTracks(tracks, startIndex, label, source)
 }
 
 export function togglePlay(): void {
@@ -276,6 +399,8 @@ export function togglePlay(): void {
 }
 
 export function next(): void {
+  if (!playerState.queue.length) return
+  scrobbleTracker.finish()
   playerState.index = nextIndex(playerState.index)
   playerState.position = 0
   playerState.isPlaying = true
@@ -295,6 +420,7 @@ export function prev(): void {
     seekAudio(0)
     return
   }
+  scrobbleTracker.finish()
   const wasPlaying = playerState.isPlaying
   playerState.index = (playerState.index - 1 + n) % n
   playerState.position = 0
@@ -308,6 +434,11 @@ export function seekRatio(ratio: number): void {
   seekAudio(r * duration.value)
 }
 
+/** 跳到指定时间点（秒） */
+export function seekTo(seconds: number): void {
+  seekAudio(seconds)
+}
+
 /** 跳到队列中的某一首（队列抽屉 / 接下来播放） */
 export function jumpTo(index: number): void {
   if (index < 0 || index >= playerState.queue.length) return
@@ -315,6 +446,7 @@ export function jumpTo(index: number): void {
     seekAudio(0)
     return
   }
+  scrobbleTracker.finish()
   playerState.index = index
   playerState.position = 0
   playerState.isPlaying = true
@@ -338,20 +470,97 @@ export function cycleRepeat(): void {
   playerState.repeat = playerState.repeat === 'list' ? 'one' : playerState.repeat === 'one' ? 'off' : 'list'
 }
 
-export function toggleLike(trackId: string): void {
+/* --------------------------------------------------------------------------
+   喜欢 / 收藏同步
+   -------------------------------------------------------------------------- */
+function setLocalLiked(trackId: string, liked: boolean): void {
   const i = playerState.liked.indexOf(trackId)
-  if (i >= 0) playerState.liked.splice(i, 1)
-  else playerState.liked.push(trackId)
+  if (liked) {
+    if (i < 0) playerState.liked.push(trackId)
+  } else if (i >= 0) {
+    playerState.liked.splice(i, 1)
+  }
+  writeJSON(LIKED_KEY, playerState.liked)
+}
+
+function setLocalCollectionLiked(key: string, liked: boolean): void {
+  const i = playerState.likedCollections.indexOf(key)
+  if (liked) {
+    if (i < 0) playerState.likedCollections.push(key)
+  } else if (i >= 0) {
+    playerState.likedCollections.splice(i, 1)
+  }
+  writeJSON(LIKED_COLLECTIONS_KEY, playerState.likedCollections)
+}
+
+/** 从服务端拉取收藏列表并覆盖本地缓存；失败时保留本地缓存 */
+export async function loadStarred(): Promise<void> {
+  try {
+    const res = await fetchStarred()
+    playerState.liked = res.tracks.map((track) => track.id)
+    playerState.likedCollections = [
+      ...res.albums.map((album) => `album:${album.id}`),
+      ...res.playlists.map((playlist) => `playlist:${playlist.id}`),
+      ...res.artists.map((artist) => `artist:${artist.id}`),
+    ]
+    cacheTracks(res.tracks)
+    writeJSON(LIKED_KEY, playerState.liked)
+    writeJSON(LIKED_COLLECTIONS_KEY, playerState.likedCollections)
+  } catch {
+    /* 失败忽略，保留本地缓存 */
+  }
+}
+
+/** 退出登录时清空本地喜欢缓存 */
+export function clearLikes(): void {
+  playerState.liked = []
+  playerState.likedCollections = []
+  writeJSON(LIKED_KEY, [])
+  writeJSON(LIKED_COLLECTIONS_KEY, [])
+}
+
+export async function toggleLike(trackId: string): Promise<boolean> {
+  if (!trackId) return false
+  const next = !playerState.liked.includes(trackId)
+  setLocalLiked(trackId, next)
+  try {
+    await setStar('song', trackId, next)
+    return true
+  } catch {
+    setLocalLiked(trackId, !next)
+    showToast('操作失败，请稍后重试')
+    return false
+  }
 }
 
 export function isLiked(trackId: string): boolean {
   return playerState.liked.includes(trackId)
 }
 
-export function toggleCollectionLike(key: string): void {
-  const i = playerState.likedCollections.indexOf(key)
-  if (i >= 0) playerState.likedCollections.splice(i, 1)
-  else playerState.likedCollections.push(key)
+const STAR_KINDS: readonly StarType[] = ['song', 'album', 'artist', 'playlist']
+
+function parseCollectionKey(key: string): { kind: StarType; id: string } | null {
+  const sep = key.indexOf(':')
+  if (sep <= 0) return null
+  const kind = key.slice(0, sep) as StarType
+  const id = key.slice(sep + 1)
+  if (!id || !STAR_KINDS.includes(kind)) return null
+  return { kind, id }
+}
+
+export async function toggleCollectionLike(key: string): Promise<boolean> {
+  const parsed = parseCollectionKey(key)
+  if (!parsed) return false
+  const next = !playerState.likedCollections.includes(key)
+  setLocalCollectionLiked(key, next)
+  try {
+    await setStar(parsed.kind, parsed.id, next)
+    return true
+  } catch {
+    setLocalCollectionLiked(key, !next)
+    showToast('操作失败，请稍后重试')
+    return false
+  }
 }
 
 export function isCollectionLiked(key: string): boolean {
@@ -363,12 +572,21 @@ export function isCollectionLiked(key: string): boolean {
    -------------------------------------------------------------------------- */
 function handleTrackEnd(): void {
   const n = playerState.queue.length
+  if (!n || !hasCurrentTrack.value) {
+    scrobbleTracker.finish()
+    playerState.isPlaying = false
+    syncPlaybackState()
+    persist()
+    return
+  }
   if (playerState.repeat === 'one') {
+    scrobbleTracker.finish()
     seekAudio(0)
     startPlayback()
     return
   }
   if (playerState.shuffle || playerState.repeat === 'list') {
+    scrobbleTracker.finish()
     playerState.index = nextIndex(playerState.index)
     playerState.position = 0
     playerState.isPlaying = true
@@ -379,6 +597,7 @@ function handleTrackEnd(): void {
   }
   // 不循环：按顺序走到队尾后停下
   if (playerState.index < n - 1) {
+    scrobbleTracker.finish()
     playerState.index += 1
     playerState.position = 0
     playerState.isPlaying = true
@@ -387,6 +606,7 @@ function handleTrackEnd(): void {
     persist()
     return
   }
+  scrobbleTracker.finish()
   playerState.position = duration.value
   playerState.isPlaying = false
   syncPlaybackState()
@@ -398,6 +618,11 @@ function handleTrackEnd(): void {
    持久化
    -------------------------------------------------------------------------- */
 function persist(): void {
+  const tracks: Record<string, Track> = {}
+  for (const id of playerState.queue) {
+    const track = resolveTrack(id)
+    if (track) tracks[id] = track
+  }
   writeJSON(PLAYER_KEY, {
     queue: playerState.queue,
     index: playerState.index,
@@ -405,11 +630,22 @@ function persist(): void {
     shuffle: playerState.shuffle,
     repeat: playerState.repeat,
     sourceLabel: playerState.sourceLabel,
+    sourceKind: playerState.sourceKind ?? undefined,
+    sourceId: playerState.sourceId || undefined,
+    tracks,
   } satisfies PersistedPlayer)
 }
 
 watch(
-  () => [playerState.queue, playerState.index, playerState.sourceLabel, playerState.shuffle, playerState.repeat],
+  () => [
+    playerState.queue,
+    playerState.index,
+    playerState.sourceLabel,
+    playerState.sourceKind,
+    playerState.sourceId,
+    playerState.shuffle,
+    playerState.repeat,
+  ],
   () => persist(),
   { deep: true },
 )
@@ -430,7 +666,10 @@ function tick(): void {
     persist()
     return
   }
-  if (!el.seeking && !el.paused) playerState.position = clampPosition(el.currentTime)
+  if (!el.seeking && !el.paused) {
+    playerState.position = clampPosition(el.currentTime)
+    scrobbleTracker.update(playerState.position)
+  }
 
   // 每 3 秒落一次进度，关闭页面后可从原处继续
   saveTick += 0.25
@@ -451,6 +690,7 @@ export function initPlayer(): void {
     play: () => resumePlayback(),
     pause: () => pausePlayback(),
     stop: () => {
+      scrobbleTracker.finish()
       pausePlayback()
       seekAudio(0)
     },
