@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Track } from '@/data/catalog'
+import type { Track } from '@/api/music'
 import { formatTime } from '@/lib/format'
 import { currentTrack, isLiked, playerState, toggleLike } from '@/stores/player'
 import AppIcon from './AppIcon.vue'
@@ -22,6 +22,10 @@ function onKey(e: KeyboardEvent): void {
     emit('play', props.track)
   }
 }
+
+function onToggleLike(): void {
+  void toggleLike(props.track.id)
+}
 </script>
 
 <template>
@@ -34,7 +38,7 @@ function onKey(e: KeyboardEvent): void {
     @click="emit('play', track)"
     @keydown="onKey"
   >
-    <Cover :art="track.art" :size="46" :radius="13" />
+    <Cover :cover-art="track.coverArt" :art="'night'" :size="46" :radius="13" />
     <div class="track-text">
       <h4>
         <span class="track-title"><Highlight :text="track.title" :query="query" /></span>
@@ -50,7 +54,7 @@ function onKey(e: KeyboardEvent): void {
         :aria-label="liked ? '取消喜欢' : '喜欢'"
         :aria-pressed="liked"
         :class="{ 'is-liked': liked }"
-        @click.stop="toggleLike(track.id)"
+        @click.stop="onToggleLike"
       >
         <AppIcon :name="liked ? 'i-heart-fill' : 'i-heart'" :size="17" />
       </button>

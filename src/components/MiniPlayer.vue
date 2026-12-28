@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { currentTrack, next, playerState, progress, togglePlay } from '@/stores/player'
+import { currentTrack, hasCurrentTrack, next, playerState, progress, togglePlay } from '@/stores/player'
 import AppIcon from './AppIcon.vue'
 import Cover from './Cover.vue'
 
@@ -21,10 +21,10 @@ function onSecondary(): void {
 </script>
 
 <template>
-  <div class="mini">
+  <div v-if="hasCurrentTrack" class="mini">
     <span class="mini-track" aria-hidden="true"><i :style="{ width }"></i></span>
     <button type="button" class="mini-main" aria-label="打开正在播放" @click="open">
-      <Cover :art="currentTrack.art" :size="46" :radius="13" />
+      <Cover :cover-art="currentTrack.coverArt" :art="'night'" :size="46" :radius="13" />
       <span class="mini-text">
         <span class="mini-title">{{ currentTrack.title }}</span>
         <span class="mini-sub">{{ currentTrack.artist }} · {{ currentTrack.album }}</span>

@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { formatTime } from '@/lib/format'
-import { currentTrack, jumpTo, playerState, removeAt, togglePlay, toggleShuffle, upcoming } from '@/stores/player'
+import {
+  currentTrack,
+  hasCurrentTrack,
+  jumpTo,
+  playerState,
+  removeAt,
+  togglePlay,
+  toggleShuffle,
+  upcoming,
+} from '@/stores/player'
 import AppIcon from './AppIcon.vue'
 import Cover from './Cover.vue'
 import EqBars from './EqBars.vue'
@@ -10,22 +19,20 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const editing = ref(false)
+const visible = computed(() => props.open && hasCurrentTrack.value)
 
 function onKey(e: KeyboardEvent): void {
   if (e.key === 'Escape') emit('close')
 }
 
-watch(
-  () => props.open,
-  (open) => {
-    if (!open) {
-      editing.value = false
-      window.removeEventListener('keydown', onKey)
-    } else {
-      window.addEventListener('keydown', onKey)
-    }
-  },
-)
+watch(visible, (open) => {
+  if (!open) {
+    editing.value = false
+    window.removeEventListener('keydown', onKey)
+  } else {
+    window.addEventListener('keydown', onKey)
+  }
+})
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
@@ -37,10 +44,10 @@ function pick(index: number): void {
 
 <template>
   <Transition name="veil">
-    <div v-if="open" class="queue-veil" aria-hidden="true" @click="emit('close')"></div>
+    <div v-if="visible" class="queue-veil" aria-hidden="true" @click="emit('close')"></div>
   </Transition>
   <Transition name="sheet">
-    <section v-if="open" class="sheet" role="dialog" aria-modal="true" aria-label="播放队列">
+    <section v-if="visible" class="sheet" role="dialog" aria-modal="true" aria-label="播放队列">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-head">
         <div>
@@ -51,7 +58,7 @@ function pick(index: number): void {
       </div>
 
       <div class="q-now">
-        <Cover :art="currentTrack.art" :size="46" :radius="13" />
+        <Cover :cover-art="currentTrack.coverArt" :art="'night'" :size="46" :radius="13" />
         <div class="q-now-text">
           <h4>{{ currentTrack.title }}</h4>
           <p>
@@ -74,7 +81,7 @@ function pick(index: number): void {
       <ul v-if="upcoming.length" class="q-list">
         <li v-for="item in upcoming" :key="`${item.index}-${item.track.id}`" @click="pick(item.index)">
           <AppIcon class="q-drag" name="i-drag" :size="18" />
-          <Cover :art="item.track.art" :size="40" :radius="11" />
+          <Cover :cover-art="item.track.coverArt" :art="'night'" :size="40" :radius="11" />
           <div class="q-text">
             <h4>{{ item.track.title }}</h4>
             <p>{{ item.track.artist }} · {{ item.track.album }}</p>
