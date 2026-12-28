@@ -37,8 +37,14 @@ function onGlobalKey(e: KeyboardEvent): void {
   if (!isDesktop.value) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    if (router.currentRoute.value.name !== 'search') void router.push({ name: 'search' })
-    window.dispatchEvent(new CustomEvent('shiyin:focus-search'))
+    const focus = (): void => {
+      window.dispatchEvent(new CustomEvent('shiyin:focus-search'))
+    }
+    if (router.currentRoute.value.name !== 'search') {
+      void router.push({ name: 'search' }).then(focus)
+    } else {
+      focus()
+    }
   }
 }
 

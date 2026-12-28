@@ -143,6 +143,7 @@ function closeQueue(): void {
         :class="{ 'is-on': $route.name === 'lyrics' }"
         aria-label="歌词"
         title="歌词"
+        :disabled="!hasCurrentTrack"
         @click="openLyrics"
       >
         <AppIcon name="i-lyrics" :size="18" />
@@ -154,6 +155,7 @@ function closeQueue(): void {
         aria-label="播放队列"
         title="播放队列"
         :aria-expanded="queueOpen"
+        :disabled="!hasCurrentTrack"
         @click="queueOpen = !queueOpen"
       >
         <AppIcon name="i-queue" :size="18" />

@@ -132,7 +132,7 @@
   /* ---------- 底部播放条 ---------- */
   .d-player {
     grid-column: 2; grid-row: 2;
-    display: grid; grid-template-columns: minmax(200px, 1fr) minmax(320px, 560px) minmax(200px, 1fr);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
     align-items: center; gap: 20px; padding: 0 28px;
     background: var(--ink-0);
     border-top: 1px solid var(--line);
@@ -166,7 +166,7 @@
     flex: none; font-family: var(--font-latin); font-size: 14px; letter-spacing: .03em;
     color: var(--cream-3); line-height: 1; font-variant-numeric: tabular-nums;
   }
-  .dp-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .dp-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
   .dp-right .iconbtn { position: relative; }
   .dp-right .iconbtn.is-on { color: var(--accent); background: var(--accent-soft); }
   .dp-vol { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--cream-3); }
@@ -382,7 +382,7 @@
 
   /* ---------- 歌手详情 ---------- */
   .app-stage.is-desktop .artist-content { padding-top: 28px; }
-  .app-stage.is-desktop .artist-content .subbar { height: 44px; padding: 0; }
+  .app-stage.is-desktop .artist-content .subbar { height: 44px; padding: 0; justify-content: flex-start; gap: 12px; }
   .app-stage.is-desktop .artist-content .pl-hero { padding: 8px 0 0; gap: 24px; }
   .app-stage.is-desktop .artist-content .pl-hero .cover { --s: 144px !important; }
   .app-stage.is-desktop .artist-content .pl-info h2 { font-size: 38px; }
@@ -592,6 +592,26 @@
   .d-admin-user .form-input { height: 42px; }
   .d-admin-user .admin-btn { height: 42px; }
   .d-admin-list .admin-list-head { margin-bottom: 2px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1360px) {
+  .dp-vol input[type="range"] { width: 64px; }
+  .dp-right { gap: 4px; }
+}
+
+/* 窄桌面（1024–1240px）：收紧播放条与管理员控制台，避免内容挤压 */
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .d-player { gap: 14px; padding: 0 20px; }
+  .dp-vol { display: none; }
+  .d-hero-row { grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  .d-hero { padding: 22px 24px; }
+  .d-hero-copy h2 { font-size: 34px; }
+  .d-trend { padding: 18px 16px 12px; }
+  .d-trend-up { display: none; }
+  .d-admin-content { padding-left: 28px; padding-right: 28px; }
+  .d-admin-grid { grid-template-columns: minmax(0, 1fr); }
+  .d-admin-aside { position: static; }
+  .d-admin-tips { display: none; }
 }
 
 /* 1024px 以下（手机 / 平板）不渲染侧栏与播放条，管理员功能不可用 */
