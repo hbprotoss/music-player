@@ -60,7 +60,8 @@ onMounted(() => window.addEventListener('keydown', onGlobalKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
 const immersive = computed(() => (currentRoute.value.meta.overlayDepth ?? 0) > 0)
 const standalone = computed(() => currentRoute.value.name === 'login' || currentRoute.value.name === 'splash')
-const showChrome = computed(() => isDesktop.value && !immersive.value && !standalone.value)
+// PC 端叠加层也保留侧栏 / 播放条（仅设为 inert），避免进出沉浸页时整页网格重排
+const showChrome = computed(() => isDesktop.value && !standalone.value)
 const stageClass = computed(() => ({
   'is-desktop': isDesktop.value,
   'is-immersive': isDesktop.value && immersive.value,
@@ -70,7 +71,7 @@ const stageClass = computed(() => ({
 
 <template>
   <div class="app-stage" :class="stageClass">
-    <DesktopSidebar v-if="showChrome" />
+    <DesktopSidebar v-if="showChrome" :inert="immersive || undefined" :aria-hidden="immersive || undefined" />
 
     <div class="app-frame">
       <div class="app-shell">
@@ -88,6 +89,6 @@ const stageClass = computed(() => ({
       </div>
     </div>
 
-    <DesktopPlayer v-if="showChrome" />
+    <DesktopPlayer v-if="showChrome" :inert="immersive || undefined" :aria-hidden="immersive || undefined" />
   </div>
 </template>

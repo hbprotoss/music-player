@@ -13,7 +13,6 @@
     align-items: stretch; justify-content: normal;
     background: var(--ink-1);
   }
-  .app-stage.is-desktop.is-immersive,
   .app-stage.is-desktop.is-standalone {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -24,10 +23,15 @@
     padding: 0; border-radius: 0; background: none; box-shadow: none;
     display: flex;
   }
-  .app-stage.is-desktop.is-immersive .app-frame,
   .app-stage.is-desktop.is-standalone .app-frame {
     grid-column: 1 / -1; grid-row: 1 / -1;
   }
+  /* 沉浸页（正在播放 / 歌词）是整窗覆盖层：主界面保持三栏布局不重排；
+     退场时也保持视口尺寸，避免切回网格瞬间被缩进右侧内容区 */
+  .app-stage.is-desktop.is-immersive .app-shell > .screen:not(.view-up-leave-active) {
+    position: fixed; inset: 0;
+  }
+  .app-stage.is-desktop .view-down-leave-active { position: fixed; inset: 0; }
   .app-stage.is-desktop .app-frame::before,
   .app-stage.is-desktop .app-frame::after { display: none; content: none; }
   .app-stage.is-desktop .app-shell {
