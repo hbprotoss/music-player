@@ -54,6 +54,10 @@ async function loadLyrics(): Promise<void> {
     lyrics.value = result
   } catch (e) {
     if (currentRequest !== requestId) return
+    if (e instanceof ApiError && (e.status === 404 || e.code === 'not_found')) {
+      lyrics.value = { synced: false, lines: [] }
+      return
+    }
     error.value = e instanceof ApiError ? e.message : '歌词加载失败'
   } finally {
     if (currentRequest === requestId) loading.value = false

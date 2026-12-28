@@ -25,16 +25,31 @@ function onKey(e: KeyboardEvent): void {
   if (e.key === 'Escape') emit('close')
 }
 
-watch(visible, (open) => {
-  if (!open) {
-    editing.value = false
+let keyListening = false
+
+watch(
+  visible,
+  (open) => {
+    if (!open) {
+      editing.value = false
+      if (keyListening) {
+        window.removeEventListener('keydown', onKey)
+        keyListening = false
+      }
+    } else if (!keyListening) {
+      window.addEventListener('keydown', onKey)
+      keyListening = true
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (keyListening) {
     window.removeEventListener('keydown', onKey)
-  } else {
-    window.addEventListener('keydown', onKey)
+    keyListening = false
   }
 })
-
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function pick(index: number): void {
   jumpTo(index)

@@ -21,9 +21,10 @@ function css(v: number | string): string {
   return typeof v === 'number' ? `${v}px` : v
 }
 
-const requestedSize = computed(() =>
-  typeof props.size === 'number' ? Math.min(1024, Math.max(64, Math.round(props.size * 2))) : 512,
-)
+const requestedSize = computed(() => {
+  if (props.fluid) return 512
+  return typeof props.size === 'number' ? Math.min(1024, Math.max(64, Math.round(props.size * 2))) : 512
+})
 
 const imageSrc = computed(() =>
   props.src || (props.coverArt ? coverUrl(props.coverArt, requestedSize.value) : ''),
@@ -31,7 +32,7 @@ const imageSrc = computed(() =>
 
 const failed = ref(false)
 watch(
-  () => [props.src, props.coverArt],
+  () => [props.src, props.coverArt, props.size, props.fluid],
   () => {
     failed.value = false
   },

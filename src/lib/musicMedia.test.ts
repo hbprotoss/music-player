@@ -18,6 +18,7 @@ describe('musicMedia', () => {
 
   it('formatLabel 按格式与码率生成角标', () => {
     expect(formatLabel({ suffix: 'flac', bitRate: 900 })).toBe('FLAC · 无损')
+    expect(formatLabel({ suffix: 'mp3', bitRate: 320 })).toBe('MP3 · 320k')
     expect(formatLabel({ suffix: 'mp3', bitRate: 320000 })).toBe('MP3 · 320k')
     expect(formatLabel({ suffix: 'ogg' })).toBe('OGG')
     expect(formatLabel({})).toBe('音频')

@@ -138,8 +138,8 @@ it('lyrics 优先 getLyricsBySongId，解析 start 与 translation', async () =>
             {
               synced: true,
               line: [
-                { start: 0.5, value: '第一句', translation: 'one' },
-                { start: 2, value: '第二句' },
+                { start: 500, value: '第一句', translation: 'one' },
+                { start: 2000, value: '第二句' },
               ],
             },
           ],

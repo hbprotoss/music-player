@@ -25,9 +25,9 @@ watchSystemTheme()
 
 watch(
   () => authState.user?.id,
-  (id) => {
+  (id, prev) => {
     if (id) void loadStarred()
-    else clearLikes()
+    else if (prev) clearLikes()
   },
   { immediate: true },
 )

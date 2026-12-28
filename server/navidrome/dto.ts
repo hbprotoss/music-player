@@ -391,8 +391,9 @@ export function parseLyricsBySongId(raw: unknown): LyricsDto | null {
         const text = value.length > 0 ? value : str(line.text)
         if (text.length === 0) continue
         const dto: LyricsLineDto = { text }
-        if (typeof line.start === 'number' && Number.isFinite(line.start)) dto.start = line.start
-        if (typeof line.end === 'number' && Number.isFinite(line.end)) dto.end = line.end
+        // OpenSubsonic structuredLyrics 时间轴单位为毫秒，前端 DTO 统一为秒
+        if (typeof line.start === 'number' && Number.isFinite(line.start)) dto.start = line.start / 1000
+        if (typeof line.end === 'number' && Number.isFinite(line.end)) dto.end = line.end / 1000
         if (typeof line.translation === 'string' && line.translation.length > 0) {
           dto.translation = line.translation
         }

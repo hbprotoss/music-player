@@ -47,6 +47,10 @@ async function load(): Promise<void> {
     songs.value = detail.songs
   } catch (e) {
     if (currentRequest !== requestId) return
+    if (e instanceof ApiError && (e.status === 404 || e.code === 'not_found')) {
+      artist.value = null
+      return
+    }
     error.value = e instanceof ApiError ? e.message : '无法加载歌手详情'
   } finally {
     if (currentRequest === requestId) loading.value = false

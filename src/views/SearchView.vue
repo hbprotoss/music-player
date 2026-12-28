@@ -45,7 +45,10 @@ let controller: AbortController | null = null
 
 watch(query, (q) => {
   clearTimeout(timer)
-  controller?.abort()
+  if (controller) {
+    controller.abort()
+    controller = null
+  }
   const term = q.trim()
   if (!term) {
     results.value = null
@@ -54,20 +57,26 @@ watch(query, (q) => {
     return
   }
   searching.value = true
+  error.value = ''
   timer = window.setTimeout(async () => {
     const c = new AbortController()
     controller = c
     try {
       const res = await searchLibrary(term, 'all', c.signal)
+      if (controller !== c) return
       results.value = res
       error.value = ''
     } catch (e) {
+      if (controller !== c) return
       if (e instanceof DOMException && e.name === 'AbortError') return
       if (e instanceof ApiError && e.code === 'aborted') return
       error.value = e instanceof ApiError ? e.message : '搜索失败，请稍后重试'
       results.value = null
     } finally {
-      if (controller === c) searching.value = false
+      if (controller === c) {
+        searching.value = false
+        controller = null
+      }
     }
   }, 250)
 })
@@ -75,6 +84,7 @@ watch(query, (q) => {
 onBeforeUnmount(() => {
   clearTimeout(timer)
   controller?.abort()
+  controller = null
 })
 
 onMounted(() => {

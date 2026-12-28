@@ -27,8 +27,9 @@ export function activeLyricIndex(lines: LyricsLine[], position: number, duration
 export function lyricSeekTime(lines: LyricsLine[], index: number, duration: number): number {
   const n = lines.length
   if (n === 0) return 0
-  const line = lines[Math.min(Math.max(0, index), n - 1)]
+  const i = Math.min(Math.max(0, index), n - 1)
+  const line = lines[i]
   if (line && isFiniteNumber(line.start)) return line.start
   if (!(duration > 0)) return 0
-  return ((index + 0.5) / n) * duration
+  return ((i + 0.5) / n) * duration
 }

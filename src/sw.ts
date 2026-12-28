@@ -53,7 +53,11 @@ registerRoute(
       // 不带 Range 拉整首，保证缓存里存的是完整的 200 响应（206 不能直接缓存）
       const res = await fetch(key, { credentials: 'same-origin' })
       if (!res.ok) return res
-      await cache.put(key, res.clone())
+      try {
+        await cache.put(key, res.clone())
+      } catch {
+        /* 缓存写入失败（如配额已满）不阻断播放 */
+      }
       full = res
     }
 

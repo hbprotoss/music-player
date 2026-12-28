@@ -30,7 +30,9 @@ export function formatLabel(
   if (LOSSLESS_SUFFIXES.has(label.toLowerCase())) return `${label} · 无损`
   const bitRate = track.bitRate
   if (typeof bitRate === 'number' && Number.isFinite(bitRate) && bitRate > 0) {
-    return `${label} · ${Math.round(bitRate / 1000)}k`
+    // Navidrome/OpenSubsonic 的 bitRate 单位为 kbps；兼容部分上游返回的 bps
+    const kbps = bitRate >= 10000 ? bitRate / 1000 : bitRate
+    return `${label} · ${Math.round(kbps)}k`
   }
   return label
 }

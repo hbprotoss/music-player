@@ -42,6 +42,8 @@ describe('lyrics helpers', () => {
     expect(activeLyricIndex(lines, 15, 30)).toBe(1)
     expect(lyricSeekTime([{ start: 7, text: 'x' }], 0, 30)).toBe(7)
     expect(lyricSeekTime(lines, 1, 30)).toBe(15)
+    expect(lyricSeekTime(lines, 99, 30)).toBe(25)
+    expect(lyricSeekTime(lines, -1, 30)).toBe(5)
   })
 
   it('空歌词返回 0；无时间轴且时长无效时定位到 0', () => {

@@ -11,6 +11,7 @@ import {
   mapPlaylists,
   mapTrack,
   mapTracks,
+  parseLyricsBySongId,
   sortAlbumTracks,
 } from './dto'
 import type { TrackDto } from './dto'
@@ -229,4 +230,32 @@ it('mapPlaylistDetail 映射 entry 数组', () => {
   expect(detail?.playlist).toMatchObject({ id: 'p1', title: '列表', public: false, songCount: 2, duration: 0 })
   expect(detail?.tracks.map((t) => t.id)).toEqual(['t1', 't2'])
   expect(mapPlaylistDetail(undefined)).toBeNull()
+})
+
+it('parseLyricsBySongId 将毫秒时间轴转换为秒并保留缺失字段', () => {
+  const parsed = parseLyricsBySongId({
+    lyricsList: {
+      structuredLyrics: [
+        {
+          synced: true,
+          line: [
+            { start: 500, end: 1750, value: '第一句', translation: 'one' },
+            { start: 2000, value: '第二句' },
+            { value: '无时间轴' },
+            { start: Number.NaN, end: Infinity, value: '非法时间' },
+          ],
+        },
+      ],
+    },
+  })
+  expect(parsed).toEqual({
+    synced: true,
+    lines: [
+      { start: 0.5, end: 1.75, text: '第一句', translation: 'one' },
+      { start: 2, text: '第二句' },
+      { text: '无时间轴' },
+      { text: '非法时间' },
+    ],
+  })
+  expect(parseLyricsBySongId(null)).toBeNull()
 })

@@ -150,6 +150,7 @@ async function toggleDownload(): Promise<void> {
   if (!vm.value || downloading.value) return
   const request = requestId
   const ids = vm.value.ids
+  if (!ids.length) return
 
   if (downloaded.value) {
     await removeCachedTracks(ids).catch(() => {})
@@ -273,7 +274,7 @@ async function toggleLikeCollection(): Promise<void> {
       <ul class="pl-tracks">
         <li
           v-for="(t, i) in vm.tracks"
-          :key="t.id"
+          :key="`${i}-${t.id}`"
           :class="{ 'is-playing': currentTrack.id === t.id }"
           role="button"
           tabindex="0"

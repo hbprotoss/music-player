@@ -17,6 +17,7 @@ import { audioUrl } from '@/lib/musicMedia'
 import { createScrobbleTracker } from '@/lib/scrobble'
 import { isStringArray, readJSON, writeJSON } from '@/lib/storage'
 import { cacheTracks, trackById } from '@/stores/catalog'
+import { authState } from '@/stores/auth'
 import { showToast } from '@/stores/ui'
 
 export type RepeatMode = 'list' | 'one' | 'off'
@@ -470,10 +471,16 @@ function setLocalCollectionLiked(key: string, liked: boolean): void {
   writeJSON(LIKED_COLLECTIONS_KEY, playerState.likedCollections)
 }
 
+let starredGeneration = 0
+
 /** 从服务端拉取收藏列表并覆盖本地缓存；失败时保留本地缓存 */
 export async function loadStarred(): Promise<void> {
+  const expectedUser = authState.user?.id ?? null
+  const generation = ++starredGeneration
   try {
     const res = await fetchStarred()
+    if (generation !== starredGeneration) return
+    if ((authState.user?.id ?? null) !== expectedUser) return
     playerState.liked = res.tracks.map((track) => track.id)
     playerState.likedCollections = [
       ...res.albums.map((album) => `album:${album.id}`),
@@ -490,6 +497,7 @@ export async function loadStarred(): Promise<void> {
 
 /** 退出登录时清空本地喜欢缓存 */
 export function clearLikes(): void {
+  starredGeneration += 1
   playerState.liked = []
   playerState.likedCollections = []
   writeJSON(LIKED_KEY, [])
