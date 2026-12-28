@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Album, Track } from '@/data/catalog'
-import { albumById, hotSearches, searchCatalog } from '@/data/catalog'
-import { dateLabel } from '@/lib/format'
-import { playQueue } from '@/stores/player'
+import { ApiError } from '@/api/client'
+import type { Album, SearchResult } from '@/api/music'
+import { loadDiscover, searchLibrary } from '@/stores/catalog'
+import { playTracks } from '@/stores/player'
 import { addRecentSearch, clearRecentSearches, recentSearches } from '@/stores/search'
 import AppDock from '@/components/AppDock.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -20,13 +20,76 @@ const inputEl = ref<HTMLInputElement | null>(null)
 const query = ref('')
 const focused = ref(false)
 
-const results = computed(() => searchCatalog(query.value))
-const hasQuery = computed(() => query.value.trim().length > 0)
-const updatedText = `${dateLabel(new Date()).split(' · ')[0]} 更新` // 「12月27日 更新」
+const visibleAlbums = ref<Album[]>([])
+const genres = ref<string[]>([])
+const results = ref<SearchResult | null>(null)
+const searching = ref(false)
+const error = ref('')
 
-const guessAlbums = computed<Album[]>(() =>
-  ['dusk', 'neon'].map((id) => albumById(id)).filter((a): a is Album => Boolean(a)),
+const hasQuery = computed(() => query.value.trim().length > 0)
+
+// 过渡：TrackRow 当前仍使用旧占位类型，补齐其必填字段以保持类型兼容
+const rowTracks = computed(() =>
+  (results.value?.tracks ?? []).map((t) => ({
+    ...t,
+    albumId: t.albumId ?? '',
+    art: t.art ?? ('night' as const),
+    tags: t.tags ?? [],
+  })),
 )
+
+async function getDiscover(): Promise<void> {
+  try {
+    const discover = await loadDiscover(true)
+    genres.value = discover.genres
+    const albums = discover.random.length ? discover.random : discover.starred
+    visibleAlbums.value = albums.slice(0, 6)
+  } catch {
+    genres.value = []
+    visibleAlbums.value = []
+  }
+}
+
+let timer: number | undefined
+let controller: AbortController | null = null
+
+watch(query, (q) => {
+  clearTimeout(timer)
+  controller?.abort()
+  const term = q.trim()
+  if (!term) {
+    results.value = null
+    searching.value = false
+    error.value = ''
+    return
+  }
+  searching.value = true
+  timer = window.setTimeout(async () => {
+    const c = new AbortController()
+    controller = c
+    try {
+      const res = await searchLibrary(term, 'all', c.signal)
+      results.value = res
+      error.value = ''
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      if (e instanceof ApiError && e.code === 'aborted') return
+      error.value = e instanceof ApiError ? e.message : '搜索失败，请稍后重试'
+      results.value = null
+    } finally {
+      if (controller === c) searching.value = false
+    }
+  }, 250)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  controller?.abort()
+})
+
+onMounted(() => {
+  void getDiscover()
+})
 
 function applySearch(term: string): void {
   query.value = term
@@ -56,10 +119,12 @@ function onCancel(): void {
   }
 }
 
-function playTrack(track: Track): void {
-  const ids = results.value.tracks.map((t) => t.id)
-  addRecentSearch(results.value.q)
-  playQueue(ids, Math.max(0, ids.indexOf(track.id)), `来自搜索 · ${results.value.q}`)
+function playTrack(track: { id: string }): void {
+  const current = results.value
+  if (!current) return
+  const index = current.tracks.findIndex((t) => t.id === track.id)
+  addRecentSearch(current.query)
+  playTracks(current.tracks, Math.max(0, index), `来自搜索 · ${current.query}`)
 }
 
 function plainTitle(title: string): string {
@@ -103,7 +168,7 @@ function plainTitle(title: string): string {
         <button type="button" class="search-cancel" @click="onCancel">取消</button>
       </form>
 
-      <!-- 输入为空：历史 + 热搜 + 猜你想听 -->
+      <!-- 输入为空：历史 + 曲风 + 猜你想听 -->
       <template v-if="!hasQuery">
         <section class="search-sec">
           <div class="sec-head">
@@ -121,110 +186,120 @@ function plainTitle(title: string): string {
           <div v-if="recentSearches.length" class="chips chips-wrap">
             <button v-for="r in recentSearches" :key="r" type="button" class="chip" @click="applySearch(r)">{{ r }}</button>
           </div>
-          <p v-else class="q-empty">还没有搜索记录，试试上面的热搜吧</p>
+          <p v-else class="q-empty">还没有搜索记录，试试下面的曲风吧</p>
         </section>
 
         <section class="search-sec">
           <div class="sec-head">
-            <h3 class="sec-title sm">热搜榜 <em class="it">Trending</em></h3>
-            <span class="sec-note">{{ updatedText }}</span>
+            <h3 class="sec-title sm">曲风 <em class="it">Genres</em></h3>
           </div>
-          <ol class="hot-list">
-            <li v-for="h in hotSearches" :key="h.rank">
-              <button type="button" class="hot-item" @click="applySearch(h.q)">
-                <span class="hot-rank" :class="{ 'is-top': h.rank <= 3 }">{{ h.rank }}</span>
-                <p>{{ h.text }}</p>
-                <span v-if="h.tag" class="hot-tag" :class="'tag-' + h.tone">{{ h.tag }}</span>
-                <span class="hot-num">{{ h.count }}</span>
-              </button>
-            </li>
-          </ol>
+          <div v-if="genres.length" class="chips chips-wrap">
+            <button v-for="g in genres" :key="g" type="button" class="chip" @click="applySearch(g)">{{ g }}</button>
+          </div>
+          <p v-else class="q-empty">暂无曲风</p>
         </section>
 
         <section class="search-sec">
           <div class="sec-head">
             <h3 class="sec-title sm">猜你想听 <em class="it">For you</em></h3>
           </div>
-          <div class="album-grid">
+          <div v-if="visibleAlbums.length" class="album-grid">
             <RouterLink
-              v-for="a in guessAlbums"
+              v-for="a in visibleAlbums"
               :key="a.id"
               class="album-card"
               :to="{ name: 'album', params: { id: a.id } }"
             >
-              <Cover :art="a.art" fluid />
+              <Cover :cover-art="a.coverArt" fluid />
               <h4>{{ a.title }}</h4>
-              <p>{{ a.artist }} · {{ a.year }}</p>
+              <p>{{ a.artist }}{{ a.year ? ` · ${a.year}` : '' }}</p>
             </RouterLink>
           </div>
+          <p v-else class="q-empty">暂无推荐专辑</p>
         </section>
       </template>
 
       <!-- 有输入：搜索结果 -->
       <template v-else>
-        <template v-if="results.total">
-          <section v-if="results.tracks.length" class="results-sec">
-            <div class="sec-head">
-              <h3 class="sec-title sm">歌曲 <em class="it">Tracks</em></h3>
-              <span class="sec-note">{{ results.tracks.length }} 首</span>
-            </div>
-            <ul class="track-list">
-              <TrackRow v-for="t in results.tracks" :key="t.id" :track="t" :query="results.q" @play="playTrack" />
-            </ul>
-          </section>
-
-          <section v-if="results.albums.length" class="results-sec">
-            <div class="sec-head">
-              <h3 class="sec-title sm">专辑 <em class="it">Albums</em></h3>
-              <span class="sec-note">{{ results.albums.length }} 张</span>
-            </div>
-            <div class="album-grid">
-              <RouterLink
-                v-for="a in results.albums"
-                :key="a.id"
-                class="album-card"
-                :to="{ name: 'album', params: { id: a.id } }"
-              >
-                <Cover :art="a.art" fluid />
-                <h4><Highlight :text="a.title" :query="results.q" /></h4>
-                <p><Highlight :text="`${a.artist} · ${a.year}`" :query="results.q" /></p>
-              </RouterLink>
-            </div>
-          </section>
-
-          <section v-if="results.playlists.length" class="results-sec">
-            <div class="sec-head">
-              <h3 class="sec-title sm">歌单 <em class="it">Playlists</em></h3>
-              <span class="sec-note">{{ results.playlists.length }} 个</span>
-            </div>
-            <div class="lib-list">
-              <RouterLink
-                v-for="p in results.playlists"
-                :key="p.id"
-                class="lib-row"
-                :to="{ name: 'playlist', params: { id: p.id } }"
-              >
-                <Cover :art="p.art" :size="56" :radius="16" />
-                <span class="lib-row-text">
-                  <span class="lib-row-title"><Highlight :text="plainTitle(p.title)" :query="results.q" /></span>
-                  <span class="lib-row-sub">{{ p.trackIds.length }} 首 · {{ p.curator }}</span>
-                </span>
-                <AppIcon class="lib-row-arrow" name="i-chev-right" :size="16" />
-              </RouterLink>
-            </div>
-          </section>
-        </template>
-
-        <div v-else class="search-empty">
-          <AppIcon name="i-search" :size="30" />
-          <b>没有找到「{{ query.trim() }}」</b>
-          <p>换个关键词试试，或者看看大家最近在听什么。</p>
-          <div class="chips chips-wrap">
-            <button v-for="h in hotSearches.slice(0, 4)" :key="h.rank" type="button" class="chip" @click="applySearch(h.q)">
-              {{ h.q }}
-            </button>
-          </div>
+        <div v-if="searching" class="search-empty">
+          <b>正在搜索…</b>
         </div>
+
+        <div v-else-if="error" class="search-empty">
+          <AppIcon name="i-search" :size="30" />
+          <b>{{ error }}</b>
+        </div>
+
+        <template v-else-if="results">
+          <template v-if="results.total">
+            <section v-if="results.tracks.length" class="results-sec">
+              <div class="sec-head">
+                <h3 class="sec-title sm">歌曲 <em class="it">Tracks</em></h3>
+                <span class="sec-note">{{ results.tracks.length }} 首</span>
+              </div>
+              <ul class="track-list">
+                <TrackRow v-for="t in rowTracks" :key="t.id" :track="t" :query="results.query" @play="playTrack" />
+              </ul>
+            </section>
+
+            <section v-if="results.albums.length" class="results-sec">
+              <div class="sec-head">
+                <h3 class="sec-title sm">专辑 <em class="it">Albums</em></h3>
+                <span class="sec-note">{{ results.albums.length }} 张</span>
+              </div>
+              <div class="album-grid">
+                <RouterLink
+                  v-for="a in results.albums"
+                  :key="a.id"
+                  class="album-card"
+                  :to="{ name: 'album', params: { id: a.id } }"
+                >
+                  <Cover :cover-art="a.coverArt" fluid />
+                  <h4><Highlight :text="a.title" :query="results.query" /></h4>
+                  <p>
+                    <Highlight
+                      :text="`${a.artist}${a.year ? ` · ${a.year}` : ''}`"
+                      :query="results.query"
+                    />
+                  </p>
+                </RouterLink>
+              </div>
+            </section>
+
+            <section v-if="results.playlists.length" class="results-sec">
+              <div class="sec-head">
+                <h3 class="sec-title sm">歌单 <em class="it">Playlists</em></h3>
+                <span class="sec-note">{{ results.playlists.length }} 个</span>
+              </div>
+              <div class="lib-list">
+                <RouterLink
+                  v-for="p in results.playlists"
+                  :key="p.id"
+                  class="lib-row"
+                  :to="{ name: 'playlist', params: { id: p.id } }"
+                >
+                  <Cover :cover-art="p.coverArt" :size="56" :radius="16" />
+                  <span class="lib-row-text">
+                    <span class="lib-row-title"><Highlight :text="plainTitle(p.title)" :query="results.query" /></span>
+                    <span class="lib-row-sub">{{ p.songCount }} 首 · {{ p.owner || 'Navidrome' }}</span>
+                  </span>
+                  <AppIcon class="lib-row-arrow" name="i-chev-right" :size="16" />
+                </RouterLink>
+              </div>
+            </section>
+          </template>
+
+          <div v-else class="search-empty">
+            <AppIcon name="i-search" :size="30" />
+            <b>没有找到「{{ results.query }}」</b>
+            <p>换个关键词试试，或者从下面的曲风开始探索。</p>
+            <div v-if="genres.length" class="chips chips-wrap">
+              <button v-for="g in genres.slice(0, 4)" :key="g" type="button" class="chip" @click="applySearch(g)">
+                {{ g }}
+              </button>
+            </div>
+          </div>
+        </template>
       </template>
     </main>
 

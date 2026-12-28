@@ -2,7 +2,6 @@
    拾音 SHIYIN · 搜索历史（本地存储）
    ========================================================================== */
 import { ref } from 'vue'
-import { defaultRecentSearches } from '@/data/catalog'
 import { isStringArray, readJSON, writeJSON } from '@/lib/storage'
 
 const KEY = 'shiyin-recent-search'
@@ -10,7 +9,7 @@ const MAX_ITEMS = 8
 
 const stored = readJSON<unknown>(KEY, null)
 export const recentSearches = ref<string[]>(
-  isStringArray(stored) ? stored.filter((s) => s.trim()).slice(0, MAX_ITEMS) : defaultRecentSearches.slice(),
+  isStringArray(stored) ? stored.filter((s) => s.trim()).slice(0, MAX_ITEMS) : [],
 )
 
 export function addRecentSearch(raw: string): void {
