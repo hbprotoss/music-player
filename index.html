@@ -26,6 +26,14 @@
   document.documentElement.dataset.theme = t;
   var meta = document.getElementById('themeColor');
   if (meta) meta.setAttribute('content', t === 'light' ? '#F2F5F3' : '#0C0C10');
+  /* iOS 主屏幕独立应用（display-mode: standalone 在部分 iOS 版本不匹配，以 navigator.standalone 为准） */
+  try {
+    if (navigator.standalone === true ||
+        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches))) {
+      document.documentElement.classList.add('is-standalone-app');
+    }
+  } catch (err) { /* 忽略 */ }
 })();
 </script>
 </head>

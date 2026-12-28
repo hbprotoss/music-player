@@ -51,9 +51,14 @@ body {
 .app-frame { position: relative; width: 100%; height: 100%; }
 .app-shell { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--ink-1); }
 
-/* iOS 主屏幕独立应用：视口高度可能被算短（底部露出舞台底色），用 100vh 兜底铺满整屏 */
-@media (display-mode: standalone) {
-  html, body, #app, .app-stage, .app-frame { height: 100vh; }
+/* iOS 主屏幕独立应用：100dvh / 100% 会少算一个状态栏高度（932 → 873），
+   底部露出一截舞台底色；100vh 才是整屏高度，独立应用下统一用它兜底 */
+html.is-standalone-app,
+html.is-standalone-app body,
+html.is-standalone-app #app,
+html.is-standalone-app .app-stage,
+html.is-standalone-app .app-frame {
+  height: 100vh;
 }
 
 @media (min-width: 760px) {
