@@ -1,8 +1,11 @@
 import type { Hono } from 'hono'
+import type { DatabaseSync } from 'node:sqlite'
 import type { AppEnv } from '../types'
 import { createApp } from '../app'
 import { loadConfig, type AppConfig } from '../config'
 import { openDatabase } from '../db'
+import { encryptSecret } from '../security/crypto'
+import { UserRepo } from '../users/repo'
 
 export async function makeTestApp(
   overrides: Partial<AppConfig> = {},
@@ -34,4 +37,15 @@ export async function login(app: Hono<AppEnv>, username = 'admin', password = 'a
   const cookie = setCookie.split(';')[0] ?? ''
   const body = (await res.json().catch(() => ({}))) as { user?: unknown }
   return { cookie, res, user: body.user }
+}
+
+export function bindTestNavidrome(
+  db: DatabaseSync,
+  config: AppConfig,
+  userId = 1,
+  username = 'admin',
+  apiKey = 'nds_test_key',
+) {
+  const apiKeyEnc = encryptSecret(apiKey, config.sessionSecret)
+  new UserRepo(db).setNavidromeBinding(userId, { username, apiKeyEnc })
 }

@@ -3,12 +3,15 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
 import { migrate } from './db'
 import { requireAdmin, requireAuth } from './auth/middleware'
+import { mapNavidromeError } from './auth/navidrome'
 import { originGuard } from './auth/origin'
 import { LoginRateLimiter } from './auth/rateLimit'
 import { SessionRepo } from './auth/sessions'
 import { createAdminRoutes } from './routes/adminUsers'
 import { createAuthRoutes } from './routes/auth'
 import { createMeRoutes } from './routes/me'
+import { createMusicRoutes } from './routes/music'
+import { SubsonicError } from './navidrome/subsonic'
 import type { AppEnv } from './types'
 import { ensureInitialAdmin } from './users/bootstrap'
 import { UserRepo } from './users/repo'
@@ -59,6 +62,17 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
     createAdminRoutes({ config: deps.config, userRepo, sessionRepo, fetchImpl: deps.fetchImpl }),
   )
 
+  app.route(
+    '/api',
+    createMusicRoutes({
+      config: deps.config,
+      userRepo,
+      sessionRepo,
+      fetchImpl: deps.fetchImpl,
+      now: deps.now,
+    }),
+  )
+
   app.notFound((c) => {
     return c.json(
       {
@@ -72,6 +86,9 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   })
 
   app.onError((error, c) => {
+    if (error instanceof SubsonicError) {
+      return mapNavidromeError(c, error)
+    }
     console.error(error)
     return c.json(
       {
