@@ -79,6 +79,29 @@ function extractGenres(res: Record<string, unknown>): string[] {
   return result
 }
 
+function copySelected(source: Response, names: readonly string[]): Headers {
+  const headers = new Headers()
+  for (const name of names) {
+    const value = source.headers.get(name)
+    if (value !== null) headers.set(name, value)
+  }
+  return headers
+}
+
+function upstreamFailure(
+  c: Context<AppEnv>,
+  upstream: Response,
+  rateLimitMessage = '请求过于频繁，请稍后重试',
+): Response {
+  if (upstream.status === 404) return notFound(c)
+  if (upstream.status === 429) {
+    const retryAfter = upstream.headers.get('retry-after')
+    if (retryAfter !== null) c.header('Retry-After', retryAfter)
+    return c.json({ error: { code: 'rate_limited', message: rateLimitMessage } }, 429)
+  }
+  return c.json({ error: { code: 'navidrome_error', message: 'Navidrome 请求失败' } }, 502)
+}
+
 function invalidRequest(c: Context<AppEnv>, message = '请求参数不合法'): Response {
   return c.json({ error: { code: 'invalid_request', message } }, 400)
 }
@@ -374,6 +397,61 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
       c.get('navidrome'),
     )
     return c.json({ albums: albumsFromAlbumList2(res) })
+  })
+
+  get('/cover/:coverArtId', async (c) => {
+    const size = parseInteger(c.req.query('size'), 512, 32, 2048)
+    if (size === null) return invalidRequest(c)
+    const upstream = await client.raw(
+      'getCoverArt',
+      { id: c.req.param('coverArtId'), size },
+      c.get('navidrome'),
+      { signal: AbortSignal.timeout(5000) },
+    )
+    if (!upstream.ok) {
+      if (upstream.status === 429) {
+        c.header('Retry-After', upstream.headers.get('retry-after') ?? '5')
+        return c.json(
+          { error: { code: 'rate_limited', message: '封面请求过于频繁，请稍后重试' } },
+          429,
+        )
+      }
+      return upstreamFailure(c, upstream)
+    }
+    const headers = copySelected(upstream, ['content-type', 'content-length'])
+    headers.set('Cache-Control', 'private, max-age=86400')
+    return new Response(upstream.body, { status: 200, headers })
+  })
+
+  get('/tracks/:id/audio', async (c) => {
+    const headers = new Headers()
+    const range = c.req.header('range')
+    const ifRange = c.req.header('if-range')
+    if (range !== undefined) headers.set('range', range)
+    if (ifRange !== undefined) headers.set('if-range', ifRange)
+    const upstream = await client.raw(
+      'download',
+      { id: c.req.param('id') },
+      c.get('navidrome'),
+      { headers },
+    )
+    if (upstream.status === 416) {
+      return new Response(upstream.body, {
+        status: 416,
+        headers: copySelected(upstream, ['content-range', 'accept-ranges']),
+      })
+    }
+    if (!upstream.ok) return upstreamFailure(c, upstream)
+    const responseHeaders = copySelected(upstream, [
+      'content-type',
+      'content-length',
+      'content-range',
+      'accept-ranges',
+      'etag',
+      'last-modified',
+    ])
+    responseHeaders.set('Cache-Control', 'private, max-age=0')
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders })
   })
 
   return routes
