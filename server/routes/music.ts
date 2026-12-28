@@ -1,7 +1,7 @@
 import { Hono, type Context, type Handler } from 'hono'
 import type { AppConfig } from '../config'
 import { requireAuth } from '../auth/middleware'
-import { requireNavidromeBinding } from '../auth/navidrome'
+import { mapNavidromeError, requireNavidromeBinding } from '../auth/navidrome'
 import type { SessionRepo } from '../auth/sessions'
 import { CatalogService } from '../navidrome/catalog'
 import {
@@ -173,6 +173,76 @@ function upstreamFailure(
     return c.json({ error: { code: 'rate_limited', message: rateLimitMessage } }, 429)
   }
   return c.json({ error: { code: 'navidrome_error', message: 'Navidrome 请求失败' } }, 502)
+}
+
+async function cancelBody(body: ReadableStream<Uint8Array> | null): Promise<void> {
+  if (body === null) return
+  try {
+    await body.cancel()
+  } catch {
+    // 忽略取消失败（body 可能已被消费或已关闭）
+  }
+}
+
+function isJsonContentType(value: string | null): boolean {
+  if (value === null) return false
+  const mime = value.split(';', 1)[0]?.trim().toLowerCase()
+  return mime === 'application/json' || mime === 'text/json'
+}
+
+async function mediaUpstreamFailure(c: Context<AppEnv>, upstream: Response): Promise<Response> {
+  await cancelBody(upstream.body)
+  if (upstream.status === 401) {
+    return mapNavidromeError(
+      c,
+      new SubsonicError({ kind: 'failed', code: 40, message: 'Navidrome 凭据无效，请重新绑定' }),
+    )
+  }
+  return upstreamFailure(c, upstream)
+}
+
+async function inspectMediaSuccess(
+  c: Context<AppEnv>,
+  upstream: Response,
+): Promise<Response | null> {
+  if (!isJsonContentType(upstream.headers.get('content-type'))) return null
+  let payload: unknown
+  try {
+    payload = JSON.parse(await upstream.text())
+  } catch {
+    await cancelBody(upstream.body)
+    return mapNavidromeError(
+      c,
+      new SubsonicError({ kind: 'unreachable', message: 'Navidrome 响应不是合法 JSON' }),
+    )
+  }
+  const subsonic = asRecord(asRecord(payload)?.['subsonic-response'])
+  if (subsonic === null) {
+    return mapNavidromeError(
+      c,
+      new SubsonicError({ kind: 'unreachable', message: 'Navidrome 响应格式不正确' }),
+    )
+  }
+  const errorRec = asRecord(subsonic.error)
+  const code = typeof errorRec?.code === 'number' ? errorRec.code : undefined
+  const message =
+    typeof errorRec?.message === 'string' && errorRec.message.length > 0
+      ? errorRec.message
+      : 'Navidrome 请求失败'
+  if (subsonic.status === 'failed' || (subsonic.status !== 'ok' && errorRec !== null)) {
+    return mapNavidromeError(
+      c,
+      new SubsonicError({
+        kind: 'failed',
+        ...(code !== undefined ? { code } : {}),
+        message,
+      }),
+    )
+  }
+  return mapNavidromeError(
+    c,
+    new SubsonicError({ kind: 'unreachable', message: 'Navidrome 响应格式不正确' }),
+  )
 }
 
 function invalidRequest(c: Context<AppEnv>, message = '请求参数不合法'): Response {
@@ -525,22 +595,32 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
   get('/cover/:coverArtId', async (c) => {
     const size = parseInteger(c.req.query('size'), 512, 32, 2048)
     if (size === null) return invalidRequest(c)
-    const upstream = await client.raw(
-      'getCoverArt',
-      { id: c.req.param('coverArtId'), size },
-      c.get('navidrome'),
-      { signal: AbortSignal.timeout(5000) },
-    )
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 5000)
+    let upstream: Response
+    try {
+      upstream = await client.raw(
+        'getCoverArt',
+        { id: c.req.param('coverArtId'), size },
+        c.get('navidrome'),
+        { signal: controller.signal },
+      )
+    } finally {
+      clearTimeout(timer)
+    }
     if (!upstream.ok) {
       if (upstream.status === 429) {
+        await cancelBody(upstream.body)
         c.header('Retry-After', upstream.headers.get('retry-after') ?? '5')
         return c.json(
           { error: { code: 'rate_limited', message: '封面请求过于频繁，请稍后重试' } },
           429,
         )
       }
-      return upstreamFailure(c, upstream)
+      return mediaUpstreamFailure(c, upstream)
     }
+    const mediaError = await inspectMediaSuccess(c, upstream)
+    if (mediaError !== null) return mediaError
     const headers = copySelected(upstream, ['content-type', 'content-length'])
     headers.set('Cache-Control', 'private, max-age=86400')
     return new Response(upstream.body, { status: 200, headers })
@@ -564,7 +644,9 @@ export function createMusicRoutes(deps: MusicRouteDeps): Hono<AppEnv> {
         headers: copySelected(upstream, ['content-range', 'accept-ranges']),
       })
     }
-    if (!upstream.ok) return upstreamFailure(c, upstream)
+    if (!upstream.ok) return mediaUpstreamFailure(c, upstream)
+    const mediaError = await inspectMediaSuccess(c, upstream)
+    if (mediaError !== null) return mediaError
     const responseHeaders = copySelected(upstream, [
       'content-type',
       'content-length',

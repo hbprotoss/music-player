@@ -215,3 +215,113 @@ it('媒体接口要求登录与 Navidrome 绑定', async () => {
   }
   bindTestNavidrome(db, config)
 })
+
+function failedJsonResponse(code: number, message = 'failed') {
+  return new Response(
+    JSON.stringify({
+      'subsonic-response': { status: 'failed', version: '1.16.1', error: { code, message } },
+    }),
+    { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } },
+  )
+}
+
+it('audio 上游 200 JSON 失败信封映射错误且不缓存', async () => {
+  let code = 40
+  const fetchImpl = vi.fn(async () => failedJsonResponse(code))
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+
+  const r40 = await app.request('/api/tracks/t1/audio', { headers: { cookie } })
+  expect(r40.status).toBe(502)
+  expect(r40.headers.get('content-type')).toContain('application/json')
+  expect(r40.headers.get('cache-control')).not.toBe('private, max-age=0')
+  expect(await r40.json()).toMatchObject({ error: { code: 'navidrome_auth_failed' } })
+
+  code = 70
+  const r70 = await app.request('/api/tracks/t1/audio', { headers: { cookie } })
+  expect(r70.status).toBe(404)
+  expect(r70.headers.get('cache-control')).not.toBe('private, max-age=0')
+  expect(await r70.json()).toMatchObject({ error: { code: 'not_found' } })
+})
+
+it('audio 上游 200 JSON 非 Subsonic 或非法 JSON 返回 502 navidrome_unreachable', async () => {
+  let payload = JSON.stringify({ unexpected: true })
+  const fetchImpl = vi.fn(
+    async () =>
+      new Response(payload, { status: 200, headers: { 'content-type': 'application/json' } }),
+  )
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+
+  const badShape = await app.request('/api/tracks/t1/audio', { headers: { cookie } })
+  expect(badShape.status).toBe(502)
+  expect(await badShape.json()).toMatchObject({ error: { code: 'navidrome_unreachable' } })
+
+  payload = '{not-json'
+  const badJson = await app.request('/api/tracks/t1/audio', { headers: { cookie } })
+  expect(badJson.status).toBe(502)
+  expect(await badJson.json()).toMatchObject({ error: { code: 'navidrome_unreachable' } })
+})
+
+it('audio 上游 401 映射 502 navidrome_auth_failed', async () => {
+  const fetchImpl = vi.fn(async () => new Response('denied', { status: 401 }))
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+  const res = await app.request('/api/tracks/t1/audio', { headers: { cookie } })
+  expect(res.status).toBe(502)
+  expect(await res.json()).toMatchObject({ error: { code: 'navidrome_auth_failed' } })
+})
+
+it('cover 上游 200 JSON 失败信封映射错误且不缓存', async () => {
+  let code = 40
+  const fetchImpl = vi.fn(async () => failedJsonResponse(code))
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+
+  const r40 = await app.request('/api/cover/c1', { headers: { cookie } })
+  expect(r40.status).toBe(502)
+  expect(r40.headers.get('cache-control')).not.toBe('private, max-age=86400')
+  expect(await r40.json()).toMatchObject({ error: { code: 'navidrome_auth_failed' } })
+
+  code = 70
+  const r70 = await app.request('/api/cover/c1', { headers: { cookie } })
+  expect(r70.status).toBe(404)
+  expect(r70.headers.get('cache-control')).not.toBe('private, max-age=86400')
+  expect(await r70.json()).toMatchObject({ error: { code: 'not_found' } })
+})
+
+it('cover 上游 401 映射 502 navidrome_auth_failed', async () => {
+  const fetchImpl = vi.fn(async () => new Response('denied', { status: 401 }))
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+  const res = await app.request('/api/cover/c1', { headers: { cookie } })
+  expect(res.status).toBe(502)
+  expect(res.headers.get('cache-control')).toBeNull()
+  expect(await res.json()).toMatchObject({ error: { code: 'navidrome_auth_failed' } })
+})
+
+it('上游错误路径会取消未消费的响应体，416 透传不取消', async () => {
+  let cancelled = false
+  const fetchImpl = vi.fn(async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    return new Response(stream, { status: 500 })
+  })
+  const { app, config, db } = await makeTestApp({}, { fetchImpl })
+  bindTestNavidrome(db, config)
+  const { cookie } = await login(app)
+  const res = await app.request('/api/cover/c1', { headers: { cookie } })
+  expect(res.status).toBe(502)
+  expect(cancelled).toBe(true)
+})
