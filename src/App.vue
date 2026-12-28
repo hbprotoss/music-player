@@ -15,8 +15,11 @@ router.afterEach((to, from) => {
     transitionName.value = 'view-none'
     return
   }
-  // 正在播放 → 歌词：由共享元素 FLIP 动画接管，页面本身不再整页上滑
-  if (from.name === 'now-playing' && to.name === 'lyrics') {
+  // 正在播放 ⇄ 歌词：由共享元素 FLIP 动画接管，页面本身不再整页滑动
+  if (
+    (from.name === 'now-playing' && to.name === 'lyrics') ||
+    (from.name === 'lyrics' && to.name === 'now-playing')
+  ) {
     transitionName.value = 'view-morph'
     return
   }

@@ -20,6 +20,7 @@ interface PairSnapshot {
 }
 
 interface MorphSnapshot {
+  kind: 'forward' | 'back'
   desktop: boolean
   pairs: PairSnapshot[]
 }
@@ -37,6 +38,7 @@ interface ExtraDef {
   dy?: number
   delay?: number
   duration?: number
+  fadeOnly?: boolean
 }
 
 const MOBILE_PAIRS: PairDef[] = [
@@ -64,6 +66,15 @@ const DESKTOP_EXTRAS: ExtraDef[] = [
   { selector: '.di-lyrics', dx: 26, delay: 100, duration: 480 },
 ]
 
+const MOBILE_BACK_EXTRAS: ExtraDef[] = [
+  { selector: '.np-utils', dy: 10, delay: 140, duration: 360 },
+  { selector: '.np-cover .disc', fadeOnly: true, delay: 120, duration: 360 },
+]
+
+const DESKTOP_BACK_EXTRAS: ExtraDef[] = [
+  { selector: '.np-cover .disc', fadeOnly: true, delay: 120, duration: 360 },
+]
+
 const EASE_OUT = 'cubic-bezier(.22, 1, .36, 1)'
 const EASE_SOFT = 'cubic-bezier(.22, .8, .24, 1)'
 
@@ -78,33 +89,47 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** 在离开正在播放页之前调用：记录各元素当前在视口中的位置 */
-export function captureLyricsMorph(root: HTMLElement, desktop: boolean): void {
+function capture(root: HTMLElement, desktop: boolean, kind: 'forward' | 'back'): void {
   const defs = desktop ? DESKTOP_PAIRS : MOBILE_PAIRS
   const pairs: PairSnapshot[] = []
   for (const def of defs) {
-    const el = root.querySelector(def.from)
+    const fromSel = kind === 'forward' ? def.from : def.to
+    const toSel = kind === 'forward' ? def.to : def.from
+    const el = root.querySelector(fromSel)
     if (!el) continue
     const rect = el.getBoundingClientRect()
     if (!rect.width || !rect.height) continue
     const style = getComputedStyle(el)
     const radius = parseFloat(style.borderTopLeftRadius) || 0
     pairs.push({
-      to: def.to,
+      to: toSel,
       mode: def.mode ?? 'morph',
       duration: def.duration ?? 480,
       from: { left: rect.left, top: rect.top, width: rect.width, height: rect.height, radius },
     })
   }
-  pending = pairs.length ? { desktop, pairs } : null
+  pending = pairs.length ? { kind, desktop, pairs } : null
+}
+
+/** 在离开正在播放页、进入歌词页之前调用：记录各元素当前在视口中的位置 */
+export function captureLyricsMorph(root: HTMLElement, desktop: boolean): void {
+  capture(root, desktop, 'forward')
+}
+
+/** 在离开歌词页、返回正在播放页之前调用：记录歌词页各元素当前位置 */
+export function captureLyricsReturnMorph(root: HTMLElement, desktop: boolean): void {
+  capture(root, desktop, 'back')
 }
 
 function animateExtra(el: HTMLElement, def: ExtraDef): void {
+  const keyframes: Keyframe[] = def.fadeOnly
+    ? [{ opacity: 0 }, { opacity: 1 }]
+    : [
+        { opacity: 0, transform: `translate(${def.dx ?? 0}px, ${def.dy ?? 0}px)` },
+        { opacity: 1, transform: 'none' },
+      ]
   el.animate(
-    [
-      { opacity: 0, transform: `translate(${def.dx ?? 0}px, ${def.dy ?? 0}px)` },
-      { opacity: 1, transform: 'none' },
-    ],
+    keyframes,
     {
       duration: def.duration ?? 440,
       delay: def.delay ?? 0,
@@ -156,8 +181,7 @@ function animateMorph(el: HTMLElement, pair: PairSnapshot): void {
   })
 }
 
-/** 在歌词页挂载后（首次绘制前）调用：让对应元素从记录的位置过渡到自身版面位置 */
-export function consumeLyricsMorph(root: HTMLElement): void {
+function consume(root: HTMLElement): void {
   const snapshot = pending
   pending = null
   if (!snapshot || prefersReducedMotion()) return
@@ -167,7 +191,10 @@ export function consumeLyricsMorph(root: HTMLElement): void {
     if (el) animateMorph(el, pair)
   }
 
-  const extras = snapshot.desktop ? DESKTOP_EXTRAS : MOBILE_EXTRAS
+  const extras =
+    snapshot.kind === 'back'
+      ? snapshot.desktop ? DESKTOP_BACK_EXTRAS : MOBILE_BACK_EXTRAS
+      : snapshot.desktop ? DESKTOP_EXTRAS : MOBILE_EXTRAS
   for (const def of extras) {
     const el = root.querySelector<HTMLElement>(def.selector)
     if (el) animateExtra(el, def)
@@ -182,6 +209,16 @@ export function consumeLyricsMorph(root: HTMLElement): void {
       fill: 'backwards',
     })
   }
+}
+
+/** 在歌词页挂载后（首次绘制前）调用：让对应元素从记录的位置过渡到自身版面位置 */
+export function consumeLyricsMorph(root: HTMLElement): void {
+  consume(root)
+}
+
+/** 在正在播放页挂载后（首次绘制前）调用：歌词页元素平滑回到正在播放页版面位置 */
+export function consumeNowPlayingMorph(root: HTMLElement): void {
+  consume(root)
 }
 
 /** 清除未消费的快照（例如跳转被取消） */

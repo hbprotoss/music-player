@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import { ApiError } from '@/api/client'
 import { fetchLyrics, type Lyrics, type LyricsLine } from '@/api/music'
 import { useDesktop } from '@/composables/useDesktop'
 import { useOverlay } from '@/composables/useOverlay'
-import { consumeLyricsMorph } from '@/lib/morph'
+import { captureLyricsReturnMorph, consumeLyricsMorph } from '@/lib/morph'
 import { activeLyricIndex, lyricSeekTime } from '@/lib/lyrics'
 import { formatTime } from '@/lib/format'
 import {
@@ -127,6 +128,12 @@ watch(
 onMounted(() => {
   if (rootEl.value) consumeLyricsMorph(rootEl.value)
   void nextTick(() => centerActive(false))
+})
+
+onBeforeRouteLeave((to) => {
+  if (to.name === 'now-playing' && rootEl.value) {
+    captureLyricsReturnMorph(rootEl.value, isDesktop.value)
+  }
 })
 
 function lineClass(i: number): string {

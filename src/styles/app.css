@@ -20,7 +20,7 @@
 .view-down-leave-active { transition: transform .32s cubic-bezier(.4, 0, .7, 1); position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .view-down-leave-to { transform: translateY(100%); }
 
-/* 正在播放 → 歌词：新页面立即铺满，内部元素由 FLIP 动画过渡到新位置 */
+/* 正在播放 ⇄ 歌词：新页面立即铺满，内部元素由 FLIP 动画过渡到新位置 */
 .view-morph-enter-active { position: relative; z-index: 2; }
 .view-morph-leave-active { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 

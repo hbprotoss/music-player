@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDesktop } from '@/composables/useDesktop'
 import { useOverlay } from '@/composables/useOverlay'
-import { captureLyricsMorph } from '@/lib/morph'
+import { captureLyricsMorph, consumeNowPlayingMorph } from '@/lib/morph'
 import { formatTime } from '@/lib/format'
 import { formatLabel } from '@/lib/musicMedia'
 import {
@@ -69,6 +69,10 @@ function gotoLyrics(): void {
   if (rootEl.value) captureLyricsMorph(rootEl.value, isDesktop.value)
   void router.push({ name: 'lyrics' })
 }
+
+onMounted(() => {
+  if (rootEl.value) consumeNowPlayingMorph(rootEl.value)
+})
 </script>
 
 <template>
