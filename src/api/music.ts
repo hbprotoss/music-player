@@ -1,5 +1,4 @@
 import { apiFetch } from './client'
-import type { ArtId } from '../lib/art'
 
 export interface Track {
   id: string
@@ -21,10 +20,6 @@ export interface Track {
   playCount?: number
   starred: boolean
   created?: string
-  // 过渡字段：兼容仍引用占位曲库结构的旧组件
-  art?: ArtId
-  tags?: string[]
-  lyrics?: string[]
 }
 
 export interface Album {

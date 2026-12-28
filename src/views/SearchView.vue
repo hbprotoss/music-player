@@ -28,16 +28,6 @@ const error = ref('')
 
 const hasQuery = computed(() => query.value.trim().length > 0)
 
-// 过渡：TrackRow 当前仍使用旧占位类型，补齐其必填字段以保持类型兼容
-const rowTracks = computed(() =>
-  (results.value?.tracks ?? []).map((t) => ({
-    ...t,
-    albumId: t.albumId ?? '',
-    art: t.art ?? ('night' as const),
-    tags: t.tags ?? [],
-  })),
-)
-
 async function getDiscover(): Promise<void> {
   try {
     const discover = await loadDiscover(true)
@@ -238,7 +228,7 @@ function plainTitle(title: string): string {
                 <span class="sec-note">{{ results.tracks.length }} 首</span>
               </div>
               <ul class="track-list">
-                <TrackRow v-for="t in rowTracks" :key="t.id" :track="t" :query="results.query" @play="playTrack" />
+                <TrackRow v-for="t in results.tracks" :key="t.id" :track="t" :query="results.query" @play="playTrack" />
               </ul>
             </section>
 

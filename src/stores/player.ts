@@ -1,14 +1,12 @@
 /* ==========================================================================
    拾音 SHIYIN · 播放器状态（单例）
-   真实 <audio> 播放（稳定音频接口 / 过渡占位音源）；队列、喜欢、上次播放位置写入本地存储；
-   同时同步 Media Session（锁屏 / 通知栏 / 耳机线控）与 Subsonic 播放上报
+   真实 <audio> 播放（/api/tracks/:id/audio）；队列、喜欢、上次播放位置写入本地存储；
+   喜欢 / 收藏以服务端 starred 为准并保留本地缓存；同时同步 Media Session（锁屏 / 通知栏 / 耳机线控）
+   与 Subsonic 播放上报
    ========================================================================== */
 import { computed, reactive, watch } from 'vue'
 import type { StarType, Track } from '@/api/music'
 import { fetchStarred, scrobble, setStar } from '@/api/music'
-import { trackById as legacyTrackById } from '@/data/catalog'
-import { audioUrl as legacyAudioUrl } from '@/data/media'
-import { DEFAULT_ART_ID } from '@/lib/art'
 import {
   bindMediaActions,
   setMediaMetadata,
@@ -39,7 +37,6 @@ export const EMPTY_TRACK: Track = {
   album: '',
   duration: 0,
   starred: false,
-  art: DEFAULT_ART_ID,
 }
 
 interface PersistedPlayer {
@@ -122,10 +119,7 @@ export const playerState = reactive({
 
 function resolveTrack(id: string | undefined): Track | undefined {
   if (!id) return undefined
-  const cached = trackById(id)
-  if (cached) return cached
-  const legacy = legacyTrackById(id)
-  return legacy ? (legacy as unknown as Track) : undefined
+  return trackById(id)
 }
 
 /* --------------------------------------------------------------------------
@@ -257,8 +251,7 @@ function syncSource(startAt: number | null): void {
     return
   }
   const track = currentTrack.value
-  // 过渡兼容：仍带占位封面字段的旧占位曲目继续用占位音源，真实曲目走稳定音频接口
-  const url = track.art ? legacyAudioUrl(track.id) : audioUrl(track.id)
+  const url = audioUrl(track.id)
   if (!url) {
     playerState.isPlaying = false
     showToast('这首歌没有可播放的音源')
@@ -375,22 +368,6 @@ export function playTracks(
   syncSource(0)
   startPlayback()
   persist()
-}
-
-/** 过渡兼容：按 id 解析曲目（catalog 缓存优先，旧占位曲库兜底）后播放 */
-export function playQueue(
-  ids: string[],
-  startIndex: number,
-  label: string,
-  source?: QueueSource,
-): void {
-  const tracks: Track[] = []
-  for (const id of ids) {
-    const track = resolveTrack(id)
-    if (track) tracks.push(track)
-  }
-  if (!tracks.length) return
-  playTracks(tracks, startIndex, label, source)
 }
 
 export function togglePlay(): void {

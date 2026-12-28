@@ -53,16 +53,6 @@ const visibleTracks = computed<Track[]>(() => {
 
 const listTitle = computed(() => (artistFilter.value ? `${artistFilter.value.name} 的歌曲` : '全部歌曲'))
 
-// 过渡：TrackRow 当前仍使用旧占位类型，补齐其必填字段以保持类型兼容
-const rowTracks = computed(() =>
-  visibleTracks.value.map((t) => ({
-    ...t,
-    albumId: t.albumId ?? '',
-    art: t.art ?? ('night' as const),
-    tags: t.tags ?? [],
-  })),
-)
-
 function statValue(value: number | undefined): number | string {
   if (catalogState.library.loading && value === undefined) return '…'
   return value ?? 0
@@ -171,7 +161,7 @@ onMounted(async () => {
             </button>
           </div>
           <ul v-if="visibleTracks.length" class="track-list">
-            <TrackRow v-for="t in rowTracks" :key="t.id" :track="t" @play="onPlay" />
+            <TrackRow v-for="t in visibleTracks" :key="t.id" :track="t" @play="onPlay" />
           </ul>
           <p v-else class="q-empty">这里还没有歌曲</p>
         </template>

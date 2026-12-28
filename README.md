@@ -23,7 +23,9 @@ npm test          # 运行前端与 BFF 测试
 
 其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF，热重载）、`npm run start:server`（仅 BFF，不监听改动）。
 
-登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。前端曲库、专辑封面与音源目前仍是占位内容（见下文「占位素材与生成脚本」）；BFF 已提供 Navidrome 曲库与播放接口，见「Navidrome 曲库与播放接口（BFF）」。
+登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
+
+**使用前提**：必须先由管理员在「管理家人账号」（`/#/admin/users`）为每个成员绑定其 Navidrome 用户名与 API key；未绑定或绑定失效时，音乐接口返回 `409 navidrome_not_bound`。前端曲库、封面、音频、歌词、收藏与播放上报都通过 BFF 访问 Navidrome，见「Navidrome 曲库与播放接口（BFF）」。
 
 ## 登录与账号
 
@@ -36,7 +38,7 @@ npm test          # 运行前端与 BFF 测试
 - **使用流程**：未登录访问任何页面会跳转到 `/#/login`。管理员登录后在首页右上角头像进入资料页（`/#/profile`），可以修改显示名与预设头像；再进入「管理家人账号」（`/#/admin/users`）创建成员账号，并为成员绑定其 Navidrome 用户名与 API key（绑定前会校验凭据）。成员登录后同样从首页头像进入资料页，但看不到用户管理入口。
 - **会话**：登录后由 BFF 设置 `HttpOnly`、`SameSite=Lax` 的会话 Cookie（`shiyin_session`），勾选「记住我」会延长有效期；退出登录后回到登录页。写接口会校验 `Origin`：来源不在 `APP_ORIGINS` 中会被拒绝（无 `Origin` 的非浏览器请求放行）。
 - **公网部署**：需通过 HTTPS 反向代理对外提供服务，并设置 `COOKIE_SECURE=1`；仅在反向代理会正确覆盖 `X-Forwarded-For` 时设置 `TRUST_PROXY=1`；`APP_ORIGINS` 必须配置为实际站点来源（逗号分隔，如 `https://music.example.com`）。前端构建产物为相对路径 + hash 路由，BFF 通过 `/api/*` 提供接口。BFF 默认只监听回环地址 `127.0.0.1`，保持在反向代理后面时不要修改 `HOST`；只有在防火墙或容器网络隔离确保外部无法直连 8787 端口时，才显式设置 `HOST=0.0.0.0`。
-- **范围说明**：BFF 的音乐接口（曲库、搜索、封面、音频流、歌词、收藏、播放上报）已实现，见下文「Navidrome 曲库与播放接口（BFF）」；本阶段前端仍使用占位曲库与占位音源，下一步前端计划会接入这些接口。
+- **范围说明**：BFF 的音乐接口（曲库、搜索、封面、音频流、歌词、收藏、播放上报）与前端已全部接入真实 Navidrome 曲库，见下文「Navidrome 曲库与播放接口（BFF）」；尚未实现的能力见「尚未实现 / 下一步」。
 
 ## Navidrome 曲库与播放接口（BFF）
 
@@ -69,22 +71,23 @@ npm test          # 运行前端与 BFF 测试
 - 曲库元数据按用户短时缓存（约 60 秒，`search3` 全量分页 + `getPlaylists`），因此搜索支持对全库的「包含」匹配；`star` 后会刷新当前用户的缓存。
 - 封面与音频地址为稳定的同源 URL（`/api/cover/{coverArtId}?size=`、`/api/tracks/{id}/audio`），不含会轮换的 token 或时间戳，鉴权使用同源会话 Cookie，可直接用于 `<audio>`、Media Session 与 Service Worker 离线缓存（`shiyin-media-v1` 匹配 `/api/tracks/*/audio`）。
 - **尚未实现**：显式转码（音频代理目前始终取原文件）、歌单写操作（新建 / 修改 / 删除）、播放队列跨设备同步（`playqueue`）、相似歌曲。
-- **前端状态**：本阶段前端仍使用 `src/data/catalog.ts` 的占位曲库与占位音源；这些 BFF 接口已就绪，下一步前端计划会接入（替换曲库、封面 / 音源地址，并接入搜索、收藏、播放上报与离线下载）。
+- **前端接入**：前端通过 `src/api/music.ts` 与 `src/stores/catalog.ts` 调用上述接口；曲库元数据来自当前登录用户绑定的 Navidrome，封面统一走 `/api/cover/{coverArtId}?size=`，音频统一走 `/api/tracks/:id/audio`。
 
 ## 已实现的页面
 
 | 路由 | 页面 | 内容 |
 | --- | --- | --- |
-| `/` | 首页 | 按时段问候 + 日期；心情胶囊切换「为你精选」；「继续聆听」横滑卡片（可播放 / 进入歌单）；底部常驻迷你播放器 + 三页签 |
-| `/library` | 音乐库 | 全部 / 歌曲 / 专辑 / 歌手 / 歌单 五种视图；排序（最近添加 / 歌名 / 时长）；点歌手筛选其歌曲；右上角外观切换（深色「夜幕」/ 浅色「晨雾」） |
-| `/search` | 搜索 | 实时搜索歌曲、专辑、歌单并高亮关键词；历史搜索（写入本地存储、可清空）；热搜榜；猜你想听；无结果时的引导 |
-| `/playlist/:id`、`/album/:id` | 歌单 / 专辑详情 | 取封面主色的沉浸头图；播放全部 / 随机播放 / 下载（整张列表写入离线缓存，可取消）/ 收藏；曲目列表，正在播放的曲目以赤陶 / 落日橘标题与均衡器标记 |
-| `/now-playing` | 正在播放 | 专辑环境光 + 黑胶（随播放状态转停）；波形进度条（点击、拖动、键盘左右键）；播放 / 暂停 / 上一首 / 下一首 / 随机 / 循环；喜欢；歌词、定时、分享、队列工具条；同步系统 Media Session |
+| `/` | 首页 | 按时段问候 + 日期；心情胶囊切换「为你精选」（心情与精选专辑来自 Navidrome）；「继续聆听」横滑卡片（当前播放曲目，可播放 / 回到队列来源）；底部常驻迷你播放器 + 三页签 |
+| `/library` | 音乐库 | 全部 / 歌曲 / 专辑 / 歌手 / 歌单 五种视图（数据来自 Navidrome 曲库）；排序（最近添加 / 歌名 / 时长）；点歌手筛选其歌曲；右上角外观切换（深色「夜幕」/ 浅色「晨雾」） |
+| `/search` | 搜索 | 实时搜索歌曲、专辑、歌手、歌单并高亮关键词；历史搜索（写入本地存储、可清空）；曲风快捷入口；猜你想听；无结果时的引导；点击歌手进入歌手页 |
+| `/playlist/:id`、`/album/:id` | 歌单 / 专辑详情 | 取封面主色的沉浸头图；播放全部 / 随机播放 / 下载（整张列表写入离线缓存，可取消）/ 收藏（服务端 starred）；曲目列表，正在播放的曲目以赤陶 / 落日橘标题与均衡器标记 |
+| `/artist/:id` | 歌手详情 | 歌手头像 / 名称、专辑数与歌曲数；专辑网格与歌曲列表，点击曲目播放；没有结果时引导去搜索 |
+| `/now-playing` | 正在播放 | 专辑环境光 + 黑胶（随播放状态转停）；波形进度条（点击、拖动、键盘左右键）；播放 / 暂停 / 上一首 / 下一首 / 随机 / 循环；喜欢（服务端 starred）；格式 / 码率角标；歌词、定时、分享、队列工具条；同步系统 Media Session |
 | `/now-playing?sheet=queue` | 播放队列 | 从底部升起的抽屉：当前曲目置顶；「接下来播放」可点选切换；编辑模式可移除；随机开关；「自动播放相似歌曲」开关 |
-| `/lyrics` | 歌词 | 按播放进度自动定位当前句并滚动居中；当前句放大加下划线；点击任意一句跳转到该句；保留精简控制条与波形 |
+| `/lyrics` | 歌词 | 从 BFF 拉取真实歌词（优先同步行，回退纯文本）；按播放进度自动定位当前句并滚动居中；当前句放大加下划线；点击任意一句跳转到该句；有翻译时逐句显示译文；保留精简控制条与波形 |
 | `/splash` | 启动页 | 新会话冷启动打开首页时先展示约 1.5 秒的品牌启动页，之后自动进入首页 |
 | `/login` | 登录 | 用户名 + 密码 +「记住我」；已登录访问会回到首页；未登录访问任何页面都会带 `redirect` 参数跳转到这里 |
-| `/profile` | 账号资料 | 显示当前账号信息、Navidrome 绑定状态；修改显示名与预设头像；退出登录；管理员额外显示「管理家人账号」入口 |
+| `/profile` | 账号资料 | 显示当前账号信息、Navidrome 绑定状态；修改显示名与预设头像；退出登录；管理员额外显示「管理家人账号」入口（绑定前会校验 Navidrome 凭据） |
 | `/admin/users` | 管理家人账号 | 仅管理员可访问：创建成员、修改显示名、启用 / 停用、重置密码、绑定 / 重新绑定 / 解绑成员的 Navidrome 用户名与 API key |
 
 所有页面共用同一份播放状态：在音乐库、搜索结果或歌单里点歌只会切换底部迷你播放器；迷你播放器向上滑出正在播放页，正在播放再向上推出歌词页。路由由登录守卫保护：除 `/login` 外都需要登录，`/admin/users` 还需要管理员角色。
@@ -93,43 +96,44 @@ npm test          # 运行前端与 BFF 测试
 
 - **Web App Manifest**（`vite-plugin-pwa` 生成 `manifest.webmanifest`）：名称「拾音 SHIYIN / 拾音」，`display: standalone`，`start_url` 与 `scope` 为相对路径 `./`（可挂在任意子路径下），`theme_color` / `background_color` `#0C0C10`，图标 192 / 512 / 512 maskable，两个快捷方式（搜索、音乐库 → `./#/search`、`./#/library`）。另在 `index.html` 头部提供 iOS 的 `apple-touch-icon` 与 `apple-mobile-web-app-*` meta。
 - **Service Worker**（`src/sw.ts`，`injectManifest` 策略）：
-  - **预缓存应用外壳**（约 1 MB）：`index.html`、入口 JS / CSS、manifest、图标、favicon、8 张 512 px 锁屏封面。首次访问后完全离线可打开。
+  - **预缓存应用外壳**：`index.html`、入口 JS / CSS、manifest、图标、favicon。首次访问后完全离线可打开（曲库数据与封面由网络接口提供，播放过的音频与下载内容离线可用）。
   - **字体分片走运行时缓存**（`shiyin-fonts-v1`，CacheFirst）：思源宋体 / 思源黑体按 `unicode-range` 拆成很多小片，只缓存实际用到的字；不把它们放进预缓存，避免首次安装下载 20 MB 字体。
-  - **音源走运行时缓存**（`shiyin-media-v1`）：`<audio>` 会带 `Range` 请求，Service Worker 首次遇到某首歌时不带 Range 拉完整文件存进缓存，之后包括离线在内都从整首响应里切出 `206 Partial Content` 返回。
+  - **音源走运行时缓存**（`shiyin-media-v1`）：音频 URL 为 `/api/tracks/:id/audio`；`<audio>` 会带 `Range` 请求，Service Worker 匹配该路径，首次遇到某首歌时不带 Range 拉完整文件存进缓存，之后包括离线在内都从整首响应里切出 `206 Partial Content` 返回。离线下载（整张歌单 / 专辑）复用同一缓存。
   - 新版本 `skipWaiting` + `clientsClaim`，配合 `registerType: 'autoUpdate'`：部署新构建后，用户再次打开即自动切到新版本。
 - **离线行为**：打开过的页面、用过的字体、播放过的歌和「下载」过的整张歌单 / 专辑离线都能用；离线播放没缓存过的歌会提示「音频加载失败，请稍后重试」并停在暂停态。
 - 验证 PWA 请用 `npm run build && npm run preview`（`npm run dev` 不注册 Service Worker）。
 
 ## 音频与 Media Session
 
-- **真实播放**：用单例 `HTMLAudioElement` 播放 `src/assets/audio/<track-id>.mp3`，进度、时长都以音频元素为准（元数据加载前用曲库时长兜底）。播放到结尾按「列表循环 / 单曲循环 / 不循环 + 随机」自动切歌；进度每 3 秒落盘，刷新或重开后恢复曲目与进度，默认保持暂停不自动出声，点播放从原位置继续。
-- **占位音源**：25 首 MP3 不是真实歌曲，而是按每首歌的封面风格 / 时长 / 标签用脚本合成的氛围音乐（铺底和弦、贝斯、琶音、轻打击，以及海浪、雨声、黑胶底噪；每首时长与 `src/data/catalog.ts` 一致，带 ID3 标题 / 歌手 / 专辑，48 kbps 单声道，共约 31 MB）。换成真实音源时，把文件按 `<track-id>.mp3` 放进 `src/assets/audio/` 重新构建即可；播放页封面角标如实写着「示例音源 · MP3」。
+- **真实播放**：用单例 `HTMLAudioElement` 播放 `/api/tracks/:id/audio`（BFF 透传 Navidrome 原文件与 `Range`），进度、时长都以音频元素为准（元数据加载前用曲库时长兜底）。播放到结尾按「列表循环 / 单曲循环 / 不循环 + 随机」自动切歌；进度每 3 秒落盘，刷新或重开后恢复曲目与进度，默认保持暂停不自动出声，点播放从原位置继续。播放进度按 Scrobble 规则上报 BFF（`/api/scrobble`）。
+- **封面**：列表、详情与播放页统一使用 `/api/cover/{coverArtId}?size=` 同源封面；无封面或加载失败时回退 `index.html` 内的设计稿矢量插画。播放页格式角标来自曲目的 `suffix` / `bitRate`。
 - **Media Session**：同步锁屏 / 通知栏 / 系统媒体面板——
-  - 元数据：标题、歌手、专辑、512 × 512 封面（`src/assets/artwork/*.png`，由设计稿里的 8 张矢量封面导出）；
+  - 元数据：标题、歌手、专辑、封面（`/api/cover/{coverArtId}?size=512`，无封面时回退矢量插画）；
   - 状态：`playbackState`（playing / paused）与 `setPositionState`（进度每秒刷新一次）；
   - 指令：`play`、`pause`、`stop`、`previoustrack`、`nexttrack`、`seekto`、`seekbackward`、`seekforward` 全部接到播放器动作。
 - 离开页面后继续播放、锁屏控制是否可见取决于浏览器 / 系统的媒体策略。
 
 ## 交互与状态说明
 
-- **本地持久化**（`localStorage`）：当前队列、曲目下标与播放进度、随机 / 循环模式、来源标签、喜欢、歌单/专辑收藏、主题、历史搜索；刷新或重新打开后恢复。
+- **本地持久化**（`localStorage`）：当前队列、曲目下标与播放进度、随机 / 循环模式、来源标签、主题、历史搜索，以及喜欢 / 收藏的本地缓存；刷新或重新打开后恢复。喜欢与收藏以服务端 `starred` 为准（启动时拉取覆盖，操作时乐观更新、失败回滚）。
 - **主题**：首屏绘制前由 `index.html` 头部内联脚本确定 —— 已保存的选择优先，否则跟随系统 `prefers-color-scheme`；在「音乐库」右上角太阳 / 月亮按钮切换并记住。`?theme=light`、`?theme=dark` 只做预览覆盖，不写入存储。
-- **路由**：hash 路由 + 相对资源路径（`base: './'`），构建产物放在任意静态目录 / 子路径下都能用；Service Worker、manifest、图标路径同样相对。深链如 `/#/now-playing`、`/#/lyrics` 关闭时若无应用内历史会回退到首页（歌词回退到播放页）。
+- **路由**：hash 路由 + 相对资源路径（`base: './'`），构建产物放在任意静态目录 / 子路径下都能用；Service Worker、manifest、图标路径同样相对。深链如 `/#/now-playing`、`/#/lyrics`、`/#/artist/:id` 关闭时若无应用内历史会回退到首页（歌词回退到播放页）。
 - **桌面浏览器**（宽度 ≥ 760px）：应用收进与设计稿一致的手机外框（406px 宽，高度 `min(860px, 视口高 - 48px)`）居中展示；手机上全屏铺满，适配 `env(safe-area-inset-*)`。
 - **字体**：思源宋体 / 思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Instrument Serif、Manrope（`src/assets/fonts`）。
-- **占位交互**（点了只弹轻提示）：新建歌单（＋）、定时关闭、分享、更多菜单；歌词页的「译」标记与队列抽屉的「自动播放相似歌曲」开关目前只是界面状态。
+- **占位交互**（点了只弹轻提示）：新建歌单（＋）、定时关闭、分享、更多菜单；队列抽屉的「自动播放相似歌曲」开关目前只是界面状态（没有相似歌曲推荐）。
 
 ## 占位素材与生成脚本
 
-| 内容 | 位置 | 重新生成 |
+运行时已不再使用占位曲库、占位音源与占位封面，`src/data/catalog.ts` / `src/data/media.ts` 已移除；构建产物中不会包含占位 MP3 / 封面 PNG。
+
+| 内容 | 位置 | 说明 |
 | --- | --- | --- |
-| 曲库数据（8 张专辑 / 25 首歌 / 8 个歌单 / 热搜 / 4 首完整歌词） | `src/data/catalog.ts` | 手动编辑 |
-| 专辑封面插画（矢量，内联在 `index.html` 的 SVG 精灵里） | `index.html` | 设计稿原样 |
-| 占位音源（25 首 MP3，约 31 MB） | `src/assets/audio/<track-id>.mp3` | `uv run --quiet --with numpy python scripts/make_audio.py [track-id …]`（需要 PATH 里有带 libmp3lame 的 `ffmpeg`；曲目信息从 `catalog.ts` 读取） |
-| 锁屏 / 通知栏封面（512 px PNG） | `src/assets/artwork/<art>.png` | `node scripts/make-artwork.mjs`（用本机 Chrome / Edge 无头渲染 `index.html` 里的 `#art-*`，可用 `CHROME_PATH` 指定浏览器） |
+| 封面插画（矢量，内联在 `index.html` 的 SVG 精灵里） | `index.html` | 无封面时的兜底（首页头像、缺封面的专辑 / 歌手等） |
+| 旧占位音源（25 首 MP3，约 31 MB） | `src/assets/audio/<track-id>.mp3` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物；脚本 `scripts/make_audio.py` 依赖已删除的占位曲库，不再用于生成运行素材 |
+| 旧占位锁屏封面（512 px PNG） | `src/assets/artwork/<art>.png` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物 |
 | PWA 图标（192 / 512 / maskable 512 / apple-touch 180） | `public/icons/`、`public/apple-touch-icon.png` | `uv run --quiet --with pillow python scripts/make_icons.py` |
 
-音频脚本按封面风格（`art`）选择编曲预设并可复现（以曲目 id 作随机种子）；封面 PNG 与图标都由仓库内图形生成，无外部素材。
+真实曲库、封面与音频均由 BFF 从 Navidrome 代理提供，无仓库内静态素材。
 
 ## 目录结构
 
@@ -157,21 +161,19 @@ src/
 ├── sw.ts                 # Service Worker：预缓存外壳；字体 / 音源运行时缓存；音源 Range 切片
 ├── App.vue               # 手机外框 + 页面切换过渡（升起 / 退场 / 淡入淡出）+ 轻提示
 ├── router.ts             # 路由、登录守卫（未登录跳登录页、管理页要求管理员）与冷启动启动页守卫
-├── api/                  # API 客户端（统一错误处理、401 回登录）与认证 / 用户管理接口封装
-├── views/                # HomeView / LibraryView / SearchView / CollectionView / NowPlayingView / LyricsView / SplashView / LoginView / ProfileView / AdminUsersView
+├── api/                  # API 客户端（统一错误处理、401 回登录）与认证 / 用户管理 / 音乐接口封装（music.ts）
+├── views/                # HomeView / LibraryView / SearchView / CollectionView / ArtistView / NowPlayingView / LyricsView / SplashView / LoginView / ProfileView / AdminUsersView
 ├── components/           # AppIcon、AlbumArt、Cover、EqBars、WaveBar、TrackRow、MiniPlayer、TabBar、AppDock、QueueSheet、Highlight
 ├── stores/
-│   ├── player.ts         # 真实 <audio> 播放、队列 / 循环 / 随机、喜欢与收藏、持久化、Media Session 同步
+│   ├── catalog.ts        # 曲库仓库：曲库 / 心情 / 发现 / 详情加载、搜索与曲目 / 专辑 / 歌手 / 歌单缓存
+│   ├── player.ts         # 真实 <audio> 播放（/api/tracks/:id/audio）、队列 / 循环 / 随机、服务端收藏与本地缓存、持久化、Media Session 同步
 │   ├── auth.ts           # 登录态仓库：会话检查、登录 / 退出、用户资料更新
 │   ├── ui.ts             # 主题切换、轻提示
 │   └── search.ts         # 搜索历史
-├── data/
-│   ├── catalog.ts        # 示例曲库：8 张专辑 / 25 首歌曲 / 8 个歌单 / 热搜 / 歌词
-│   └── media.ts          # 音源与锁屏封面 URL 映射（import.meta.glob）
-├── lib/                  # 时间格式化、本地存储、Media Session 封装、离线音频缓存（下载 / 取消下载）、预设头像
+├── lib/                  # 时间格式化、本地存储、Media Session 封装、音乐媒体 URL（musicMedia）、设计稿矢量封面（art）、离线音频缓存（下载 / 取消下载）、预设头像
 ├── assets/
-│   ├── audio/            # 占位音源 MP3（运行时缓存）
-│   ├── artwork/          # 锁屏封面 PNG（预缓存）
+│   ├── audio/            # 旧占位音源 MP3（仅保留，不再引用 / 不打包）
+│   ├── artwork/          # 旧占位封面 PNG（仅保留，不再引用 / 不打包）
 │   └── fonts/            # Instrument Serif / Manrope（woff2）
 ├── styles/
 │   ├── tokens.css        # 深色「夜幕」设计令牌（字体栈、颜色、缓动）
@@ -188,18 +190,18 @@ public/
 └── apple-touch-icon.png
 scripts/
 ├── hash-password.ts      # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希
-├── make_audio.py         # 合成占位音源
-├── make_artwork.mjs      # 导出锁屏封面 PNG
+├── make_audio.py         # 旧占位音源生成脚本（不再用于运行素材）
+├── make_artwork.mjs      # 旧锁屏封面导出脚本（不再用于运行素材）
 └── make_icons.py         # 生成 PWA 图标
 design/                   # 界面设计稿 v0.2（静态展板，保留作设计参考）
 ```
 
 ## 尚未实现 / 下一步
 
-1. **前端接入 Navidrome 曲库**：BFF 已实现曲库、搜索、封面、音频流代理、歌词、收藏与播放上报接口（见「Navidrome 曲库与播放接口（BFF）」），但前端目前仍使用 `src/data/catalog.ts` 与 `src/data/media.ts` 的占位数据；下一步前端计划会替换占位曲库并接入这些接口。BFF 侧尚未实现转码、歌单写操作、播放队列跨设备同步与相似歌曲（见 [`docs/navidrome-integration-analysis.md`](docs/navidrome-integration-analysis.md)）。
+1. **曲库与播放后续**：歌单新建 / 编辑 / 删除；相似歌曲自动播放（队列抽屉开关目前只有界面状态）；播放队列跨设备同步（`getPlayQueue` / `savePlayQueue`）；显式转码（音频代理目前始终取原文件）；歌词翻译后端补齐。分析见 [`docs/navidrome-integration-analysis.md`](docs/navidrome-integration-analysis.md)。
 2. **账号功能补充**：头像上传（当前仅预设头像）；成员自助修改密码的独立入口（目前可由管理员在用户管理页重置密码）。
 3. **桌面端布局**：设计稿里的两块 1440 × 900 布局（桌面首页、沉浸歌词）尚未实现，目前宽屏下以手机外框展示。
-4. **占位功能**：新建歌单、定时关闭、分享、更多菜单；歌词翻译（「译」）；「自动播放相似歌曲」开关的实际行为；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
+4. **占位交互**：定时关闭、分享（Web Share / 分享文案）、更多菜单、新建歌单（＋）目前只弹轻提示；「下载」目前逐首串行缓存（按钮 title 显示百分比，没有独立进度界面，已下载的部分在中断后会保留）。
 5. **PWA 细节**：应用内安装引导、更新提示（目前静默自动更新）等尚未做。
 
 ## 界面设计稿（design/）

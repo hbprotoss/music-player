@@ -16,7 +16,7 @@ export default defineConfig({
       // 在 main.ts 里用 virtual:pwa-register 手动注册（见 src/main.ts）
       injectRegister: false,
       injectManifest: {
-        // 预缓存应用外壳；字体分片（22 MB）与音源（32 MB）改为运行时缓存，见 src/sw.ts
+        // 预缓存应用外壳；字体分片与 /api 音频改为运行时缓存，见 src/sw.ts
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         globIgnores: ['**/*.woff2', '**/*.mp3'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

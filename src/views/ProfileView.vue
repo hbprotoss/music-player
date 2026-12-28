@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
-import type { ArtId } from '@/data/catalog'
+import type { ArtId } from '@/lib/art'
 import { AVATAR_PRESETS, isAvatarId } from '@/lib/avatars'
 import { useOverlay } from '@/composables/useOverlay'
 import { authState, isAdmin, logout, updateProfile } from '@/stores/auth'

@@ -1,4 +1,4 @@
-import type { ArtId } from '@/data/catalog'
+import type { ArtId } from '@/lib/art'
 
 export interface AvatarPreset {
   id: ArtId

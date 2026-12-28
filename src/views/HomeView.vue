@@ -170,7 +170,7 @@ onMounted(() => {
                 :aria-label="`打开 ${continueCard.track.title}`"
                 @click="openSource"
               ></button>
-              <Cover :cover-art="continueCard.track.coverArt" :art="continueCard.track.art" :size="64" :radius="16" />
+              <Cover :cover-art="continueCard.track.coverArt" :art="'night'" :size="64" :radius="16" />
               <div class="continue-info">
                 <p v-if="continueCard.kicker" class="continue-kicker">{{ continueCard.kicker }}</p>
                 <h4 class="continue-title">{{ continueCard.track.title }}</h4>

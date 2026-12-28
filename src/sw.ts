@@ -1,8 +1,8 @@
 /* ==========================================================================
    拾音 SHIYIN · Service Worker（vite-plugin-pwa injectManifest）
-   - 应用外壳（HTML / JS / CSS / 图标 / 锁屏封面）构建时预缓存 → 离线可打开
-   - 中文字体分片、占位音源：运行时缓存 → 用过一次后离线可用，不拖慢首次安装
-   - 音源首次播放时拉取完整文件缓存；<audio> 的 Range 请求从整首响应里切片返回
+   - 应用外壳（HTML / JS / CSS / 图标）构建时预缓存 → 离线可打开
+   - 中文字体分片、音频：运行时缓存 → 用过一次后离线可用，不拖慢首次安装
+   - /api/tracks/:id/audio 首次播放时拉取完整文件缓存；<audio> 的 Range 请求从整首响应里切片返回
    ========================================================================== */
 /// <reference lib="webworker" />
 import { clientsClaim } from 'workbox-core'
@@ -39,11 +39,10 @@ registerRoute(
 const MEDIA_CACHE = 'shiyin-media-v1'
 const KEEP_CACHES = ['shiyin-fonts-v1', MEDIA_CACHE]
 
-// 音源（稳定音频接口 / 占位 .mp3）：CacheFirst + Range 支持
+// 音源（/api/tracks/:id/audio）：CacheFirst + Range 支持
 registerRoute(
   ({ request, url }) =>
     request.destination === 'audio' ||
-    url.pathname.endsWith('.mp3') ||
     /\/api\/tracks\/[^/]+\/audio$/.test(url.pathname),
   async ({ request }) => {
     const cache = await caches.open(MEDIA_CACHE)
