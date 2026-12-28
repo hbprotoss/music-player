@@ -242,6 +242,28 @@ function plainTitle(title: string): string {
               </ul>
             </section>
 
+            <section v-if="results.artists.length" class="results-sec">
+              <div class="sec-head">
+                <h3 class="sec-title sm">歌手 <em class="it">Artists</em></h3>
+                <span class="sec-note">{{ results.artists.length }} 位</span>
+              </div>
+              <div class="lib-list">
+                <RouterLink
+                  v-for="ar in results.artists"
+                  :key="ar.id"
+                  class="lib-row artist-row"
+                  :to="{ name: 'artist', params: { id: ar.id } }"
+                >
+                  <Cover :src="ar.imageUrl" :cover-art="ar.coverArt" :art="'night'" :size="48" radius="50%" />
+                  <span class="lib-row-text">
+                    <span class="lib-row-title"><Highlight :text="ar.name" :query="results.query" /></span>
+                    <span class="lib-row-sub">{{ ar.albumCount }} 张专辑</span>
+                  </span>
+                  <AppIcon class="lib-row-arrow" name="i-chev-right" :size="16" />
+                </RouterLink>
+              </div>
+            </section>
+
             <section v-if="results.albums.length" class="results-sec">
               <div class="sec-head">
                 <h3 class="sec-title sm">专辑 <em class="it">Albums</em></h3>

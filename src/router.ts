@@ -3,6 +3,7 @@ import HomeView from '@/views/HomeView.vue'
 import LibraryView from '@/views/LibraryView.vue'
 import SearchView from '@/views/SearchView.vue'
 import CollectionView from '@/views/CollectionView.vue'
+import ArtistView from '@/views/ArtistView.vue'
 import NowPlayingView from '@/views/NowPlayingView.vue'
 import LyricsView from '@/views/LyricsView.vue'
 import SplashView from '@/views/SplashView.vue'
@@ -38,6 +39,7 @@ export const router = createRouter({
       path: '/album/:id', name: 'album', component: CollectionView,
       props: (route) => ({ kind: 'album', id: String(route.params.id) }),
     },
+    { path: '/artist/:id', name: 'artist', component: ArtistView },
     { path: '/now-playing', name: 'now-playing', component: NowPlayingView, meta: { overlayDepth: 1 } },
     { path: '/lyrics', name: 'lyrics', component: LyricsView, meta: { overlayDepth: 2 } },
     { path: '/splash', name: 'splash', component: SplashView },
