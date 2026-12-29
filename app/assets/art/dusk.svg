@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><defs>
+      <linearGradient id="g-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFA152"/><stop offset=".42" stop-color="#FF6161"/><stop offset="1" stop-color="#6A1D68"/></linearGradient>
+      <linearGradient id="g-dusk-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF2BC"/><stop offset="1" stop-color="#FF7E45"/></linearGradient>
+      <mask id="m-dusk-sun"><rect width="300" height="300" fill="#fff"/><rect x="40" y="158" width="220" height="6" fill="#000"/><rect x="40" y="172" width="220" height="9" fill="#000"/><rect x="40" y="188" width="220" height="12" fill="#000"/></mask>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-dusk)"/>
+    <circle cx="150" cy="150" r="86" fill="url(#g-dusk-sun)" mask="url(#m-dusk-sun)"/>
+    <path d="M0 236c40-24 76-30 118-10 34 16 64 8 98-10 30-16 60-10 84 8v76H0z" fill="#3C0F40"/>
+    <path d="M0 268c50-18 90-4 140-8s110-24 160-6v46H0z" fill="#1E0824"/>
+    <g fill="none" stroke="#2B0B30" stroke-width="2.2" stroke-linecap="round">
+      <path d="M64 86c4-5 9-5 12 0 3-5 8-5 12 0"/><path d="M214 62c3-4 7-4 9.5 0 2.5-4 6.5-4 9.5 0"/>
+    </g></svg>

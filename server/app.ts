@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppConfig } from './config'
 import { migrate } from './db'
 import { requireAdmin, requireAuth } from './auth/middleware'
+import { corsGuard } from './auth/cors'
 import { mapNavidromeError } from './auth/navidrome'
 import { originGuard } from './auth/origin'
 import { LoginRateLimiter } from './auth/rateLimit'
@@ -42,6 +43,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   })
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
+  app.use('/api/*', corsGuard(deps.config))
   app.use('/api/*', originGuard(deps.config))
   app.get('/api/health', (c) => c.json({ ok: true }))
   app.route(

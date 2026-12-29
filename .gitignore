@@ -19,6 +19,10 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+# NSH (跨平台原生客户端) 生成文件
+.nsh/
+target/
+
 # temp
 .shots/
 .tmp-*/

@@ -1,0 +1,15 @@
+{
+  "name": "拾音",
+  "id": "dev.shiyin.player",
+  "version": "0.2.0",
+  "build": 1,
+  "entry": "app/App.tsx",
+  "icon": "app/assets/icon.png",
+  "appearance": "system",
+  "locales": ["zh-CN"],
+  "window": {
+    "title": "拾音 SHIYIN",
+    "defaultSize": { "width": 440, "height": 900 },
+    "minSize": { "width": 360, "height": 600 }
+  }
+}

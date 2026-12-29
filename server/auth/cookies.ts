@@ -26,7 +26,21 @@ export function clearSessionCookie(c: Context, opts: { secure: boolean }): void 
   })
 }
 
+/**
+ * 读取当前请求的会话令牌：
+ * 1. `Authorization: Bearer <token>`（原生客户端 / NSH 应用）
+ * 2. `?st=<token>`（`<Image>` / `AudioPlayer` 等无法自定义请求头的媒体请求）
+ * 3. `shiyin_session` Cookie（Web 端）
+ */
 export function readSessionToken(c: Context): string | undefined {
+  const authorization = c.req.header('authorization')
+  if (authorization) {
+    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim())
+    const token = match?.[1]?.trim()
+    if (token) return token
+  }
+  const queryToken = c.req.query('st')
+  if (queryToken) return queryToken
   const token = getCookie(c, SESSION_COOKIE_NAME)
   return token ? token : undefined
 }

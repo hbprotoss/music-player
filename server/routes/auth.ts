@@ -98,7 +98,12 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
       secure: deps.config.cookieSecure,
       ...(input.remember ? { maxAgeSeconds: deps.config.rememberSessionTtlSeconds } : {}),
     })
-    return c.json({ user: toPublicUser(user) })
+    // 原生客户端（NSH 应用）无法依赖浏览器 Cookie，显式请求时在响应体中返回令牌；
+    // Web 端不发送该请求头，令牌仍然只存在于 HttpOnly Cookie 中。
+    const includeToken = c.req.header('x-session-token') === '1'
+    return c.json(
+      includeToken ? { user: toPublicUser(user), token } : { user: toPublicUser(user) },
+    )
   })
 
   routes.post('/logout', (c) => {

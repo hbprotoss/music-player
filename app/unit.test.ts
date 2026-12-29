@@ -1,0 +1,140 @@
+import { expect, test } from "nsh/test";
+import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
+import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
+import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
+import { formatLabel } from "./lib/media";
+import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
+import type { LyricsLine } from "./api/types";
+
+test("formatTime: m:ss with floor and guards", () => {
+  expect(formatTime(0)).toBe("0:00");
+  expect(formatTime(65)).toBe("1:05");
+  expect(formatTime(214.9)).toBe("3:34");
+  expect(formatTime(3599)).toBe("59:59");
+  expect(formatTime(-5)).toBe("0:00");
+  expect(formatTime(Number.NaN)).toBe("0:00");
+  expect(formatTime(Number.POSITIVE_INFINITY)).toBe("0:00");
+});
+
+test("formatTotalDuration: minutes and hours", () => {
+  expect(formatTotalDuration(0)).toBe("0 分钟");
+  expect(formatTotalDuration(45)).toBe("1 分钟");
+  expect(formatTotalDuration(465)).toBe("8 分钟");
+  expect(formatTotalDuration(3600)).toBe("1 小时");
+  expect(formatTotalDuration(4500)).toBe("1 小时 15 分");
+  expect(formatTotalDuration(Number.NaN)).toBe("0 分钟");
+});
+
+test("greetingFor: time-of-day buckets", () => {
+  const at = (hour: number): string => greetingFor(new Date(2026, 11, 29, hour, 0, 0));
+  expect(at(3)).toBe("夜深了");
+  expect(at(6)).toBe("早上好");
+  expect(at(11)).toBe("中午好");
+  expect(at(13)).toBe("下午好");
+  expect(at(18)).toBe("晚上好");
+  expect(at(23)).toBe("晚上好");
+});
+
+test("dateLabel: month, day and weekday", () => {
+  expect(dateLabel(new Date(2026, 11, 27))).toBe("12月27日 · 周日");
+  expect(dateLabel(new Date(2026, 11, 29))).toBe("12月29日 · 周二");
+});
+
+test("clamp: keeps values within range", () => {
+  expect(clamp(5, 0, 10)).toBe(5);
+  expect(clamp(-1, 0, 10)).toBe(0);
+  expect(clamp(11, 0, 10)).toBe(10);
+});
+
+test("formatLabel: lossless, bitrate and fallbacks", () => {
+  expect(formatLabel({ suffix: "flac" })).toBe("FLAC · 无损");
+  expect(formatLabel({ suffix: " wav " })).toBe("WAV · 无损");
+  expect(formatLabel({ suffix: "mp3", bitRate: 320 })).toBe("MP3 · 320k");
+  expect(formatLabel({ suffix: "aac", bitRate: 960000 })).toBe("AAC · 960k");
+  expect(formatLabel({ suffix: "ogg" })).toBe("OGG");
+  expect(formatLabel({ contentType: "audio/ogg; codecs=opus" })).toBe("OGG");
+  expect(formatLabel({})).toBe("音频");
+  expect(formatLabel({ contentType: "audio/*" })).toBe("音频");
+});
+
+test("activeLyricIndex: synced lines follow start times", () => {
+  const lines: LyricsLine[] = [
+    { start: 0, text: "a" },
+    { start: 5, text: "b" },
+    { start: 10, text: "c" },
+  ];
+  expect(activeLyricIndex(lines, 0, 100)).toBe(0);
+  expect(activeLyricIndex(lines, 4.9, 100)).toBe(0);
+  expect(activeLyricIndex(lines, 5, 100)).toBe(1);
+  expect(activeLyricIndex(lines, 9.9, 100)).toBe(1);
+  expect(activeLyricIndex(lines, 10, 100)).toBe(2);
+  expect(activeLyricIndex(lines, 999, 100)).toBe(2);
+});
+
+test("activeLyricIndex: unsynced lines split by progress", () => {
+  const lines: LyricsLine[] = [{ text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }];
+  expect(activeLyricIndex(lines, 0, 100)).toBe(0);
+  expect(activeLyricIndex(lines, 24, 100)).toBe(0);
+  expect(activeLyricIndex(lines, 25, 100)).toBe(1);
+  expect(activeLyricIndex(lines, 75, 100)).toBe(3);
+  expect(activeLyricIndex(lines, 150, 100)).toBe(3);
+  expect(activeLyricIndex([], 10, 100)).toBe(0);
+});
+
+test("lyricSeekTime: start time, or the middle of an unsynced slice", () => {
+  const synced: LyricsLine[] = [{ text: "a" }, { start: 12, text: "b" }, { text: "c" }];
+  expect(lyricSeekTime(synced, 1, 100)).toBe(12);
+  const unsynced: LyricsLine[] = [{ text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }];
+  expect(lyricSeekTime(unsynced, 0, 100)).toBe(12.5);
+  expect(lyricSeekTime(unsynced, 2, 100)).toBe(62.5);
+  expect(lyricSeekTime(unsynced, 9, 100)).toBe(87.5);
+  expect(lyricSeekTime(unsynced, 0, 0)).toBe(0);
+  expect(lyricSeekTime([], 0, 100)).toBe(0);
+});
+
+test("shouldScrobble: min(50%, 240s) rule", () => {
+  expect(shouldScrobble(99, 200)).toBe(false);
+  expect(shouldScrobble(100, 200)).toBe(true);
+  expect(shouldScrobble(239, 600)).toBe(false);
+  expect(shouldScrobble(240, 600)).toBe(true);
+  expect(shouldScrobble(10, 0)).toBe(false);
+});
+
+test("createScrobbleTracker: start once, submit at threshold, reset on finish", () => {
+  const sent: { id: string; time?: number; submission?: boolean }[][] = [];
+  let clock = 1000;
+  const tracker = createScrobbleTracker({
+    send: async (items) => {
+      sent.push(items);
+    },
+    now: () => clock,
+  });
+
+  tracker.start("t1", 200);
+  tracker.start("t1", 200); // same track: no duplicate start
+  expect(sent).toEqual([[{ id: "t1", time: 1000, submission: false }]]);
+
+  tracker.update(50);
+  expect(sent.length).toBe(1);
+  tracker.update(100);
+  tracker.update(150); // already submitted
+  expect(sent).toEqual([
+    [{ id: "t1", time: 1000, submission: false }],
+    [{ id: "t1", time: 1000, submission: true }],
+  ]);
+
+  tracker.finish();
+  clock = 2000;
+  tracker.start("t2", 100);
+  expect(sent.length).toBe(3);
+  expect(sent[2]).toEqual([{ id: "t2", time: 2000, submission: false }]);
+});
+
+test("isAvatarId: only known presets", () => {
+  expect(AVATAR_PRESETS.length).toBe(8);
+  expect(isAvatarId("night")).toBe(true);
+  expect(isAvatarId("neon")).toBe(true);
+  expect(isAvatarId("unknown")).toBe(false);
+  expect(isAvatarId(null)).toBe(false);
+  expect(isAvatarId(3)).toBe(false);
+});

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><defs>
+      <linearGradient id="g-mist-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBD8DF"/><stop offset=".5" stop-color="#90A4B4"/><stop offset="1" stop-color="#3D5266"/></linearGradient>
+      <linearGradient id="g-mist-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5EFE4" stop-opacity="0"/><stop offset=".5" stop-color="#F5EFE4" stop-opacity=".42"/><stop offset="1" stop-color="#F5EFE4" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="300" height="300" fill="url(#g-mist-sky)"/>
+    <circle cx="212" cy="84" r="30" fill="#FFF6E8" opacity=".92"/>
+    <path d="M64 98c4-5 9-5 12 0 3-5 8-5 12 0" fill="none" stroke="#33485C" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M0 196 62 132l38 36 54-70 64 74 36-30 46 40v88H0z" fill="#6E8699" opacity=".78"/>
+    <rect y="184" width="300" height="44" fill="url(#g-mist-fog)"/>
+    <path d="M0 232 70 172l44 40 50-52 62 66 40-26 34 28v72H0z" fill="#4A6379"/>
+    <rect y="216" width="300" height="36" fill="url(#g-mist-fog)" opacity=".7"/>
+    <path d="M0 264c50-26 90-20 140-6s100 6 160-10v52H0z" fill="#22364A"/></svg>

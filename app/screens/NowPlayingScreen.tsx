@@ -1,0 +1,521 @@
+import type { ImageStyle } from "nsh";
+import { Image, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
+import { NavPage } from "nsh/base";
+import { coverUrl } from "../api/client";
+import { Art, Cover } from "../components/Cover";
+import { Icon, type IconName } from "../components/Icon";
+import { IconButton, EmptyState } from "../components/ui";
+import { QueueSheet } from "../components/QueueSheet";
+import { WaveBar } from "../components/WaveBar";
+import { formatTime } from "../lib/format";
+import { formatLabel } from "../lib/media";
+import { collapseNowPlaying, goHome, openLyrics } from "../nav";
+import {
+  currentTrack,
+  cycleRepeat,
+  hasCurrentTrack,
+  isLiked,
+  isPlaying,
+  next,
+  position,
+  prev,
+  progress,
+  remaining,
+  repeat,
+  seekRatio,
+  shuffle,
+  sourceLabel,
+  toggleLike,
+  togglePlay,
+  toggleShuffle,
+} from "../state/player";
+import { queueSheetOpen, showToast } from "../state/ui";
+import { FONT_LATIN, FONT_SERIF, ON_COVER, t } from "../theme";
+
+function ambientArtStyle(): ImageStyle {
+  const p = t();
+  return {
+    position: "absolute",
+    left: "-20%",
+    top: "-18%",
+    width: "140%",
+    height: "140%",
+    opacity: p.ambientOpacityArt,
+    filter: p.ambientFilterArt,
+  };
+}
+
+function compactLayout(): boolean {
+  return windowSize().height <= 700;
+}
+
+function repeatLabel(): string {
+  if (repeat() === "one") return "单曲循环";
+  if (repeat() === "off") return "不循环";
+  return "列表循环";
+}
+
+function CtrlButton(props: {
+  testID?: string;
+  icon: IconName;
+  size: number;
+  label: string;
+  active?: boolean;
+  sm?: boolean;
+  onPress: () => void;
+}) {
+  const box = (): number => (props.sm ? 38 : 44);
+  return (
+    <View
+      testID={props.testID}
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ pressed: Boolean(props.active) }}
+      onPress={props.onPress}
+      activeStyle={{ opacity: 0.7, scale: 0.9 }}
+      style={{
+        width: box(),
+        height: box(),
+        flexShrink: 0,
+        borderRadius: 999,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon name={props.icon} size={props.size} color={props.active ? t().accent : t().text2} />
+    </View>
+  );
+}
+
+function UtilButton(props: {
+  testID?: string;
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  const color = (): string => (props.active ? t().accent : t().text3);
+  return (
+    <View
+      testID={props.testID}
+      role="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ pressed: Boolean(props.active) }}
+      onPress={props.onPress}
+      activeStyle={{ opacity: 0.7, scale: 0.94 }}
+      style={{ width: 58, flexShrink: 0, alignItems: "center", gap: 6 }}
+    >
+      <Icon name={props.icon} size={21} color={props.active ? t().accent : t().text2} />
+      <Text
+        style={{
+          fontSize: 10.5,
+          letterSpacing: 0.52,
+          lineHeight: 13,
+          color: color(),
+        }}
+      >
+        {props.label}
+      </Text>
+    </View>
+  );
+}
+
+/** 正在播放页（移动端全屏）：毛玻璃封面背景 + 黑胶 + 波形进度 + 播放控制 */
+export function NowPlayingScreen() {
+  const ambientFailed = signal("");
+
+  const ambientCover = (): string => (hasCurrentTrack() ? currentTrack().coverArt ?? "" : "");
+  const likedNow = (): boolean => hasCurrentTrack() && isLiked(currentTrack().id);
+  const coverSize = (): number => Math.min(316, Math.round(windowSize().height * 0.38));
+
+  const discStyle = (): ImageStyle => {
+    const size = coverSize();
+    return {
+      position: "absolute",
+      left: size * 0.139,
+      top: size * 0.019,
+      width: size * 0.962,
+      height: size * 0.962,
+      borderRadius: 9999,
+      backgroundImage: "repeating-radial-gradient(circle at 50% 50%, #0E0E12 0 2px, #1D1D24 2px 4px)",
+      boxShadow: t().discShadow,
+      animationName: isPlaying() ? "spin" : undefined,
+      animationDuration: 26000,
+      animationIterationCount: "infinite",
+      animationTimingFunction: "linear",
+    };
+  };
+
+  const discLabelStyle = (): ImageStyle => {
+    const size = coverSize();
+    const inset = size * 0.26;
+    return {
+      position: "absolute",
+      left: inset,
+      top: inset,
+      right: inset,
+      bottom: inset,
+      borderRadius: 9999,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundImage: `radial-gradient(circle at 50% 50%, #1A1A22 0 13%, ${t().accent} 13% 60%, #C94A1F 60% 100%)`,
+      boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.16)",
+    };
+  };
+
+  const onToggleLike = (): void => {
+    if (hasCurrentTrack()) void toggleLike(currentTrack().id);
+  };
+
+  return (
+    <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
+      <View style={{ flex: 1, backgroundColor: t().bg1, position: "relative", overflow: "hidden" }}>
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            overflow: "hidden",
+            pointerEvents: "none",
+          }}
+        >
+          <If
+            when={!!ambientCover() && ambientFailed() !== ambientCover()}
+            else={<Art art="night" style={ambientArtStyle()} />}
+          >
+            {() => (
+              <Image
+                src={coverUrl(ambientCover(), 512)}
+                onError={() => ambientFailed.set(ambientCover())}
+                style={ambientArtStyle()}
+              />
+            )}
+          </If>
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              backgroundImage: t().ambientShadeArt,
+            }}
+          />
+        </View>
+
+        <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ flexGrow: 1 }}>
+          <View style={{ flex: 1, paddingBottom: Math.max(safeArea().bottom, 14) }}>
+            <View
+              style={{
+                height: 46,
+                paddingLeft: 12,
+                paddingRight: 12,
+                flexShrink: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <IconButton
+                testID="np-close"
+                icon="chev-down"
+                label="收起播放页"
+                iconSize={24}
+                onPress={collapseNowPlaying}
+              />
+              <View style={{ flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 8, alignItems: "center" }}>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: 2.2,
+                    lineHeight: 14,
+                    color: t().text3,
+                  }}
+                >
+                  正在播放
+                </Text>
+                <Text
+                  style={{ numberOfLines: 1,
+                    marginTop: 3,
+                    fontSize: 12,
+                    letterSpacing: 0.36,
+                    lineHeight: 16,
+                    color: t().text2,
+                  }}
+                >
+                  {hasCurrentTrack() ? sourceLabel() : "暂无歌曲"}
+                </Text>
+              </View>
+              <IconButton
+                testID="np-more"
+                icon="more"
+                label="更多"
+                iconSize={22}
+                onPress={() => showToast("示例数据：更多操作暂未开放")}
+              />
+            </View>
+
+            <If
+              when={hasCurrentTrack()}
+              else={
+                <EmptyState
+                  testID="np-empty"
+                  icon="disc"
+                  title="还没有播放中的歌曲"
+                  message="去音乐库挑一首喜欢的歌，或从首页心情歌单开始播放。"
+                  actionLabel="返回首页"
+                  onAction={goHome}
+                />
+              }
+            >
+              <View
+                style={{
+                  marginTop: compactLayout() ? 10 : 26,
+                  flexShrink: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <View style={{ position: "relative", width: coverSize(), height: coverSize() }}>
+                  <View style={discStyle()}>
+                    <View style={discLabelStyle()}>
+                      <View
+                        style={{
+                          width: 16,
+                          height: 16,
+                          borderRadius: 8,
+                          backgroundColor: "#0B0B0F",
+                          boxShadow: "0 0 0 2px rgba(245, 239, 228, 0.25)",
+                        }}
+                      />
+                    </View>
+                  </View>
+                  <Cover
+                    coverArt={currentTrack().coverArt}
+                    art="night"
+                    size={coverSize()}
+                    radius={28}
+                    style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
+                  >
+                    <View
+                      style={{
+                        position: "absolute",
+                        left: 12,
+                        top: 12,
+                        zIndex: 2,
+                        height: 24,
+                        paddingLeft: 10,
+                        paddingRight: 10,
+                        borderRadius: 999,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        backgroundColor: "rgba(8, 8, 12, 0.48)",
+                        borderWidth: 1,
+                        borderColor: "rgba(245, 239, 228, 0.2)",
+                        backdropFilter: "blur(12px)",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          letterSpacing: 0.8,
+                          lineHeight: 14,
+                          color: ON_COVER,
+                        }}
+                      >
+                        {formatLabel(currentTrack())}
+                      </Text>
+                    </View>
+                  </Cover>
+                </View>
+              </View>
+
+              <View
+                style={{
+                  marginTop: compactLayout() ? 14 : 28,
+                  paddingLeft: 26,
+                  paddingRight: 26,
+                  flexShrink: 0,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{ numberOfLines: 1,
+                      fontFamily: FONT_SERIF,
+                      fontWeight: 800,
+                      fontSize: 27,
+                      letterSpacing: 1.08,
+                      lineHeight: 34,
+                      color: t().text,
+                    }}
+                  >
+                    {currentTrack().title}
+                  </Text>
+                  <Text
+                    style={{ numberOfLines: 1,
+                      marginTop: 6,
+                      fontSize: 13.5,
+                      letterSpacing: 0.27,
+                      lineHeight: 19,
+                      color: t().text2,
+                    }}
+                  >
+                    {`${currentTrack().artist} · 专辑《${currentTrack().album}》`}
+                  </Text>
+                </View>
+                <IconButton
+                  testID="np-like"
+                  icon={likedNow() ? "heart-fill" : "heart"}
+                  label={likedNow() ? "取消喜欢" : "喜欢"}
+                  variant="round44"
+                  iconSize={20}
+                  active={likedNow()}
+                  onPress={onToggleLike}
+                />
+              </View>
+
+              <View style={{ marginTop: compactLayout() ? 14 : 26, paddingLeft: 26, paddingRight: 26, flexShrink: 0 }}>
+                <WaveBar
+                  testID="np-wave"
+                  progress={progress()}
+                  bars={54}
+                  seed={3}
+                  label="播放进度"
+                  onSeek={seekRatio}
+                />
+                <View
+                  style={{
+                    marginTop: 9,
+                    flexDirection: "row",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: FONT_LATIN,
+                      fontSize: 17,
+                      letterSpacing: 0.51,
+                      lineHeight: 18,
+                      color: t().text,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {formatTime(position())}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: FONT_LATIN,
+                      fontSize: 17,
+                      letterSpacing: 0.51,
+                      lineHeight: 18,
+                      color: t().text3,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {`-${formatTime(remaining())}`}
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={{
+                  marginTop: compactLayout() ? 8 : 20,
+                  paddingLeft: 26,
+                  paddingRight: 26,
+                  flexShrink: 0,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <CtrlButton
+                  testID="np-shuffle"
+                  icon="shuffle"
+                  size={21}
+                  label="随机播放"
+                  active={shuffle()}
+                  onPress={toggleShuffle}
+                />
+                <CtrlButton testID="np-prev" icon="prev" size={30} label="上一首" onPress={prev} />
+                <View
+                  testID="np-play"
+                  role="button"
+                  accessibilityLabel={isPlaying() ? "暂停" : "播放"}
+                  accessibilityState={{ pressed: isPlaying() }}
+                  onPress={togglePlay}
+                  activeStyle={{ opacity: 0.9, scale: 0.95 }}
+                  style={{
+                    width: 72,
+                    height: 72,
+                    flexShrink: 0,
+                    borderRadius: 36,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: t().accent,
+                    boxShadow: t().playBigShadow,
+                  }}
+                >
+                  <Icon name={isPlaying() ? "pause" : "play"} size={28} color={t().accentInk} />
+                </View>
+                <CtrlButton testID="np-next" icon="next" size={30} label="下一首" onPress={next} />
+                <CtrlButton
+                  testID="np-repeat"
+                  icon="repeat"
+                  size={21}
+                  label={repeatLabel()}
+                  active={repeat() === "one"}
+                  onPress={cycleRepeat}
+                />
+              </View>
+
+              <View
+                style={{
+                  marginTop: "auto",
+                  paddingTop: compactLayout() ? 12 : 24,
+                  paddingLeft: 30,
+                  paddingRight: 30,
+                  flexShrink: 0,
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  justifyContent: "space-between",
+                }}
+              >
+                <UtilButton testID="np-lyrics" icon="lyrics" label="歌词" onPress={openLyrics} />
+                <UtilButton
+                  icon="timer"
+                  label="定时"
+                  onPress={() => showToast("示例数据：定时关闭暂未开放")}
+                />
+                <UtilButton
+                  icon="share"
+                  label="分享"
+                  onPress={() => showToast("分享文案已复制（示例）")}
+                />
+                <UtilButton
+                  testID="np-queue"
+                  icon="queue"
+                  label="队列"
+                  active={queueSheetOpen()}
+                  onPress={() => queueSheetOpen.set(true)}
+                />
+              </View>
+            </If>
+          </View>
+        </Scroll>
+
+        <If when={hasCurrentTrack()}>
+          <QueueSheet />
+        </If>
+      </View>
+    </NavPage>
+  );
+}

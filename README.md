@@ -6,6 +6,7 @@
 | --- | --- |
 | 前端应用（Vue 3 + Vite + TypeScript + vite-plugin-pwa，移动端优先） | 仓库根目录 `src/` |
 | 后端 BFF（Hono + `node:sqlite`，登录会话、账号管理与 Navidrome 凭据绑定） | `server/` |
+| NSH 跨平台原生客户端（Native Shell + TSX，只含音乐播放器；复用同一个 BFF） | `app/`、`nsh.json`，见下文「NSH 原生客户端」 |
 | 界面设计稿 v0.2（静态展板：移动端 8 屏 / 桌面端 2 屏 / 设计规范） | [`design/index.html`](design/index.html)，浏览器直接打开 |
 
 ## 运行
@@ -26,6 +27,36 @@ npm test          # 运行前端与 BFF 测试
 登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
 
 **使用前提**：必须先由管理员在「管理家人账号」（`/#/admin/users`）为每个成员绑定其 Navidrome 用户名与 API key；未绑定或绑定失效时，音乐接口返回 `409 navidrome_not_bound`。前端曲库、封面、音频、歌词、收藏与播放上报都通过 BFF 访问 Navidrome，见「Navidrome 曲库与播放接口（BFF）」。
+
+## NSH 原生客户端
+
+`app/` + 根目录 `nsh.json` 用 [Native Shell (NSH)](https://nsh.dev/docs/)（Rust 内核的原生 UI 框架，界面用 TSX + 信号式响应编写，不是 React）实现了完整的**音乐播放器**，后端直接复用仓库现有的 `server/` BFF：
+
+- **范围**：只实现音乐播放器（登录、首页、音乐库、搜索、歌单 / 专辑 / 歌手详情、正在播放、播放队列、歌词、账号资料与外观主题）。**账号管理（`/admin/users`）仍然只在 Web 端操作**——原生端的资料页对管理员只显示一行提示。
+- **界面**：移动端单列布局（与设计稿一致的双主题「夜幕 / 晨雾」、字体与波形进度条）；在宽窗口 / 浏览器里内容列居中，最大宽度 480。未移植 Web 端的桌面双栏布局、PWA 离线下载、启动页动画。
+- **会话**：登录时原生端在请求头带 `X-Session-Token: 1`，BFF 在响应体里额外返回 `token`（Web 端不发这个头，仍然只用 HttpOnly Cookie）。之后 `fetch` 请求带 `Authorization: Bearer <token>`；`<Image>` 与 `AudioPlayer` 无法自定义请求头的封面 / 音频地址改为附 `?st=<token>` 查询参数。勾选「记住我」时令牌写入 NSH Storage（`shiyin-token`）跨启动恢复；未勾选只留在内存里。收到 401 会清除本地会话并回到登录页；带令牌启动时若连不上服务器，则回退到上次缓存的用户信息（离线可看缓存与上次队列）。若连接的是未包含上述 BFF 改动的旧版服务端（登录响应不含 `token`），登录页会直接提示「服务端未返回登录令牌，请更新并重启后端服务」。
+- **服务器地址**：登录页「服务器地址」可填写 BFF 地址。原生端留空默认为 `http://127.0.0.1:8787`；Web 构建留空为与页面同源，也可显式填写 BFF 地址（此时需要把 Web 页面来源加入 BFF 的 `APP_ORIGINS`，跨域与预检由 `server/auth/cors.ts` 放行）。
+- **需要 NSH CLI**（0.11 及以上，`nsh` 需在 PATH 中）：
+
+  ```bash
+  nsh check                      # 类型检查（自动生成并维护 app/.nsh/）
+  nsh test                       # 无头运行单元测试 + 端到端界面流程测试（app/unit.test.ts、app/flows.test.tsx）
+  nsh run                        # 桌面窗口运行（Windows / macOS / Linux）
+  nsh run --target web           # 浏览器开发服务器：http://127.0.0.1:8790
+  nsh build                      # 编译到 .nsh/out
+  nsh package --target web       # 打包为静态 Web 站点（生成产物目录 `拾音/`；也可 --target windows / macos / linux / ios / android）
+  ```
+
+  打包为 Web 静态站点后若站点使用 Content-Security-Policy，需要允许 `script-src 'self' 'wasm-unsafe-eval'` 与 `img-src 'self' blob: data:`（`nsh package` 会提示）；原生安装包可直接用 `nsh package --target windows` 等生成。
+
+- **测试**：`app/unit.test.ts` 覆盖格式化、歌词索引、播放上报、音质标签、头像预设等纯逻辑；`app/flows.test.tsx` 用 `nsh/test` 在无头引擎里走完整流程（登录 / 401 / 记住我与会话恢复、首页心情与主题切换、音乐库排序 / 专辑 / 歌单 / 歌手筛选、搜索防抖 / 高亮 / 历史、播放控制与 AudioPlayer 指令、队列抽屉、歌词同步与错误重试、资料保存与退出登录），假后端在 `app/testFixtures.ts`。
+- **与 Web 端的差异**：原生框架没有 Service Worker / 离线下载与 `HTMLAudioElement`，因此原生端不含整张歌单下载；Media Session 只接入了播放 / 暂停 / 停止（无进度与上一首 / 下一首）；「定时」「分享」「更多」「新建歌单」与队列抽屉的「自动播放相似歌曲」开关与 Web 端一样只是界面占位。
+- **BFF 为原生端做的增量改动**（均向后兼容 Web 端）：
+  - `server/auth/cookies.ts`：`readSessionToken` 依次读取 `Authorization: Bearer`、`?st=`、`shiyin_session` Cookie；
+  - `server/routes/auth.ts`：登录请求带 `X-Session-Token: 1` 时响应体返回 `{ user, token }`；
+  - `server/auth/cors.ts` + `server/app.ts`：对 `APP_ORIGINS` 白名单来源回显 CORS 头并处理 `OPTIONS` 预检（放行 `Authorization`、`X-Session-Token` 等请求头，暴露 `Content-Range` / `Accept-Ranges` / `Retry-After`）；
+  - `server/routes/nativeAuth.test.ts`：覆盖令牌登录、Bearer / `?st=` 鉴权与 CORS 预检。
+- **代码结构**：`app/App.tsx`（启动、登录门、`NavStack` 路由与全局轻提示）；`app/theme.ts`（双主题调色板与字体）；`app/api/`（客户端与接口封装）；`app/state/`（会话、曲库、播放器、界面状态）；`app/lib/`（纯逻辑）；`app/components/` 与 `app/screens/`（界面）；`app/assets/`（图标、字体、内置封面与头像插画、应用图标）。`app/.nsh/` 与 `.nsh/` 是 NSH 生成的文件，已在 `.gitignore` 中忽略。
 
 ## 登录与账号
 
