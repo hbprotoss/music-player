@@ -3,7 +3,7 @@
    品牌标 / 主导航 / 我的歌单 / 账号与主题切换；桌面端不显示底部页签栏。
    ========================================================================== */
 import type { ViewStyle } from "nsh";
-import { colorScheme, Scroll, Text, View } from "nsh";
+import { colorScheme, Scroll, signal, Text, View } from "nsh";
 import { TitleBar, Tooltip } from "nsh/base";
 import { isAvatarId, type ArtId } from "../lib/avatars";
 import { kick } from "../lib/async";
@@ -11,7 +11,17 @@ import { openLibrary, openPlaylist, openProfile, switchTab, topRoute, type TabNa
 import { library, loadLibrary } from "../state/catalog";
 import { hasCurrentTrack, isPlaying, sourceId, sourceKind } from "../state/player";
 import { user } from "../state/session";
-import { sidebarCollapsed, sidebarEffectiveWidth, toggleSidebarCollapsed } from "../state/sidebar";
+import {
+  beginSidebarDrag,
+  cancelSidebarDrag,
+  finishSidebarDrag,
+  previewSidebarDrag,
+  sidebarCollapsed,
+  sidebarDragging,
+  sidebarEffectiveWidth,
+  sidebarWidth,
+  toggleSidebarCollapsed,
+} from "../state/sidebar";
 import { EASE, FONT_SERIF, t, toggleThemePreference } from "../theme";
 import { Cover } from "./Cover";
 import { EqBars } from "./EqBars";
@@ -103,6 +113,10 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
     const r = route();
     return r?.name === "playlist" && r.id === id;
   };
+
+  const dragStartX = signal(0);
+  const dragStartWidth = signal(sidebarWidth());
+  const dragStartCollapsed = signal(false);
 
   return (
     <If when={!props.hidden}>
@@ -438,6 +452,45 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             <Icon name={colorScheme() === "dark" ? "sun" : "moon"} size={17} color={t().text3} />
           </View>
         </View>
+
+        {/* 右缘拖拽条：拖动调整侧栏宽度，双击折叠 / 展开 */}
+        <View
+          testID="sidebar-resize"
+          accessibilityLabel="调整侧栏宽度"
+          role="adjustable"
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={(e) => {
+            dragStartX.set(e.pageX);
+            dragStartWidth.set(sidebarWidth());
+            dragStartCollapsed.set(sidebarCollapsed());
+            beginSidebarDrag();
+            return true;
+          }}
+          onResponderMove={(e) => {
+            if (!sidebarDragging() || dragStartCollapsed()) return;
+            previewSidebarDrag(dragStartWidth() + (e.pageX - dragStartX()));
+          }}
+          onResponderRelease={(e) => {
+            if (!sidebarDragging()) return;
+            finishSidebarDrag(dragStartWidth(), e.pageX - dragStartX(), dragStartCollapsed());
+          }}
+          onResponderTerminate={() => {
+            if (sidebarDragging()) cancelSidebarDrag();
+          }}
+          onPress={(e) => {
+            if (e.clickCount === 2) toggleSidebarCollapsed();
+          }}
+          hoverStyle={{ backgroundColor: t().accent }}
+          style={{
+            position: "absolute",
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 6,
+            cursor: "col-resize",
+            backgroundColor: "transparent",
+          }}
+        />
       </View>
     </If>
   );

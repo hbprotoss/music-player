@@ -399,3 +399,69 @@ test("desktop sidebar: collapses to icons and expands back", async () => {
   expect(app.texts("id:side-nav-home").join("")).toContain("首页");
   expect(app.accessibility("id:side-collapse")?.label).toBe("收起侧栏");
 });
+
+/* ==========================================================================
+   桌面端侧栏：右缘拖动调整宽度、吸附折叠、持久化恢复
+   ========================================================================== */
+test("desktop sidebar: drag to resize, clamp, snap collapse and expand", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+
+  // 向右拖 60 → 312
+  await app.drag("id:sidebar-resize", { x: 60, y: 0 });
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(312);
+  expect(nodeOf(app, "app-titlebar")?.frame.x).toBe(312);
+  expect(nodeOf(app, "desktop-player")?.frame.x).toBe(312);
+
+  // 拖到超过上限 → 夹紧 400
+  await app.drag("id:sidebar-resize", { x: 400, y: 0 });
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(400);
+
+  // 拖到低于吸附阈值 → 折叠为 72，并记住 400 作为展开宽度
+  await app.drag("id:sidebar-resize", { x: -360, y: 0 });
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+
+  // 折叠态向右拖 80 → 展开恢复 400
+  await app.drag("id:sidebar-resize", { x: 80, y: 0 });
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(400);
+
+  // 持久化：宽度写入 shiyin-sidebar
+  await app.waitUntil(() => {
+    const raw = app.storage()["shiyin-sidebar"];
+    return raw !== undefined && JSON.parse(raw).width === 400 && JSON.parse(raw).collapsed === false;
+  });
+});
+
+test("desktop sidebar: restores width and collapsed state from storage", async () => {
+  const { app } = await openDesktop({
+    storage: { "shiyin-token": TOKEN, "shiyin-sidebar": JSON.stringify({ width: 320, collapsed: false }) },
+  });
+  await app.waitFor("id:side-nav-home");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(320);
+  expect(nodeOf(app, "desktop-player")?.frame.x).toBe(320);
+});
+
+test("desktop sidebar: restores collapsed state from storage", async () => {
+  const { app } = await openDesktop({
+    storage: { "shiyin-token": TOKEN, "shiyin-sidebar": JSON.stringify({ width: 320, collapsed: true }) },
+  });
+  await app.waitFor("id:side-nav-home");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+  // 折叠态再展开恢复存储的 320
+  await app.press("id:side-collapse");
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(320);
+});
+
+test("desktop sidebar: malformed stored state falls back to defaults", async () => {
+  const { app } = await openDesktop({
+    storage: { "shiyin-token": TOKEN, "shiyin-sidebar": "{not json" },
+  });
+  await app.waitFor("id:side-nav-home");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+});
