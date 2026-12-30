@@ -11,6 +11,7 @@ import {
   SIDEBAR_COLLAPSED_WIDTH,
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_DRAG_MIN,
+  SIDEBAR_EXPAND_DRAG,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_SNAP_THRESHOLD,
 } from "../lib/sidebar";
@@ -84,6 +85,17 @@ export function previewSidebarDrag(width: number): void {
     return;
   }
   sidebarDragPreview.set(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_DRAG_MIN, Math.round(width))));
+}
+
+/** 折叠态拖动预览：向右拖过展开阈值时立即展开（恢复展开宽度），不等松手 */
+export function previewSidebarCollapsedDrag(width: number, dx: number): void {
+  if (dx >= SIDEBAR_EXPAND_DRAG) {
+    if (sidebarEffectiveCollapsed()) LayoutAnimation.configureNext(COLLAPSE_ANIMATION);
+    sidebarDragPreview.set(clampExpandedWidth(width));
+    return;
+  }
+  if (!sidebarEffectiveCollapsed()) LayoutAnimation.configureNext(COLLAPSE_ANIMATION);
+  sidebarDragPreview.set(SIDEBAR_COLLAPSED_WIDTH);
 }
 
 export function cancelSidebarDrag(): void {

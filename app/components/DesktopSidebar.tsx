@@ -15,6 +15,7 @@ import {
   beginSidebarDrag,
   cancelSidebarDrag,
   finishSidebarDrag,
+  previewSidebarCollapsedDrag,
   previewSidebarDrag,
   sidebarCollapsed,
   sidebarDragging,
@@ -472,8 +473,10 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             return true;
           }}
           onResponderMove={(e) => {
-            if (!sidebarDragging() || dragStartCollapsed()) return;
-            previewSidebarDrag(dragStartWidth() + (e.pageX - dragStartX()));
+            if (!sidebarDragging()) return;
+            const dx = e.pageX - dragStartX();
+            if (dragStartCollapsed()) previewSidebarCollapsedDrag(dragStartWidth(), dx);
+            else previewSidebarDrag(dragStartWidth() + dx);
           }}
           onResponderRelease={(e) => {
             if (!sidebarDragging()) return;

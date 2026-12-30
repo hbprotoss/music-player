@@ -498,3 +498,34 @@ test("desktop sidebar: dragging past the collapse boundary shows the icon rail b
   expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
   expect(app.texts("id:side-nav-home").join("")).not.toContain("首页");
 });
+
+test("desktop sidebar: dragging from the icon rail expands live before release", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  await app.waitFor("id:side-playlist-pl1");
+
+  // 先折叠为图标栏
+  await app.press("id:side-collapse");
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+
+  // 折叠态按住向右拖 40px（未过 60px 阈值）：仍保持图标栏
+  await app.dragAndHold("id:sidebar-resize", { x: 40, y: 0 });
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+  expect(app.texts("id:side-nav-home").join("")).not.toContain("首页");
+  await app.drop();
+  await app.waitFor("id:desktop-sidebar");
+
+  // 再按住向右拖 80px（越过阈值）：鼠标未松开就已展开并显示文字
+  await app.dragAndHold("id:sidebar-resize", { x: 80, y: 0 });
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+  expect(app.texts("id:side-nav-home").join("")).toContain("首页");
+  expect(app.shows("id:side-playlist-pl1")).toBe(true);
+  expect(app.accessibility("id:side-collapse")?.label).toBe("收起侧栏");
+
+  // 松开鼠标后保持展开
+  await app.drop();
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+  expect(app.shows("id:side-playlist-pl1")).toBe(true);
+});
