@@ -62,10 +62,10 @@ function HeroIconButton(props: {
       activeStyle={{ opacity: 0.8, scale: 0.94 }}
       hoverStyle={{ backgroundColor: "rgba(12, 12, 18, 0.62)" }}
       style={{
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 40,
         flexShrink: 0,
-        borderRadius: 22,
+        borderRadius: 20,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: props.active ? t().accentSoft : "rgba(12, 12, 18, 0.4)",
@@ -527,7 +527,7 @@ export function HomeScreen() {
                     gridTemplateColumns: "1.52fr 1fr",
                     columnGap: 18,
                     rowGap: 18,
-                    minHeight: 260,
+                    minHeight: 220,
                   }}
                 >
                   <View
@@ -536,11 +536,11 @@ export function HomeScreen() {
                       position: "relative",
                       overflow: "hidden",
                       borderRadius: 28,
-                      minHeight: 260,
-                      paddingTop: 26,
-                      paddingBottom: 26,
-                      paddingLeft: 30,
-                      paddingRight: 30,
+                      minHeight: 220,
+                      paddingTop: 22,
+                      paddingBottom: 22,
+                      paddingLeft: 26,
+                      paddingRight: 26,
                       flexDirection: "column",
                       justifyContent: "flex-end",
                       backgroundColor: "#3B1140",
@@ -584,10 +584,10 @@ export function HomeScreen() {
                     <View style={{ position: "relative", zIndex: 1, maxWidth: 420 }}>
                       <Text
                         style={{
-                          fontSize: 9.5,
+                          fontSize: 9,
                           fontWeight: 700,
-                          letterSpacing: 1.5,
-                          lineHeight: 13,
+                          letterSpacing: 1.4,
+                          lineHeight: 12,
                           color: "rgba(245, 239, 228, 0.8)",
                         }}
                       >
@@ -596,12 +596,12 @@ export function HomeScreen() {
                       <Text
                         style={{
                           numberOfLines: 2,
-                          marginTop: 8,
+                          marginTop: 6,
                           fontFamily: FONT_SERIF,
                           fontWeight: 900,
-                          fontSize: 44,
-                          letterSpacing: 3.08,
-                          lineHeight: 48,
+                          fontSize: 36,
+                          letterSpacing: 2.52,
+                          lineHeight: 40,
                           color: ON_COVER,
                           textShadow: "0 6px 26px rgba(0, 0, 0, 0.4)",
                         }}
@@ -610,16 +610,16 @@ export function HomeScreen() {
                       </Text>
                       <Text
                         style={{
-                          marginTop: 10,
+                          marginTop: 8,
                           maxWidth: 360,
-                          fontSize: 13.5,
-                          lineHeight: 23,
+                          fontSize: 12.5,
+                          lineHeight: 20,
                           color: "rgba(245, 239, 228, 0.84)",
                         }}
                       >
                         {heroMetaLine()}
                       </Text>
-                      <View style={{ marginTop: 18, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 10 }}>
                         <PrimaryButton
                           testID="hero-play"
                           label="立即播放"
@@ -628,7 +628,7 @@ export function HomeScreen() {
                           onPress={() => {
                             void playAlbum(heroAlbum());
                           }}
-                          style={{ height: 46, paddingHorizontal: 22 }}
+                          style={{ height: 42, paddingHorizontal: 18 }}
                         />
                         <HeroIconButton
                           testID="hero-shuffle"
@@ -652,13 +652,13 @@ export function HomeScreen() {
                     <View
                       style={{
                         position: "absolute",
-                        right: 22,
-                        top: 20,
+                        right: 18,
+                        top: 16,
                         zIndex: 1,
-                        paddingTop: 6,
-                        paddingBottom: 6,
-                        paddingLeft: 12,
-                        paddingRight: 12,
+                        paddingTop: 5,
+                        paddingBottom: 5,
+                        paddingLeft: 10,
+                        paddingRight: 10,
                         borderRadius: 999,
                         backgroundColor: "rgba(12, 8, 16, 0.4)",
                         borderWidth: 1,
@@ -668,9 +668,9 @@ export function HomeScreen() {
                     >
                       <Text
                         style={{
-                          fontSize: 11.5,
-                          letterSpacing: 0.46,
-                          lineHeight: 16,
+                          fontSize: 11,
+                          letterSpacing: 0.44,
+                          lineHeight: 15,
                           color: "rgba(245, 239, 228, 0.88)",
                         }}
                       >
@@ -685,10 +685,10 @@ export function HomeScreen() {
                       display: "flex",
                       flexDirection: "column",
                       minWidth: 0,
-                      paddingTop: 20,
-                      paddingBottom: 14,
-                      paddingLeft: 22,
-                      paddingRight: 22,
+                      paddingTop: 16,
+                      paddingBottom: 12,
+                      paddingLeft: 20,
+                      paddingRight: 20,
                       borderRadius: 28,
                       backgroundColor: t().isLight ? "rgba(255, 255, 255, 0.72)" : t().surface,
                       borderWidth: 1,
@@ -710,9 +710,9 @@ export function HomeScreen() {
                           style={{
                             fontFamily: FONT_SERIF,
                             fontWeight: 700,
-                            fontSize: 19,
-                            letterSpacing: 0.57,
-                            lineHeight: 25,
+                            fontSize: 17,
+                            letterSpacing: 0.51,
+                            lineHeight: 22,
                             color: t().text,
                           }}
                         >
@@ -722,9 +722,9 @@ export function HomeScreen() {
                           style={{
                             fontFamily: FONT_SERIF,
                             fontStyle: "italic",
-                            fontSize: 15,
-                            letterSpacing: 0.15,
-                            lineHeight: 21,
+                            fontSize: 13.5,
+                            letterSpacing: 0.14,
+                            lineHeight: 19,
                             color: t().text3,
                           }}
                         >
@@ -738,7 +738,7 @@ export function HomeScreen() {
                         activeStyle={{ opacity: 0.6 }}
                         style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: 500, letterSpacing: 0.24, color: t().text3 }}>
+                        <Text style={{ fontSize: 11.5, fontWeight: 500, letterSpacing: 0.23, color: t().text3 }}>
                           查看全部
                         </Text>
                         <Icon name="arrow-right" size={14} color={t().text3} />
@@ -769,7 +769,7 @@ export function HomeScreen() {
                                 flexDirection: "row",
                                 alignItems: "center",
                                 gap: 11,
-                                height: 47,
+                                height: 40,
                                 paddingLeft: 4,
                                 paddingRight: 4,
                                 borderRadius: 12,
@@ -781,22 +781,22 @@ export function HomeScreen() {
                                   flexShrink: 0,
                                   fontFamily: FONT_LATIN,
                                   fontStyle: "italic",
-                                  fontSize: 21,
-                                  lineHeight: 24,
+                                  fontSize: 19,
+                                  lineHeight: 20,
                                   color: t().accent,
                                 }}
                               >
                                 {String(i() + 1).padStart(2, "0")}
                               </Text>
-                              <Cover coverArt={a().coverArt} art="night" size={42} radius={11} />
+                              <Cover coverArt={a().coverArt} art="night" size={38} radius={10} />
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text
                                   style={{
                                     numberOfLines: 1,
-                                    fontSize: 14,
+                                    fontSize: 13,
                                     fontWeight: 600,
-                                    letterSpacing: 0.14,
-                                    lineHeight: 18,
+                                    letterSpacing: 0.13,
+                                    lineHeight: 17,
                                     color: t().text,
                                   }}
                                 >
@@ -806,8 +806,8 @@ export function HomeScreen() {
                                   style={{
                                     numberOfLines: 1,
                                     marginTop: 2,
-                                    fontSize: 11.5,
-                                    lineHeight: 15,
+                                    fontSize: 11,
+                                    lineHeight: 14,
                                     color: t().text3,
                                   }}
                                 >
@@ -817,9 +817,9 @@ export function HomeScreen() {
                               <Text
                                 style={{
                                   flexShrink: 0,
-                                  fontSize: 11.5,
+                                  fontSize: 11,
                                   fontWeight: 600,
-                                  letterSpacing: 0.23,
+                                  letterSpacing: 0.22,
                                   color: t().accent,
                                   fontVariant: ["tabular-nums"],
                                 }}

@@ -281,7 +281,7 @@ onMounted(() => {
               <li v-for="(a, i) in trendAlbums" :key="a.id">
                 <RouterLink class="d-trend-item" :to="{ name: 'album', params: { id: a.id } }">
                   <span class="d-rank">{{ String(i + 1).padStart(2, '0') }}</span>
-                  <Cover :cover-art="a.coverArt" :art="'night'" :size="42" :radius="11" />
+                  <Cover :cover-art="a.coverArt" :art="'night'" :size="38" :radius="10" />
                   <span class="d-trend-text">
                     <b>{{ a.title }}</b>
                     <small>{{ a.artist }}<template v-if="a.year"> · {{ a.year }}</template></small>

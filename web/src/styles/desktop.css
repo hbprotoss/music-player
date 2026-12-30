@@ -263,11 +263,11 @@
   .d-continue .continue-play { position: relative; z-index: 2; }
   html[data-theme="light"] .d-continue { background: linear-gradient(150deg, #FFFFFF, rgba(255, 255, 255, .76)); box-shadow: 0 16px 30px -26px rgba(21, 33, 30, .35); }
 
-  .d-hero-row { margin-top: 22px; display: grid; grid-template-columns: 1.52fr 1fr; gap: 18px; min-height: 260px; }
+  .d-hero-row { margin-top: 22px; display: grid; grid-template-columns: 1.52fr 1fr; gap: 18px; min-height: 220px; }
   .d-hero {
     position: relative; overflow: hidden; border-radius: 28px;
-    padding: 26px 30px; display: flex; flex-direction: column; justify-content: flex-end;
-    background: #3B1140; min-height: 260px;
+    padding: 22px 26px; display: flex; flex-direction: column; justify-content: flex-end;
+    background: #3B1140; min-height: 220px;
     box-shadow: 0 28px 52px -26px rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(245, 239, 228, .1);
   }
   .d-hero-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
@@ -280,47 +280,48 @@
       linear-gradient(0deg, rgba(17, 7, 21, .6) 0%, transparent 52%);
   }
   .d-hero-copy { position: relative; z-index: 1; max-width: 420px; }
-  .d-hero-copy .eyebrow { font-size: 9.5px; letter-spacing: .14em; line-height: 1.3; color: rgba(245, 239, 228, .8); }
+  .d-hero-copy .eyebrow { font-size: 9px; letter-spacing: .15em; line-height: 1.3; color: rgba(245, 239, 228, .8); }
   .d-hero-copy h2 {
-    margin-top: 8px; font-family: var(--font-serif); font-weight: 900; font-size: 44px;
+    margin-top: 6px; font-family: var(--font-serif); font-weight: 900; font-size: 36px;
     letter-spacing: .07em; line-height: 1.1; color: #F5EFE4;
     text-shadow: 0 6px 26px rgba(0, 0, 0, .4);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
   .d-hero-copy > p:not(.eyebrow) {
-    margin-top: 10px; max-width: 360px; font-size: 13.5px; line-height: 1.7;
+    margin-top: 8px; max-width: 360px; font-size: 12.5px; line-height: 1.6;
     color: rgba(245, 239, 228, .84);
   }
-  .d-hero-actions { margin-top: 18px; display: flex; align-items: center; gap: 10px; }
-  .d-hero-actions .btn-primary { height: 46px; padding: 0 22px; font-size: 14px; }
+  .d-hero-actions { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
+  .d-hero-actions .btn-primary { height: 42px; padding: 0 18px; font-size: 13.5px; }
+  .d-hero-actions .iconbtn.round-44 { width: 40px; height: 40px; }
   .d-hero-meta {
-    position: absolute; right: 22px; top: 20px; z-index: 1;
-    padding: 6px 12px; border-radius: 999px;
+    position: absolute; right: 18px; top: 16px; z-index: 1;
+    padding: 5px 10px; border-radius: 999px;
     background: rgba(12, 8, 16, .4); border: 1px solid rgba(245, 239, 228, .22);
     -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-    font-size: 11.5px; letter-spacing: .04em; color: rgba(245, 239, 228, .88); line-height: 1.4;
+    font-size: 11px; letter-spacing: .04em; color: rgba(245, 239, 228, .88); line-height: 1.4;
   }
   .d-trend {
     display: flex; flex-direction: column; min-width: 0;
-    padding: 20px 22px 14px; border-radius: 28px;
+    padding: 16px 20px 12px; border-radius: 28px;
     background: rgba(245, 239, 228, .045); border: 1px solid var(--line);
   }
   .d-trend-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; }
   .d-trend-head h3 {
     display: flex; align-items: baseline; gap: 8px;
-    font-family: var(--font-serif); font-weight: 700; font-size: 19px;
+    font-family: var(--font-serif); font-weight: 700; font-size: 17px;
     letter-spacing: .03em; color: var(--cream); line-height: 1.3;
   }
-  .d-trend-head h3 em { font-size: 15px; }
+  .d-trend-head h3 em { font-size: 13.5px; }
   .d-trend ul { flex: 1; margin-top: 8px; display: flex; flex-direction: column; justify-content: space-between; }
   .d-trend li { display: flex; align-items: center; }
-  .d-trend-item { display: flex; align-items: center; gap: 11px; width: 100%; height: 47px; color: inherit; border-radius: 12px; padding: 0 4px; }
+  .d-trend-item { display: flex; align-items: center; gap: 11px; width: 100%; height: 40px; color: inherit; border-radius: 12px; padding: 0 4px; }
   .d-trend-item:hover { background: rgba(245, 239, 228, .05); }
-  .d-rank { flex: none; width: 26px; font-family: var(--font-latin); font-style: italic; font-size: 21px; line-height: 1; color: var(--accent); }
+  .d-rank { flex: none; width: 26px; font-family: var(--font-latin); font-style: italic; font-size: 19px; line-height: 1; color: var(--accent); }
   .d-trend-text { flex: 1; min-width: 0; }
-  .d-trend-text b { display: block; font-size: 14px; font-weight: 600; letter-spacing: .01em; line-height: 1.3; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .d-trend-text small { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.3; color: var(--cream-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .d-trend-up { flex: none; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .d-trend-text b { display: block; font-size: 13px; font-weight: 600; letter-spacing: .01em; line-height: 1.3; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-trend-text small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.3; color: var(--cream-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d-trend-up { flex: none; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--accent); font-variant-numeric: tabular-nums; }
   html[data-theme="light"] .d-trend { background: rgba(255, 255, 255, .72); box-shadow: 0 18px 34px -28px rgba(21, 33, 30, .3); }
 
   .d-sec { margin-top: 26px; }
@@ -614,8 +615,8 @@
   .dp-vol { display: none; }
   .d-hero-row { grid-template-columns: 1.35fr 1fr; gap: 14px; }
   .d-hero { padding: 22px 24px; }
-  .d-hero-copy h2 { font-size: 34px; }
-  .d-trend { padding: 18px 16px 12px; }
+  .d-hero-copy h2 { font-size: 30px; }
+  .d-trend { padding: 14px 16px 10px; }
   .d-trend-up { display: none; }
   .d-admin-content { padding-left: 28px; padding-right: 28px; }
   .d-admin-grid { grid-template-columns: minmax(0, 1fr); }
