@@ -79,9 +79,9 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   expect(app.shows("id:desktop-player")).toBe(false);
   // 内容铺满窗口：右侧头像紧贴留白（800 - 30 - 42 = 728）
   expect(nodeOf(app, "home-profile")?.frame.x).toBe(728);
-  // 专辑网格保持两列：卡片宽约 (800 - 2 × 30 - 14) / 2 ≈ 363
+  // 专辑网格保持两列，封面封顶 280px：卡片宽 280（网格 2 × 280 + 14 = 574 居中）
   const albumCard = nodeOf(app, "album-al1");
-  expect(albumCard !== undefined && albumCard.frame.width > 340 && albumCard.frame.width < 390).toBe(true);
+  expect(albumCard !== undefined && albumCard.frame.width > 270 && albumCard.frame.width < 290).toBe(true);
 
   // 缩到手机宽度：保持单列全屏铺满，留白回到 20px（390 - 20 - 42 = 328）
   await app.setViewport(390, 844);
@@ -97,7 +97,7 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   expect(app.shows("id:desktop-player")).toBe(true);
 });
 
-test("album grid: card width never shrinks while widening the window on mobile", async () => {
+test("album grid: card width never shrinks and is capped at 280px while widening on mobile", async () => {
   const server = fakeServer();
   const app = await open("./App.tsx", {
     clock: { time: CLOCK_TIME },
@@ -117,10 +117,11 @@ test("album grid: card width never shrinks while widening the window on mobile",
     expect(card !== undefined).toBe(true);
     const current = card?.frame.width ?? 0;
     expect(current >= previous).toBe(true);
+    expect(current <= 280).toBe(true);
     previous = current;
   }
-  // 宽屏移动端仍为两列：1023 宽时卡片约 (1023 - 2 × 32 - 14) / 2 ≈ 472
-  expect(previous > 440 && previous < 500).toBe(true);
+  // 封面封顶 280px：宽屏移动端加列而不是继续放大封面
+  expect(previous).toBe(280);
 });
 
 /* ==========================================================================

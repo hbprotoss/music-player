@@ -3,9 +3,11 @@ import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
 import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
 import {
   albumColumnCount,
+  albumGridColumnCount,
   isDesktopWidth,
   isNarrowDesktopWidth,
   isWideMobileWidth,
+  MAX_ALBUM_CARD_WIDTH,
   mobileGutterWidth,
 } from "./lib/layout";
 import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
@@ -178,4 +180,23 @@ test("mobile gutter: 20px, ramps smoothly to 32px after 760px", () => {
   expect(mobileGutterWidth(800)).toBe(30);
   expect(mobileGutterWidth(808)).toBe(32);
   expect(mobileGutterWidth(1023)).toBe(32);
+});
+
+test("album grid columns with max card width: add columns once cards hit the cap", () => {
+  expect(MAX_ALBUM_CARD_WIDTH).toBe(280);
+  // 手机：至少两列，可用宽度不足 3 张最大卡片时保持两列
+  expect(albumGridColumnCount(0, 14, 2)).toBe(2);
+  expect(albumGridColumnCount(350, 14, 2)).toBe(2);
+  expect(albumGridColumnCount(574, 14, 2)).toBe(2);
+  expect(albumGridColumnCount(867, 14, 2)).toBe(2);
+  // 3 × 280 + 2 × 14 = 868：刚好放下三张最大卡片
+  expect(albumGridColumnCount(868, 14, 2)).toBe(3);
+  expect(albumGridColumnCount(959, 14, 2)).toBe(3);
+  // 桌面：至少四列，宽窗口继续加列
+  expect(albumGridColumnCount(700, 18, 4)).toBe(4);
+  expect(albumGridColumnCount(956, 18, 4)).toBe(4);
+  // 5 × 280 + 4 × 18 = 1472
+  expect(albumGridColumnCount(1471, 18, 4)).toBe(4);
+  expect(albumGridColumnCount(1472, 18, 4)).toBe(5);
+  expect(albumGridColumnCount(1596, 18, 4)).toBe(5);
 });

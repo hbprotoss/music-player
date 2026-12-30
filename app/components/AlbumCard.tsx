@@ -1,6 +1,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import type { Album } from "../api/types";
+import { albumGridColumnCount, MAX_ALBUM_CARD_WIDTH } from "../lib/layout";
 import { openAlbum } from "../nav";
 import { albumColumns, isDesktop } from "../state/layout";
 import { FONT_SERIF, t } from "../theme";
@@ -59,22 +60,33 @@ export function AlbumCard(props: { album: Album; query?: string; testID?: string
   );
 }
 
-/** 专辑网格：移动端两列，桌面端四列（列数固定，封面随窗口宽度连续变大） */
+/** 专辑网格：移动端两列起、桌面端四列起；封面不超过最大尺寸，窗口继续变宽时自动加列 */
 export function AlbumGrid(props: { children?: JSX.Element; style?: StyleProp<ViewStyle> }) {
+  const available = signal(0);
+  const gap = (): number => (isDesktop() ? 18 : 14);
+  const columns = (): number => albumGridColumnCount(available(), gap(), albumColumns());
+  const gridMax = (): number => columns() * MAX_ALBUM_CARD_WIDTH + (columns() - 1) * gap();
   return (
     <View
-      style={[
-        {
-          display: "grid",
-          gridTemplateColumns: `repeat(${albumColumns()}, minmax(0, 1fr))`,
-          columnGap: isDesktop() ? 18 : 14,
-          rowGap: isDesktop() ? 20 : 16,
-          marginTop: isDesktop() ? 14 : 12,
-        },
-        props.style,
-      ]}
+      onLayout={(e) => available.set(e.bounds.size.width)}
+      style={{ width: "100%", alignItems: "center" }}
     >
-      {props.children}
+      <View
+        style={[
+          {
+            display: "grid",
+            width: "100%",
+            maxWidth: gridMax(),
+            gridTemplateColumns: `repeat(${columns()}, minmax(0, 1fr))`,
+            columnGap: gap(),
+            rowGap: isDesktop() ? 20 : 16,
+            marginTop: isDesktop() ? 14 : 12,
+          },
+          props.style,
+        ]}
+      >
+        {props.children}
+      </View>
     </View>
   );
 }

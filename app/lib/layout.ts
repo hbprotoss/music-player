@@ -32,6 +32,23 @@ export function mobileGutterWidth(width: number): number {
   return Math.min(32, 20 + (width - WIDE_MOBILE_BREAKPOINT) * 0.25);
 }
 
+/** 专辑封面（卡片）最大尺寸：超过后不再随窗口变宽继续放大，改为增加列数 */
+export const MAX_ALBUM_CARD_WIDTH = 280;
+
+/**
+ * 专辑网格列数：至少 minColumns 列；可用宽度足够放下更多「最大尺寸」卡片时自动加列，
+ * 保证单张封面不超过 maxCardWidth，且加列时卡片尺寸不缩水。
+ */
+export function albumGridColumnCount(
+  availableWidth: number,
+  gap: number,
+  minColumns: number,
+  maxCardWidth: number = MAX_ALBUM_CARD_WIDTH,
+): number {
+  if (availableWidth <= 0) return minColumns;
+  return Math.max(minColumns, Math.floor((availableWidth + gap) / (maxCardWidth + gap)));
+}
+
 /**
  * 专辑网格列数：移动端固定两列，桌面端四列（与 Web 版一致）。
  * 不在移动端按宽度增减列数：列数在窗口变宽时突增会让卡片宽度骤降（封面突然变小），
