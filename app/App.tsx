@@ -1,4 +1,4 @@
-import { effect, keymap, lifecycle, mount, safeArea, Text, View, windowSize } from "nsh";
+import { effect, keymap, lifecycle, mount, safeArea, Text, View } from "nsh";
 import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { DesktopPlayer } from "./components/DesktopPlayer";
@@ -15,7 +15,7 @@ import { LyricsScreen } from "./screens/LyricsScreen";
 import { NowPlayingScreen } from "./screens/NowPlayingScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { SearchScreen } from "./screens/SearchScreen";
-import { isDesktop, isPhoneFrame } from "./state/layout";
+import { isDesktop } from "./state/layout";
 import { persistForBackground } from "./state/player";
 import { authReady, bootstrapApp, user } from "./state/session";
 import { requestSearchFocus, toastMessage } from "./state/ui";
@@ -84,24 +84,13 @@ function isImmersive(): boolean {
   return name === "now-playing" || name === "lyrics";
 }
 
-/** 手机外框尺寸：与 Web 版一致，406 宽、最高 860、视口高减 48 */
-function phoneFrameHeight(): number {
-  return Math.min(860, Math.max(240, windowSize().height - 48));
-}
-
-/** 外框在窗口中上下居中的留白 */
-function phoneFrameInset(): number {
-  return Math.max(0, Math.round((windowSize().height - phoneFrameHeight()) / 2));
-}
-
 /** 轻提示距窗口底部的高度：手机在停靠区上方，桌面在播放条上方 */
 function toastBottom(): number {
   if (isDesktop()) {
     if (!authReady() || !user()) return 28;
     return isImmersive() ? 28 : 108;
   }
-  const inset = isPhoneFrame() ? phoneFrameInset() + 8 : 0;
-  return Math.max(safeArea().bottom, 14) + 122 + inset;
+  return Math.max(safeArea().bottom, 14) + 122;
 }
 
 /** 全局轻提示 */
@@ -121,7 +110,7 @@ function Toast() {
       >
         <View
           style={{
-            maxWidth: isPhoneFrame() ? 340 : "86%",
+            maxWidth: "86%",
             paddingTop: 10,
             paddingBottom: 10,
             paddingLeft: 18,
@@ -194,62 +183,6 @@ function AuthGate() {
   );
 }
 
-/** 宽屏手机外框（760–1023px）：与 Web 版一致的机身、圆角与侧键，避免移动端视图两侧留黑边 */
-function PhoneFrame() {
-  const bezel = (): string =>
-    t().isLight
-      ? "linear-gradient(150deg, #FFFFFF 0%, #E6ECE9 34%, #C8D3CF 100%)"
-      : "linear-gradient(150deg, #36363F 0%, #101014 30%, #1A1A21 100%)";
-  const keyColor = (): string => (t().isLight ? "#B5C2BD" : "#26262E");
-  const sideKey = (side: "left" | "right", top: number, height: number) => ({
-    position: "absolute" as const,
-    [side]: -3,
-    top,
-    width: 3,
-    height,
-    borderTopLeftRadius: side === "left" ? 3 : 0,
-    borderBottomLeftRadius: side === "left" ? 3 : 0,
-    borderTopRightRadius: side === "right" ? 3 : 0,
-    borderBottomRightRadius: side === "right" ? 3 : 0,
-    backgroundColor: keyColor(),
-  });
-
-  return (
-    <View style={{ flex: 1, width: "100%", alignItems: "center", justifyContent: "center" }}>
-      <View
-        testID="phone-frame"
-        style={{
-          position: "relative",
-          width: 406,
-          height: phoneFrameHeight(),
-          padding: 8,
-          borderRadius: 56,
-          backgroundImage: bezel(),
-          boxShadow: t().isLight
-            ? "inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(21, 33, 30, 0.16), 0 60px 90px -46px rgba(21, 33, 30, 0.4), 0 22px 44px -26px rgba(21, 33, 30, 0.22)"
-            : "inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.7), 0 60px 100px -44px rgba(0, 0, 0, 0.95), 0 24px 48px -24px rgba(0, 0, 0, 0.7)",
-        }}
-      >
-        <View style={sideKey("right", 118, 44)} />
-        <View style={sideKey("right", 172, 86)} />
-        <View style={sideKey("left", 104, 32)} />
-        <View style={sideKey("left", 150, 62)} />
-        <View
-          style={{
-            flex: 1,
-            borderRadius: 48,
-            overflow: "hidden",
-            backgroundColor: t().bg1,
-            position: "relative",
-          }}
-        >
-          <AuthGate />
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function App() {
   kick(bootstrapApp);
 
@@ -302,24 +235,19 @@ function App() {
         </View>
       </If>
 
-      {/* 手机端：< 760px 全屏铺满；760–1023px 收进居中的手机外框 */}
+      {/* 手机端（< 1024px）：移动端布局铺满窗口，宽度增加时留白与网格列数随之放宽 */}
       <If when={!isDesktop()}>
-        <If when={isPhoneFrame()}>
-          <PhoneFrame />
-        </If>
-        <If when={!isPhoneFrame()}>
-          <View
-            style={{
-              flex: 1,
-              width: "100%",
-              backgroundColor: t().bg1,
-              overflow: "hidden",
-              position: "relative",
-            }}
-          >
-            <AuthGate />
-          </View>
-        </If>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            backgroundColor: t().bg1,
+            overflow: "hidden",
+            position: "relative",
+          }}
+        >
+          <AuthGate />
+        </View>
       </If>
 
       <Toast />

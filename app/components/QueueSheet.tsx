@@ -15,16 +15,21 @@ import {
   shuffle,
 } from "../state/player";
 import { queueSheetOpen } from "../state/ui";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { FONT_LATIN, FONT_SERIF, t } from "../theme";
 import { Cover } from "./Cover";
 import { EqBars } from "./EqBars";
 import { Icon } from "./Icon";
 
+/** 宽窗口（桌面端与宽屏移动端）：贴右侧满高的抽屉，替代手机端底部弹层 */
+function asDrawer(): boolean {
+  return isDesktop() || isWideMobile();
+}
+
 function sheetStyle(): ViewStyle {
   const p = t();
-  if (isDesktop()) {
-    // 桌面端：贴右侧满高抽屉（宽 404），替代手机端底部弹层
+  if (asDrawer()) {
+    // 宽窗口：贴右侧满高抽屉（宽 404）
     return {
       position: "absolute",
       top: 0,
@@ -57,7 +62,7 @@ function sheetStyle(): ViewStyle {
 }
 
 function sheetBodyStyle(): ViewStyle {
-  if (isDesktop()) {
+  if (asDrawer()) {
     return {
       flex: 1,
       minHeight: 0,
@@ -104,7 +109,7 @@ export function QueueSheet() {
       style={sheetStyle()}
     >
       <View testID="queue-sheet" style={sheetBodyStyle()}>
-        <If when={!isDesktop()}>
+        <If when={!asDrawer()}>
           <View
             style={{
               width: 38,
@@ -119,7 +124,7 @@ export function QueueSheet() {
 
         <View
           style={{
-            marginTop: isDesktop() ? 0 : 12,
+            marginTop: asDrawer() ? 0 : 12,
             flexDirection: "row",
             alignItems: "flex-end",
             justifyContent: "space-between",
@@ -168,7 +173,7 @@ export function QueueSheet() {
                 alignItems: "center",
                 justifyContent: "center",
                 borderRadius: 18,
-                backgroundColor: isDesktop() ? t().surface : "transparent",
+                backgroundColor: asDrawer() ? t().surface : "transparent",
               }}
             >
               <Icon name="close" size={18} color={t().text} />
@@ -279,7 +284,7 @@ export function QueueSheet() {
         >
           <Scroll
             scrollbar={false}
-            style={isDesktop() ? { marginTop: 4, flex: 1, minHeight: 0 } : { marginTop: 4, maxHeight: 290, flexShrink: 1 }}
+            style={asDrawer() ? { marginTop: 4, flex: 1, minHeight: 0 } : { marginTop: 4, maxHeight: 290, flexShrink: 1 }}
           >
             <Each of={upcoming()} key={(item) => `${item.index}-${item.track.id}`}>
               {(item, i) => (

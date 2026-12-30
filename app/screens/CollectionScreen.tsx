@@ -12,7 +12,7 @@ import { kick } from "../lib/async";
 import { formatTime, formatTotalDuration } from "../lib/format";
 import { back, openLibrary, openNowPlaying } from "../nav";
 import { loadAlbumDetail, loadPlaylistDetail } from "../state/catalog";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import {
   currentTrack,
   isCollectionLiked,
@@ -58,6 +58,8 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
   let requestId = 0;
 
   const heroUrl = (): string => vm()?.coverArt ?? "";
+  /** 宽窗口（桌面端与宽屏移动端）：曲目行带悬停与内边距，操作区左对齐 */
+  const wide = (): boolean => isDesktop() || isWideMobile();
 
   const loadDetail = async (): Promise<void> => {
     const currentRequest = ++requestId;
@@ -206,7 +208,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
             <View
               style={{
                 height: isDesktop() ? 60 : 44,
-                paddingHorizontal: isDesktop() ? 30 : 10,
+                paddingHorizontal: isDesktop() ? 30 : isWideMobile() ? 22 : 10,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -234,7 +236,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                 <View
                   style={{
                     marginTop: isDesktop() ? 8 : 4,
-                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 22,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: isDesktop() ? 28 : 16,
@@ -243,7 +245,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                   <Cover
                     coverArt={data().coverArt}
                     art="night"
-                    size={isDesktop() ? 200 : 134}
+                    size={isDesktop() ? 200 : isWideMobile() ? 164 : 134}
                     radius={isDesktop() ? 28 : 24}
                     style={{ boxShadow: t().coverShadowPl }}
                   >
@@ -283,9 +285,9 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                         marginTop: isDesktop() ? 8 : 6,
                         fontFamily: FONT_SERIF,
                         fontWeight: 800,
-                        fontSize: isDesktop() ? 40 : 25,
+                        fontSize: isDesktop() ? 40 : isWideMobile() ? 32 : 25,
                         letterSpacing: isDesktop() ? 1.6 : 1,
-                        lineHeight: isDesktop() ? 48 : 32,
+                        lineHeight: isDesktop() ? 48 : isWideMobile() ? 39 : 32,
                         color: t().text,
                       }}
                     >
@@ -326,7 +328,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                 <View
                   style={{
                     marginTop: isDesktop() ? 26 : 18,
-                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 22,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: isDesktop() ? 12 : 10,
@@ -339,7 +341,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                     iconSize={18}
                     large
                     onPress={playAll}
-                    style={isDesktop() ? { flex: "none", paddingHorizontal: 28 } : { flex: 1 }}
+                    style={wide() ? { flex: "none", paddingHorizontal: 28 } : { flex: 1 }}
                   />
                   <IconButton
                     testID="collection-shuffle"
@@ -369,7 +371,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                 <View
                   style={{
                     marginTop: isDesktop() ? 20 : 12,
-                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 22,
                     paddingBottom: isDesktop() ? 36 : 0,
                   }}
                 >
@@ -383,15 +385,15 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                           accessibilityLabel={`播放 ${tr().title} - ${tr().artist}`}
                           onPress={() => playAt(i())}
                           activeStyle={{ opacity: 0.8 }}
-                          hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                          hoverStyle={wide() ? { backgroundColor: t().hover } : undefined}
                           style={{
                             flexDirection: "row",
                             alignItems: "center",
                             gap: isDesktop() ? 14 : 11,
-                            height: isDesktop() ? 64 : 59,
-                            paddingHorizontal: isDesktop() ? 12 : 0,
-                            marginHorizontal: isDesktop() ? -12 : 0,
-                            borderRadius: isDesktop() ? 14 : 0,
+                            height: wide() ? 64 : 59,
+                            paddingHorizontal: wide() ? 12 : 0,
+                            marginHorizontal: wide() ? -12 : 0,
+                            borderRadius: wide() ? 14 : 0,
                           }}
                         >
                           <View
@@ -467,6 +469,9 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
             <View
               style={{
                 flexShrink: 0,
+                width: "100%",
+                maxWidth: isWideMobile() ? 720 : undefined,
+                alignSelf: "center",
                 paddingHorizontal: 14,
                 paddingTop: 4,
                 paddingBottom: Math.max(safeArea().bottom, 14),

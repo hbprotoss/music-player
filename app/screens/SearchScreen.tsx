@@ -14,7 +14,7 @@ import { Chip, emptyNoteStyle, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { goHome, openArtist, openPlaylist } from "../nav";
 import { loadDiscover, searchLibrary } from "../state/catalog";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { playTracks } from "../state/player";
 import {
   addRecentSearch,
@@ -44,6 +44,8 @@ function SearchResults(props: {
   onSearch: (term: string) => void;
   onPlay: (track: Track) => void;
 }) {
+  /** 宽窗口（桌面端与宽屏移动端）：歌手 / 歌单结果排成两列 */
+  const wideList = (): boolean => isDesktop() || isWideMobile();
   return (
     <If
       when={props.result.total > 0}
@@ -104,7 +106,7 @@ function SearchResults(props: {
 
       {/* 歌手 */}
       <If when={props.result.artists.length > 0}>
-        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
+        <View style={{ marginTop: wideList() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="歌手" en="Artists" small />
             <Text style={noteTextStyle()}>{`${props.result.artists.length} 位`}</Text>
@@ -112,10 +114,10 @@ function SearchResults(props: {
           <View
             style={{
               marginTop: 8,
-              display: isDesktop() ? "grid" : "flex",
-              gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
-              columnGap: isDesktop() ? 24 : 0,
-              rowGap: isDesktop() ? 4 : 0,
+              display: wideList() ? "grid" : "flex",
+              gridTemplateColumns: wideList() ? "repeat(2, minmax(0, 1fr))" : undefined,
+              columnGap: wideList() ? 24 : 0,
+              rowGap: wideList() ? 4 : 0,
             }}
           >
             <Each of={props.result.artists} key={(ar) => ar.id}>
@@ -126,19 +128,19 @@ function SearchResults(props: {
                   accessibilityLabel={ar().name}
                   onPress={() => openArtist(ar().id)}
                   activeStyle={{ opacity: 0.8 }}
-                  hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                  hoverStyle={wideList() ? { backgroundColor: t().hover } : undefined}
                   style={{
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
                     paddingVertical: 8,
-                    paddingHorizontal: isDesktop() ? 10 : 0,
-                    marginHorizontal: isDesktop() ? -10 : 0,
-                    borderRadius: isDesktop() ? 14 : 0,
+                    paddingHorizontal: wideList() ? 10 : 0,
+                    marginHorizontal: wideList() ? -10 : 0,
+                    borderRadius: wideList() ? 14 : 0,
                   }}
                 >
-                  <If when={i() > 0 && !isDesktop()}>
+                  <If when={i() > 0 && !wideList()}>
                     <View
                       style={{
                         position: "absolute",
@@ -172,7 +174,7 @@ function SearchResults(props: {
 
       {/* 专辑 */}
       <If when={props.result.albums.length > 0}>
-        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
+        <View style={{ marginTop: wideList() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="专辑" en="Albums" small />
             <Text style={noteTextStyle()}>{`${props.result.albums.length} 张`}</Text>
@@ -187,7 +189,7 @@ function SearchResults(props: {
 
       {/* 歌单 */}
       <If when={props.result.playlists.length > 0}>
-        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
+        <View style={{ marginTop: wideList() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="歌单" en="Playlists" small />
             <Text style={noteTextStyle()}>{`${props.result.playlists.length} 个`}</Text>
@@ -195,10 +197,10 @@ function SearchResults(props: {
           <View
             style={{
               marginTop: 8,
-              display: isDesktop() ? "grid" : "flex",
-              gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
-              columnGap: isDesktop() ? 24 : 0,
-              rowGap: isDesktop() ? 4 : 0,
+              display: wideList() ? "grid" : "flex",
+              gridTemplateColumns: wideList() ? "repeat(2, minmax(0, 1fr))" : undefined,
+              columnGap: wideList() ? 24 : 0,
+              rowGap: wideList() ? 4 : 0,
             }}
           >
             <Each of={props.result.playlists} key={(pl) => pl.id}>
@@ -209,19 +211,19 @@ function SearchResults(props: {
                   accessibilityLabel={plainTitle(pl().title)}
                   onPress={() => openPlaylist(pl().id)}
                   activeStyle={{ opacity: 0.8 }}
-                  hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                  hoverStyle={wideList() ? { backgroundColor: t().hover } : undefined}
                   style={{
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
                     paddingVertical: 8,
-                    paddingHorizontal: isDesktop() ? 10 : 0,
-                    marginHorizontal: isDesktop() ? -10 : 0,
-                    borderRadius: isDesktop() ? 14 : 0,
+                    paddingHorizontal: wideList() ? 10 : 0,
+                    marginHorizontal: wideList() ? -10 : 0,
+                    borderRadius: wideList() ? 14 : 0,
                   }}
                 >
-                  <If when={i() > 0 && !isDesktop()}>
+                  <If when={i() > 0 && !wideList()}>
                     <View
                       style={{
                         position: "absolute",
@@ -386,9 +388,9 @@ export function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentStyle={{
-            paddingHorizontal: isDesktop() ? 36 : 20,
-            paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
-            paddingBottom: isDesktop() ? 40 : 26,
+            paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 20,
+            paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+            paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
           }}
         >
           <View>
@@ -410,8 +412,8 @@ export function SearchScreen() {
 
           <View
             style={{
-              marginTop: isDesktop() ? 22 : 18,
-              maxWidth: isDesktop() ? 760 : undefined,
+              marginTop: isDesktop() || isWideMobile() ? 22 : 18,
+              maxWidth: isDesktop() ? 760 : isWideMobile() ? 680 : undefined,
               flexDirection: "row",
               alignItems: "center",
               gap: 10,

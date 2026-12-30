@@ -11,7 +11,7 @@ import {
 } from "../components/forms";
 import { Icon } from "../components/Icon";
 import { PrimaryButton } from "../components/ui";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { applyServerInput, authBusy, login } from "../state/session";
 import { FONT_SERIF, t } from "../theme";
 
@@ -67,7 +67,9 @@ export function LoginScreen() {
                   rowGap: 24,
                   alignItems: "center",
                 }
-              : { flex: 1 }
+              : isWideMobile()
+                ? { flex: 1, width: "100%", maxWidth: 420, alignSelf: "center" }
+                : { flex: 1 }
           }
         >
         <View style={isDesktop() ? { alignItems: "flex-start" } : { alignItems: "center", paddingTop: 38 }}>
@@ -130,7 +132,7 @@ export function LoginScreen() {
             authCardStyle(),
             isDesktop()
               ? { marginTop: 0, paddingVertical: 30, paddingHorizontal: 28, borderRadius: 28 }
-              : { marginTop: 28 },
+              : { marginTop: 28, width: "100%" },
           ]}
         >
           <View>

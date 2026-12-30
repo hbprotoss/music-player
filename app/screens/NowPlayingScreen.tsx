@@ -10,7 +10,7 @@ import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
 import { collapseNowPlaying, goHome, openLyrics } from "../nav";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
@@ -289,7 +289,11 @@ export function NowPlayingScreen() {
                         paddingLeft: 64,
                         paddingRight: 64,
                       }
-                    : { flex: 1, flexDirection: "column" }
+                    : {
+                        flex: 1,
+                        flexDirection: "column",
+                        alignItems: isWideMobile() ? "center" : undefined,
+                      }
                 }
               >
                 {/* 封面 + 黑胶 */}
@@ -361,7 +365,7 @@ export function NowPlayingScreen() {
                   style={
                     isDesktop()
                       ? { width: 480, flexShrink: 1, minWidth: 0 }
-                      : { flex: 1, width: "100%", minWidth: 0 }
+                      : { flex: 1, width: "100%", maxWidth: isWideMobile() ? 560 : undefined, minWidth: 0 }
                   }
                 >
                   <View

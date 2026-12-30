@@ -12,7 +12,7 @@ import { Chip, emptyNoteStyle, EmptyState, IconButton } from "../components/ui";
 import { kick } from "../lib/async";
 import { openPlaylist } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { playTracks } from "../state/player";
 import { showToast } from "../state/ui";
 import { FONT_LATIN, FONT_SERIF, t, toggleThemePreference } from "../theme";
@@ -128,6 +128,8 @@ export function LibraryScreen() {
   });
 
   const showList = (): boolean => !error() && !(loading() && songs().length === 0);
+  /** 宽窗口（桌面端与宽屏移动端）：歌手 / 歌单列表排成两列 */
+  const wideList = (): boolean => isDesktop() || isWideMobile();
 
   return (
     <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
@@ -137,9 +139,9 @@ export function LibraryScreen() {
           style={{ flex: 1 }}
           scrollbar={false}
           contentStyle={{
-            paddingHorizontal: isDesktop() ? 36 : 20,
-            paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
-            paddingBottom: isDesktop() ? 40 : 26,
+            paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 20,
+            paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+            paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
@@ -206,7 +208,7 @@ export function LibraryScreen() {
           </If>
 
           <If when={showList()}>
-            <If when={isDesktop()}>
+            <If when={wideList()}>
               <View style={{ marginTop: 18, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 <Each of={TABS} key={(item) => item.id}>
                   {(item) => (
@@ -221,7 +223,7 @@ export function LibraryScreen() {
                 </Each>
               </View>
             </If>
-            <If when={!isDesktop()}>
+            <If when={!wideList()}>
               <Scroll
                 horizontal
                 scrollbar={false}
@@ -313,10 +315,10 @@ export function LibraryScreen() {
               <View
                 style={{
                   marginTop: 12,
-                  display: isDesktop() ? "grid" : "flex",
-                  gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
-                  columnGap: isDesktop() ? 24 : 0,
-                  rowGap: isDesktop() ? 4 : 0,
+                  display: wideList() ? "grid" : "flex",
+                  gridTemplateColumns: wideList() ? "repeat(2, minmax(0, 1fr))" : undefined,
+                  columnGap: wideList() ? 24 : 0,
+                  rowGap: wideList() ? 4 : 0,
                 }}
               >
                 <Each of={artists()} key={(ar) => ar.id}>
@@ -327,19 +329,19 @@ export function LibraryScreen() {
                       accessibilityLabel={ar().name}
                       onPress={() => pickArtist(ar())}
                       activeStyle={{ opacity: 0.8 }}
-                      hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                      hoverStyle={wideList() ? { backgroundColor: t().hover } : undefined}
                       style={{
                         position: "relative",
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 12,
                         paddingVertical: 8,
-                        paddingHorizontal: isDesktop() ? 10 : 0,
-                        marginHorizontal: isDesktop() ? -10 : 0,
-                        borderRadius: isDesktop() ? 14 : 0,
+                        paddingHorizontal: wideList() ? 10 : 0,
+                        marginHorizontal: wideList() ? -10 : 0,
+                        borderRadius: wideList() ? 14 : 0,
                       }}
                     >
-                      <If when={i() > 0 && !isDesktop()}>
+                      <If when={i() > 0 && !wideList()}>
                         <View style={rowLine(60)} />
                       </If>
                       <Cover src={ar().imageUrl} coverArt={ar().coverArt} art="night" size={48} radius={24} />
@@ -365,10 +367,10 @@ export function LibraryScreen() {
               <View
                 style={{
                   marginTop: 12,
-                  display: isDesktop() ? "grid" : "flex",
-                  gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
-                  columnGap: isDesktop() ? 24 : 0,
-                  rowGap: isDesktop() ? 4 : 0,
+                  display: wideList() ? "grid" : "flex",
+                  gridTemplateColumns: wideList() ? "repeat(2, minmax(0, 1fr))" : undefined,
+                  columnGap: wideList() ? 24 : 0,
+                  rowGap: wideList() ? 4 : 0,
                 }}
               >
                 <Each of={playlists()} key={(pl) => pl.id}>
@@ -379,19 +381,19 @@ export function LibraryScreen() {
                       accessibilityLabel={plainTitle(pl().title)}
                       onPress={() => openPlaylist(pl().id)}
                       activeStyle={{ opacity: 0.8 }}
-                      hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                      hoverStyle={wideList() ? { backgroundColor: t().hover } : undefined}
                       style={{
                         position: "relative",
                         flexDirection: "row",
                         alignItems: "center",
                         gap: 12,
                         paddingVertical: 8,
-                        paddingHorizontal: isDesktop() ? 10 : 0,
-                        marginHorizontal: isDesktop() ? -10 : 0,
-                        borderRadius: isDesktop() ? 14 : 0,
+                        paddingHorizontal: wideList() ? 10 : 0,
+                        marginHorizontal: wideList() ? -10 : 0,
+                        borderRadius: wideList() ? 14 : 0,
                       }}
                     >
-                      <If when={i() > 0 && !isDesktop()}>
+                      <If when={i() > 0 && !wideList()}>
                         <View style={rowLine(68)} />
                       </If>
                       <Cover coverArt={pl().coverArt} art="night" size={56} radius={16} />

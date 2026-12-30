@@ -10,7 +10,7 @@ import { EmptyState, IconButton, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { back, goSearch, openNowPlaying } from "../nav";
 import { loadArtistDetail } from "../state/catalog";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { playTracks } from "../state/player";
 import { FONT_SERIF, t } from "../theme";
 
@@ -92,15 +92,15 @@ export function ArtistScreen(props: { id: string }) {
                 style={{ flex: 1 }}
                 scrollbar={false}
                 contentStyle={{
-                  paddingHorizontal: isDesktop() ? 36 : 0,
-                  paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
-                  paddingBottom: isDesktop() ? 40 : 26,
+                  paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 0,
+                  paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+                  paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
                 }}
               >
                 <View
                   style={{
                     height: 44,
-                    paddingHorizontal: isDesktop() ? 0 : 10,
+                    paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 10,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
@@ -111,7 +111,7 @@ export function ArtistScreen(props: { id: string }) {
 
                 <View
                   style={{
-                    paddingHorizontal: isDesktop() ? 0 : 22,
+                    paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 22,
                     paddingTop: isDesktop() ? 8 : 0,
                     flexDirection: isDesktop() ? "row" : "column",
                     alignItems: isDesktop() ? "center" : "center",
@@ -172,7 +172,7 @@ export function ArtistScreen(props: { id: string }) {
                   <Text
                     style={{
                       marginTop: 28,
-                      paddingHorizontal: isDesktop() ? 0 : 28,
+                      paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 28,
                       textAlign: "center",
                       fontSize: 12.5,
                       lineHeight: 20,
@@ -184,10 +184,10 @@ export function ArtistScreen(props: { id: string }) {
                 </If>
 
                 <If when={data().albums.length > 0}>
-                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() ? 0 : 22 }}>
+                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 22 }}>
                     <SectionTitle title="专辑" en="Albums" />
                   </View>
-                  <View style={{ paddingHorizontal: isDesktop() ? 0 : 22 }}>
+                  <View style={{ paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 22 }}>
                     <AlbumGrid>
                       <Each of={data().albums} key={(album) => album.id}>
                         {(album) => <AlbumCard album={album()} />}
@@ -197,7 +197,7 @@ export function ArtistScreen(props: { id: string }) {
                 </If>
 
                 <If when={data().songs.length > 0}>
-                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() ? 0 : 22 }}>
+                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() || isWideMobile() ? 0 : 22 }}>
                     <View
                       style={{
                         flexDirection: "row",

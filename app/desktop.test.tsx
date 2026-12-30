@@ -71,23 +71,24 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-playlist-pl1");
   expect(app.texts("id:side-playlist-pl1").join("")).toContain("深夜电台 Vol.12");
 
-  // 缩到 800 宽（760–1023px）：移动端布局收进居中的手机外框，两侧不再留黑边
+  // 缩到 800 宽（760–1023px）：仍是移动端布局，但铺满窗口并放宽留白、增加网格列数
   await app.setViewport(800, 900);
   await app.waitFor("id:tab-home");
+  await app.waitFor("id:album-al1");
   expect(app.shows("id:desktop-sidebar")).toBe(false);
   expect(app.shows("id:desktop-player")).toBe(false);
-  const frame = nodeOf(app, "phone-frame");
-  expect(frame?.frame.width).toBe(406);
-  expect(frame?.frame.height).toBe(852);
-  expect(frame?.frame.x).toBe(197);
-  expect(frame?.frame.y).toBe(24);
+  // 内容铺满窗口：右侧头像紧贴 32px 留白（800 - 32 - 42 = 726）
+  expect(nodeOf(app, "home-profile")?.frame.x).toBe(726);
+  // 专辑网格为三列：卡片宽约 (800 - 64 - 2 × 14) / 3 ≈ 236
+  const albumCard = nodeOf(app, "album-al1");
+  expect(albumCard !== undefined && albumCard.frame.width > 210 && albumCard.frame.width < 260).toBe(true);
 
-  // 缩到手机宽度：全屏铺满，不显示手机外框
+  // 缩到手机宽度：保持单列全屏铺满，留白回到 20px（390 - 20 - 42 = 328）
   await app.setViewport(390, 844);
   await app.waitFor("id:tab-home");
-  expect(app.shows("id:phone-frame")).toBe(false);
   expect(app.shows("id:desktop-sidebar")).toBe(false);
   expect(app.shows("id:desktop-player")).toBe(false);
+  expect(nodeOf(app, "home-profile")?.frame.x).toBe(328);
 
   // 回到桌面宽度：恢复侧栏与播放条
   await app.setViewport(1280, 900);

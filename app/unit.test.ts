@@ -1,7 +1,7 @@
 import { expect, test } from "nsh/test";
 import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
 import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
-import { isDesktopWidth, isNarrowDesktopWidth, isPhoneFrameWidth } from "./lib/layout";
+import { albumColumnCount, isDesktopWidth, isNarrowDesktopWidth, isWideMobileWidth } from "./lib/layout";
 import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
 import { formatLabel } from "./lib/media";
 import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
@@ -140,16 +140,26 @@ test("isAvatarId: only known presets", () => {
   expect(isAvatarId(3)).toBe(false);
 });
 
-test("layout breakpoints: mobile / phone frame / narrow desktop / desktop", () => {
-  expect(isPhoneFrameWidth(390)).toBe(false);
+test("layout breakpoints: mobile / wide mobile / narrow desktop / desktop", () => {
+  expect(isWideMobileWidth(390)).toBe(false);
   expect(isDesktopWidth(390)).toBe(false);
-  expect(isPhoneFrameWidth(759)).toBe(false);
-  expect(isPhoneFrameWidth(760)).toBe(true);
-  expect(isPhoneFrameWidth(1023)).toBe(true);
+  expect(isWideMobileWidth(759)).toBe(false);
+  expect(isWideMobileWidth(760)).toBe(true);
+  expect(isWideMobileWidth(1023)).toBe(true);
   expect(isDesktopWidth(1023)).toBe(false);
-  expect(isPhoneFrameWidth(1024)).toBe(false);
+  expect(isWideMobileWidth(1024)).toBe(false);
   expect(isDesktopWidth(1024)).toBe(true);
   expect(isNarrowDesktopWidth(1024)).toBe(true);
   expect(isNarrowDesktopWidth(1240)).toBe(false);
   expect(isDesktopWidth(1280)).toBe(true);
+});
+
+test("album grid columns: two on phones, three / four on wider windows", () => {
+  expect(albumColumnCount(390)).toBe(2);
+  expect(albumColumnCount(639)).toBe(2);
+  expect(albumColumnCount(640)).toBe(3);
+  expect(albumColumnCount(879)).toBe(3);
+  expect(albumColumnCount(880)).toBe(4);
+  expect(albumColumnCount(1023)).toBe(4);
+  expect(albumColumnCount(1280)).toBe(4);
 });

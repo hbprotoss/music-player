@@ -1,6 +1,6 @@
 import { safeArea, View } from "nsh";
 import type { TabName } from "../nav";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { MiniPlayer } from "./MiniPlayer";
 import { TabBar } from "./TabBar";
 
@@ -11,6 +11,9 @@ export function Dock(props: { active?: TabName }) {
       <View
         style={{
           flexShrink: 0,
+          width: "100%",
+          maxWidth: isWideMobile() ? 720 : undefined,
+          alignSelf: "center",
           paddingHorizontal: 14,
           paddingBottom: Math.max(safeArea().bottom, 12),
         }}

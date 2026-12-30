@@ -14,7 +14,7 @@ import { isAvatarId, type ArtId } from "../lib/avatars";
 import { dateLabel, formatTime, formatTotalDuration, greetingFor } from "../lib/format";
 import { openAlbum, openLibrary, openPlaylist, openProfile, switchTab } from "../nav";
 import { loadAlbumDetail, loadDiscover, loadMood, loadMoods, loadStats } from "../state/catalog";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import {
   currentTrack,
   hasCurrentTrack,
@@ -75,6 +75,102 @@ function HeroIconButton(props: {
       }}
     >
       <Icon name={props.icon} size={18} color={props.active ? t().accent : ON_COVER} />
+    </View>
+  );
+}
+
+/** 手机端「继续聆听」卡片：窄屏为横向滚动的固定宽度卡片，宽屏铺满一行（≤ 640） */
+function ContinueCard(props: { fluid?: boolean; onOpen: () => void }) {
+  const percent = (): number => Math.round(progress() * 100);
+  const meta = (): string => `已听 ${percent()}% · 剩余 ${formatTime(remaining())}`;
+  return (
+    <View
+      style={{
+        position: "relative",
+        width: props.fluid ? "100%" : 292,
+        height: 104,
+        flexShrink: 0,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        padding: 12,
+        borderRadius: 22,
+        overflow: "hidden",
+        backgroundColor: t().surface,
+        backgroundImage: t().cardGrad,
+        borderWidth: 1,
+        borderColor: t().line,
+      }}
+    >
+      <View
+        testID="continue-open"
+        role="button"
+        accessibilityLabel={`打开 ${currentTrack().title}`}
+        onPress={props.onOpen}
+        activeStyle={{ opacity: 0.85 }}
+        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 1 }}
+      />
+      <Cover coverArt={currentTrack().coverArt} art="night" size={64} radius={16} />
+      <View style={{ flex: 1, minWidth: 0, pointerEvents: "none" }}>
+        <If when={!!sourceLabel()}>
+          <Text style={{ numberOfLines: 1, fontSize: 10, lineHeight: 13, letterSpacing: 0.2, color: t().text3 }}>
+            {sourceLabel()}
+          </Text>
+        </If>
+        <Text
+          style={{ numberOfLines: 1,
+            marginTop: 3,
+            fontFamily: FONT_SERIF,
+            fontWeight: 600,
+            fontSize: 15.5,
+            letterSpacing: 0.46,
+            lineHeight: 20,
+            color: t().text,
+          }}
+        >
+          {currentTrack().title}
+        </Text>
+        <View
+          style={{
+            marginTop: 9,
+            height: 3,
+            borderRadius: 99,
+            backgroundColor: t().progressTrack,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              height: "100%",
+              width: `${percent()}%`,
+              borderRadius: 99,
+              backgroundColor: t().accent,
+            }}
+          />
+        </View>
+        <Text style={{ numberOfLines: 1, marginTop: 6, fontSize: 10, lineHeight: 13, letterSpacing: 0.2, color: t().text3 }}>
+          {meta()}
+        </Text>
+      </View>
+      <View
+        testID="continue-play"
+        role="button"
+        accessibilityLabel={isPlaying() ? `暂停 ${currentTrack().title}` : `播放 ${currentTrack().title}`}
+        onPress={() => togglePlay()}
+        activeStyle={{ opacity: 0.8 }}
+        style={{
+          zIndex: 2,
+          width: 34,
+          height: 34,
+          flexShrink: 0,
+          borderRadius: 17,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: t().accent,
+        }}
+      >
+        <Icon name={isPlaying() ? "pause" : "play"} size={13} color={t().accentInk} />
+      </View>
     </View>
   );
 }
@@ -784,9 +880,9 @@ export function HomeScreen() {
             style={{ flex: 1 }}
             scrollbar={false}
             contentStyle={{
-              paddingHorizontal: 20,
-              paddingTop: Math.max(safeArea().top, 10) + 4,
-              paddingBottom: 26,
+              paddingHorizontal: isWideMobile() ? 32 : 20,
+              paddingTop: isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+              paddingBottom: isWideMobile() ? 36 : 26,
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
@@ -839,8 +935,8 @@ export function HomeScreen() {
                 <Scroll
                   horizontal
                   scrollbar={false}
-                  style={{ marginTop: 16, marginRight: -20 }}
-                  contentStyle={{ flexDirection: "row", gap: 8, paddingRight: 20 }}
+                  style={{ marginTop: 16, marginRight: isWideMobile() ? -32 : -20 }}
+                  contentStyle={{ flexDirection: "row", gap: 8, paddingRight: isWideMobile() ? 32 : 20 }}
                 >
                   <Each of={moods()} key={(m) => m.id}>
                     {(m) => (
@@ -874,107 +970,21 @@ export function HomeScreen() {
                       <Icon name="arrow-right" size={14} color={t().text3} />
                     </View>
                   </View>
-                  <Scroll
-                    horizontal
-                    scrollbar={false}
-                    style={{ marginTop: 12, marginRight: -20 }}
-                    contentStyle={{ flexDirection: "row", gap: 10, paddingRight: 20 }}
-                  >
-                    <View
-                      style={{
-                        position: "relative",
-                        width: 292,
-                        height: 104,
-                        flexShrink: 0,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: 12,
-                        borderRadius: 22,
-                        overflow: "hidden",
-                        backgroundColor: t().surface,
-                        backgroundImage: t().cardGrad,
-                        borderWidth: 1,
-                        borderColor: t().line,
-                      }}
-                    >
-                      <View
-                        testID="continue-open"
-                        role="button"
-                        accessibilityLabel={`打开 ${currentTrack().title}`}
-                        onPress={openSource}
-                        activeStyle={{ opacity: 0.85 }}
-                        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 1 }}
-                      />
-                      <Cover coverArt={currentTrack().coverArt} art="night" size={64} radius={16} />
-                      <View style={{ flex: 1, minWidth: 0, pointerEvents: "none" }}>
-                        <If when={!!sourceLabel()}>
-                          <Text
-                            style={{ numberOfLines: 1, fontSize: 10, lineHeight: 13, letterSpacing: 0.2, color: t().text3 }}
-                          >
-                            {sourceLabel()}
-                          </Text>
-                        </If>
-                        <Text
-                          style={{ numberOfLines: 1,
-                            marginTop: 3,
-                            fontFamily: FONT_SERIF,
-                            fontWeight: 600,
-                            fontSize: 15.5,
-                            letterSpacing: 0.46,
-                            lineHeight: 20,
-                            color: t().text,
-                          }}
-                        >
-                          {currentTrack().title}
-                        </Text>
-                        <View
-                          style={{
-                            marginTop: 9,
-                            height: 3,
-                            borderRadius: 99,
-                            backgroundColor: t().progressTrack,
-                            overflow: "hidden",
-                          }}
-                        >
-                          <View
-                            style={{
-                              height: "100%",
-                              width: `${continuePercent()}%`,
-                              borderRadius: 99,
-                              backgroundColor: t().accent,
-                            }}
-                          />
-                        </View>
-                        <Text
-                          style={{ numberOfLines: 1, marginTop: 6, fontSize: 10, lineHeight: 13, letterSpacing: 0.2, color: t().text3 }}
-                        >
-                          {continueMeta()}
-                        </Text>
-                      </View>
-                      <View
-                        testID="continue-play"
-                        role="button"
-                        accessibilityLabel={
-                          isPlaying() ? `暂停 ${currentTrack().title}` : `播放 ${currentTrack().title}`
-                        }
-                        onPress={() => togglePlay()}
-                        activeStyle={{ opacity: 0.8 }}
-                        style={{
-                          zIndex: 2,
-                          width: 34,
-                          height: 34,
-                          flexShrink: 0,
-                          borderRadius: 17,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          backgroundColor: t().accent,
-                        }}
-                      >
-                        <Icon name={isPlaying() ? "pause" : "play"} size={13} color={t().accentInk} />
-                      </View>
+                  <If when={isWideMobile()}>
+                    <View style={{ marginTop: 12, width: "100%", maxWidth: 640 }}>
+                      <ContinueCard fluid onOpen={openSource} />
                     </View>
-                  </Scroll>
+                  </If>
+                  <If when={!isWideMobile()}>
+                    <Scroll
+                      horizontal
+                      scrollbar={false}
+                      style={{ marginTop: 12, marginRight: -20 }}
+                      contentStyle={{ flexDirection: "row", gap: 10, paddingRight: 20 }}
+                    >
+                      <ContinueCard onOpen={openSource} />
+                    </Scroll>
+                  </If>
                 </View>
               </If>
 

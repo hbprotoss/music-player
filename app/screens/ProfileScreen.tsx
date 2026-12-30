@@ -16,7 +16,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { IconButton, PrimaryButton } from "../components/ui";
 import { AVATAR_PRESETS, DEFAULT_ART_ID, isAvatarId, type ArtId } from "../lib/avatars";
 import { back } from "../nav";
-import { isDesktop } from "../state/layout";
+import { isDesktop, isWideMobile } from "../state/layout";
 import { isAdmin, logout, updateProfile, user } from "../state/session";
 import { showToast } from "../state/ui";
 import { FONT_SERIF, setThemePreference, t, themePref, type ThemePreference } from "../theme";
@@ -221,16 +221,16 @@ export function ProfileScreen() {
           style={{ flex: 1 }}
           scrollbar={false}
           contentStyle={{
-            paddingHorizontal: isDesktop() ? 24 : 22,
-            paddingTop: isDesktop() ? 30 : Math.max(safeArea().top, 10),
-            paddingBottom: isDesktop() ? 60 : Math.max(safeArea().bottom, 60),
-            alignItems: isDesktop() ? "center" : undefined,
+            paddingHorizontal: isDesktop() ? 24 : isWideMobile() ? 32 : 22,
+            paddingTop: isDesktop() || isWideMobile() ? 30 : Math.max(safeArea().top, 10),
+            paddingBottom: isDesktop() || isWideMobile() ? 60 : Math.max(safeArea().bottom, 60),
+            alignItems: isDesktop() || isWideMobile() ? "center" : undefined,
           }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          <View style={isDesktop() ? { width: "100%", maxWidth: 760 } : undefined}>
-          <View style={{ paddingTop: isDesktop() ? 0 : 16, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={isDesktop() || isWideMobile() ? { width: "100%", maxWidth: 760 } : undefined}>
+          <View style={{ paddingTop: isDesktop() || isWideMobile() ? 0 : 16, flexDirection: "row", alignItems: "center", gap: 8 }}>
             <IconButton
               testID="profile-back"
               icon="chev-left"
