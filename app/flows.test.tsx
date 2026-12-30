@@ -1,4 +1,4 @@
-import { expect, open, test, type App } from "nsh/test";
+import { expect, open, test, type App, type StubRequest, type StubResponse } from "nsh/test";
 import { BASE, fakeServer, makeUser, TOKEN, type FakeServer, type FakeServerOptions } from "./testFixtures";
 
 const CLOCK_TIME = new Date("2026-12-29T09:00:00Z");
@@ -659,6 +659,44 @@ test("lyrics: synced lines highlight, translation toggle, tap-to-seek and empty 
   await app.press("id:lyrics-close");
   await app.waitFor("id:np-play");
   expect(app.texts()).toContain("潮汐来信");
+});
+
+test("lyrics: mobile lyric list animates in even when lyrics load after the page is shown", async () => {
+  const server = fakeServer();
+  let releaseLyrics: (() => void) | undefined;
+  const lyricsGate = new Promise<void>((resolve) => {
+    releaseLyrics = resolve;
+  });
+  const network: Record<string, (req: StubRequest) => StubResponse | Promise<StubResponse>> = {};
+  for (const [key, route] of Object.entries(server.routes)) {
+    network[key] = (req) => {
+      if (req.method === "GET" && req.url.includes("/api/tracks/t1/lyrics")) {
+        return lyricsGate.then(() => route(req));
+      }
+      return route(req);
+    };
+  }
+  const app = await open("./App.tsx", { clock: { time: CLOCK_TIME }, storage: null, network });
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-lyrics");
+
+  // 暂停时钟：页面与歌词列表各自等待下一帧才开始入场
+  app.clock?.pause();
+  await app.press("id:np-lyrics");
+  await app.waitFor("id:lyrics-close");
+  releaseLyrics?.();
+  await app.waitFor("id:lyric-line-0");
+
+  // 歌词晚于页面首帧到达：列表首次出现时仍是隐藏状态，下一帧才开始入场
+  expect(app.viewStyle("id:lyric-line-0")?.effectiveOpacity).toBe(0);
+  app.clock?.resume();
+  await app.wait(700);
+  expect(app.viewStyle("id:lyric-line-0")?.effectiveOpacity).toBe(1);
 });
 
 test("lyrics: load failure shows the message and retry", async () => {

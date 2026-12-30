@@ -1,4 +1,4 @@
-import type { ImageStyle, ScrollRef, TextStyle, ViewStyle } from "nsh";
+import type { ImageStyle, ScrollRef, Signal, TextStyle, ViewStyle } from "nsh";
 import { effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
 import { NavPage } from "nsh/base";
 import { ApiError, coverUrl } from "../api/client";
@@ -247,13 +247,16 @@ export function LyricsScreen() {
   const boxH = signal(0);
   const layouts = signal<Record<number, { y: number; height: number }>>({});
   const entered = signal(false);
-  const markEntered = (): void => {
-    if (entered() || reduceMotion()) {
-      entered.set(true);
+  const listEntered = signal(false);
+  const flipEntered = (target: Signal<boolean>): void => {
+    if (target() || reduceMotion()) {
+      target.set(true);
       return;
     }
-    requestAnimationFrame(() => entered.set(true));
+    requestAnimationFrame(() => target.set(true));
   };
+  const markEntered = (): void => flipEntered(entered);
+  const markListEntered = (): void => flipEntered(listEntered);
 
   const lyricsRes = resource(
     () => (hasCurrentTrack() ? currentTrack().id : null),
@@ -1177,14 +1180,14 @@ export function LyricsScreen() {
                 scrollbar={false}
                 onLayout={(e) => {
                   boxH.set(e.bounds.size.height);
-                  markEntered();
+                  markListEntered();
                 }}
                 style={{
                   flex: 1,
                   minHeight: 0,
                   marginTop: 6,
                   maskImage: "linear-gradient(180deg, transparent 0%, #000 14%, #000 87%, transparent 100%)",
-                  ...enterStyle(entered(), { y: 18, delay: 110, duration: 460 }),
+                  ...enterStyle(listEntered(), { y: 18, delay: 110, duration: 460 }),
                 }}
                 contentStyle={{
                   alignItems: "center",
