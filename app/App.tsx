@@ -1,12 +1,13 @@
 import { effect, keymap, lifecycle, mount, safeArea, Text, View } from "nsh";
-import { NavStack } from "nsh/base";
+import { createNavStack, Dialog, NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { DesktopPlayer } from "./components/DesktopPlayer";
 import { DesktopSidebar } from "./components/DesktopSidebar";
 import { Icon } from "./components/Icon";
 import { AppTitleBar } from "./components/WindowTitleBar";
+import { QueueSheet } from "./components/QueueSheet";
 import { kick } from "./lib/async";
-import { nav, switchTab, topRoute, type Route } from "./nav";
+import { HOME_ROUTE, nav, requestCloseImmersive, switchTab, topRoute, type Route } from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { HomeScreen } from "./screens/HomeScreen";
@@ -17,7 +18,7 @@ import { NowPlayingScreen } from "./screens/NowPlayingScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { SearchScreen } from "./screens/SearchScreen";
 import { isDesktop, showTitleBar } from "./state/layout";
-import { persistForBackground } from "./state/player";
+import { hasCurrentTrack, persistForBackground } from "./state/player";
 import { authReady, bootstrapApp, user } from "./state/session";
 import { requestSearchFocus, toastMessage } from "./state/ui";
 import { FONT_SANS, FONT_SERIF, t } from "./theme";
@@ -169,8 +170,19 @@ function renderRoute(route: Route) {
   return null;
 }
 
+/** 主界面栈：过滤掉叠加层路由（正在播放 / 歌词），让底层页面在动画过程中保持可见 */
+const baseNav = createNavStack<Route>([HOME_ROUTE]);
+
+function syncBaseNav(): void {
+  const base = nav.routes().filter((r) => r.name !== "now-playing" && r.name !== "lyrics");
+  const next = base.length > 0 ? base : [HOME_ROUTE];
+  const cur = baseNav.routes();
+  if (next.length === cur.length && next.every((r, i) => r === cur[i])) return;
+  baseNav.setRoutes(next);
+}
+
 function MainShell() {
-  return <NavStack state={nav} style={{ flex: 1 }}>{(route) => renderRoute(route)}</NavStack>;
+  return <NavStack state={baseNav} style={{ flex: 1 }}>{(route) => renderRoute(route)}</NavStack>;
 }
 
 /** 启动页 / 登录页 / 主界面：按会话状态切换 */
@@ -184,12 +196,41 @@ function AuthGate() {
   );
 }
 
+/** 沉浸叠加层：正在播放 / 歌词整窗覆盖在主界面之上，底层页面与侧栏 / 播放条保持可见 */
+function ImmersiveLayer() {
+  return (
+    <If when={isImmersive()}>
+      <Dialog
+        animation="none"
+        closeOnEscape={false}
+        onCancel={requestCloseImmersive}
+        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+      >
+        <View style={{ flex: 1, backgroundColor: t().bg1 }}>
+          <If when={topRoute()?.name === "now-playing"}>
+            <NowPlayingScreen />
+          </If>
+          <If when={topRoute()?.name === "lyrics"}>
+            <LyricsScreen />
+          </If>
+          <If when={showTitleBar()}>
+            <AppTitleBar />
+          </If>
+          <Toast />
+        </View>
+      </Dialog>
+    </If>
+  );
+}
+
 function App() {
   kick(bootstrapApp);
 
   effect(() => {
     if (lifecycle() !== "active") persistForBackground();
   });
+
+  effect(syncBaseNav);
 
   // 桌面端快捷键：Mod + K 打开搜索并聚焦输入框
   keymap.bind("mod+k", () => {
@@ -199,7 +240,8 @@ function App() {
   });
 
   const standalone = (): boolean => !authReady() || !user();
-  const showChrome = (): boolean => isDesktop() && !standalone() && !isImmersive();
+  // 沉浸页是整窗叠加层：桌面端保留侧栏与播放条在底层，避免进出沉浸页时整页重排
+  const showChrome = (): boolean => isDesktop() && !standalone();
 
   return (
     <View
@@ -228,7 +270,7 @@ function App() {
               }}
             >
               <AuthGate />
-              <If when={showTitleBar()}>
+              <If when={showTitleBar() && !isImmersive()}>
                 <AppTitleBar />
               </If>
             </View>
@@ -251,13 +293,19 @@ function App() {
           }}
         >
           <AuthGate />
-          <If when={showTitleBar()}>
+          <If when={showTitleBar() && !isImmersive()}>
             <AppTitleBar />
           </If>
         </View>
       </If>
 
-      <Toast />
+      <ImmersiveLayer />
+      <If when={hasCurrentTrack()}>
+        <QueueSheet />
+      </If>
+      <If when={!isImmersive()}>
+        <Toast />
+      </If>
     </View>
   );
 }

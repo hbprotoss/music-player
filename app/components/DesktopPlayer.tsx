@@ -31,7 +31,6 @@ import { queueSheetOpen, showToast } from "../state/ui";
 import { FONT_LATIN, t } from "../theme";
 import { Cover } from "./Cover";
 import { Icon, type IconName } from "./Icon";
-import { QueueSheet } from "./QueueSheet";
 import { WaveBar } from "./WaveBar";
 
 function barStyle(): ViewStyle {
@@ -418,9 +417,6 @@ export function DesktopPlayer(props: { hidden?: boolean }) {
             </If>
           </View>
         </View>
-      </If>
-      <If when={!props.hidden && hasCurrentTrack()}>
-        <QueueSheet />
       </If>
     </>
   );

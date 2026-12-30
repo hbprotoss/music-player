@@ -1,16 +1,14 @@
-import type { ImageStyle } from "nsh";
-import { Image, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
-import { NavPage } from "nsh/base";
+import type { ImageStyle, ViewStyle } from "nsh";
+import { Image, reduceMotion, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
 import { coverUrl } from "../api/client";
 import { Art, Cover } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
 import { IconButton, EmptyState } from "../components/ui";
-import { QueueSheet } from "../components/QueueSheet";
 import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
 import { morphTransition } from "../lib/motion";
-import { collapseNowPlaying, goHome, openLyrics } from "../nav";
+import { goHome, immersiveEnterSlide, nowPlayingClosing, openLyrics, requestCloseImmersive } from "../nav";
 import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
   currentTrack,
@@ -32,7 +30,7 @@ import {
   toggleShuffle,
 } from "../state/player";
 import { queueSheetOpen, showToast } from "../state/ui";
-import { FONT_LATIN, FONT_SERIF, ON_COVER, t } from "../theme";
+import { EASE, FONT_LATIN, FONT_SERIF, ON_COVER, t } from "../theme";
 
 function ambientArtStyle(): ImageStyle {
   const p = t();
@@ -126,6 +124,28 @@ function UtilButton(props: {
 /** 正在播放页：手机全屏单列；桌面端（≥ 1024px）左封面 + 右信息与控制的宽屏双栏 */
 export function NowPlayingScreen() {
   const ambientFailed = signal("");
+  const entered = signal(!immersiveEnterSlide() || reduceMotion());
+
+  const markEntered = (): void => {
+    if (entered() || reduceMotion()) {
+      entered.set(true);
+      return;
+    }
+    requestAnimationFrame(() => entered.set(true));
+  };
+
+  /** 正在播放页自底部上滑进入（420ms），收起时下滑退出（320ms），与 Web 端 view-up / view-down 一致 */
+  const slideStyle = (): ViewStyle => {
+    if (reduceMotion()) return {};
+    const closing = nowPlayingClosing();
+    const offset = closing ? windowSize().height : entered() ? 0 : windowSize().height;
+    return {
+      translate: [0, offset],
+      transitionProperty: "transform",
+      transitionDuration: closing ? 320 : 420,
+      transitionTimingFunction: closing ? "cubic-bezier(0.4, 0, 0.7, 1)" : EASE,
+    };
+  };
 
   const ambientCover = (): string => (hasCurrentTrack() ? currentTrack().coverArt ?? "" : "");
   const likedNow = (): boolean => hasCurrentTrack() && isLiked(currentTrack().id);
@@ -175,8 +195,10 @@ export function NowPlayingScreen() {
   };
 
   return (
-    <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
-      <View style={{ flex: 1, backgroundColor: t().bg1, position: "relative", overflow: "hidden" }}>
+    <View
+      onLayout={markEntered}
+      style={{ flex: 1, backgroundColor: t().bg1, position: "relative", overflow: "hidden", ...slideStyle() }}
+    >
         <View
           style={{
             position: "absolute",
@@ -238,7 +260,7 @@ export function NowPlayingScreen() {
                 icon="chev-down"
                 label="收起播放页"
                 iconSize={24}
-                onPress={collapseNowPlaying}
+                onPress={requestCloseImmersive}
               />
               <View style={{ flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 8, alignItems: "center" }}>
                 <Text
@@ -577,11 +599,6 @@ export function NowPlayingScreen() {
             </If>
           </View>
         </Scroll>
-
-        <If when={hasCurrentTrack()}>
-          <QueueSheet />
-        </If>
       </View>
-    </NavPage>
   );
 }

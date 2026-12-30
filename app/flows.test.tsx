@@ -327,6 +327,7 @@ test("library: sorting, album detail, playlist detail, collection like and artis
     );
   });
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:collection-play-all");
   expect(app.shows("id:mini-player")).toBe(true);
 
@@ -335,6 +336,7 @@ test("library: sorting, album detail, playlist detail, collection like and artis
   await app.waitFor("id:np-play");
   expect(app.texts()).toContain("夜行列车");
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:collection-play-all");
   await app.press("id:collection-back");
   await app.waitFor("id:lib-tab-albums");
@@ -365,6 +367,7 @@ test("library: sorting, album detail, playlist detail, collection like and artis
     );
   });
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:collection-back");
   await app.press("id:collection-back");
   await app.waitFor("id:lib-tab-playlists");
@@ -434,6 +437,7 @@ test("search: discover blocks, debounced results, artist page, recent history an
   });
   expect(audioOpens(app).some((src) => src.includes("/api/tracks/t1/audio"))).toBe(true);
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:artist-back");
   await app.press("id:artist-back");
   await app.waitFor("id:search-artist-ar1");
@@ -594,6 +598,7 @@ test("now playing: audio commands, like, shuffle/repeat, wave seek, queue sheet 
   await app.press("id:np-shuffle");
   await waitStored(app, "shiyin-player", (v) => (v as { shuffle?: boolean }).shuffle === false);
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:mini-player");
   expect(app.texts()).toContain("城市微光");
 
@@ -607,6 +612,29 @@ test("now playing: audio commands, like, shuffle/repeat, wave seek, queue sheet 
   expect(app.accessibility("id:continue-play")?.label).toBe("暂停 城市微光");
   await app.press("id:continue-open");
   expect(app.accessibility("id:continue-play")?.label).toBe("播放 城市微光");
+});
+
+test("now playing: overlay slides over the main page which stays visible behind it", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+
+  // 入场动画过程中底层主界面保持可见（整窗叠加层，主界面不变黑）
+  app.clock?.pause();
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+  expect(app.shows("id:lib-tab-all")).toBe(true);
+  expect(app.shows("id:mini-player")).toBe(true);
+  app.clock?.resume();
+
+  // 收起动画结束后仍在原主界面
+  await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
+  expect(app.shows("id:lib-tab-all")).toBe(true);
+  expect(app.shows("id:mini-player")).toBe(true);
 });
 
 /* ==========================================================================

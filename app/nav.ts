@@ -3,6 +3,7 @@
    三个底部页签（首页 / 音乐库 / 搜索）构成栈底；详情、正在播放、歌词、资料
    作为新页面压栈，返回即出栈。
    ========================================================================== */
+import { reduceMotion, signal } from "nsh";
 import { createNavStack } from "nsh/base";
 import { queueSheetOpen } from "./state/ui";
 
@@ -75,10 +76,41 @@ export function openProfile(): void {
   nav.push({ name: "profile" });
 }
 
+/** 打开当前沉浸页之前的顶层路由名：从主界面进入时上滑，正在播放 ⇄ 歌词 走共享元素过渡 */
+let previousTopName: Route["name"] | null = null;
+
+/** 当前进入的沉浸页是否应自底部上滑入场（从另一个沉浸页切换时由共享元素接管） */
+export function immersiveEnterSlide(): boolean {
+  return previousTopName !== "now-playing" && previousTopName !== "lyrics";
+}
+
+/** 正在播放页下滑收起动画进行中 */
+export const nowPlayingClosing = signal(false);
+
+/** 收起当前沉浸页：正在播放先播放下滑动画再出栈，歌词直接返回正在播放 */
+export function requestCloseImmersive(): void {
+  const name = topRoute()?.name;
+  if (name === "lyrics") {
+    closeLyrics();
+    return;
+  }
+  if (name !== "now-playing" || nowPlayingClosing()) return;
+  if (reduceMotion()) {
+    collapseNowPlaying();
+    return;
+  }
+  nowPlayingClosing.set(true);
+  setTimeout(() => {
+    nowPlayingClosing.set(false);
+    collapseNowPlaying();
+  }, 320);
+}
+
 /** 打开正在播放页；openQueue 为 true 时同时展开播放队列抽屉 */
 export function openNowPlaying(openQueue = false): void {
   queueSheetOpen.set(openQueue);
   if (topRoute()?.name === "now-playing") return;
+  previousTopName = topRoute()?.name ?? null;
   nav.push({ name: "now-playing" });
 }
 
@@ -91,6 +123,7 @@ export function collapseNowPlaying(): void {
 export function openLyrics(): void {
   queueSheetOpen.set(false);
   if (topRoute()?.name === "lyrics") return;
+  previousTopName = topRoute()?.name ?? null;
   nav.push({ name: "lyrics" });
 }
 
@@ -98,6 +131,7 @@ export function openLyrics(): void {
 export function closeLyrics(): void {
   const routes = nav.routes();
   const below = routes[routes.length - 2];
+  previousTopName = "lyrics";
   if (below && below.name === "now-playing") nav.pop();
   else nav.replace({ name: "now-playing" });
 }

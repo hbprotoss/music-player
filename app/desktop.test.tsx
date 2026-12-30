@@ -262,11 +262,11 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   await app.press("id:queue-close");
   await app.waitUntil(() => !app.shows("id:queue-sheet"));
 
-  // 打开正在播放：沉浸全幅，侧栏与播放条让出整窗
+  // 打开正在播放：整窗覆盖在主界面之上，侧栏与播放条保留在底层（动画过程中主界面不变黑）
   await app.press("id:dp-open");
   await app.waitFor("id:np-play");
-  expect(app.shows("id:desktop-sidebar")).toBe(false);
-  expect(app.shows("id:desktop-player")).toBe(false);
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  expect(app.shows("id:desktop-player")).toBe(true);
   expect(nodeOf(app, "np-play")?.frame.width).toBeGreaterThan(0);
 
   // 正在播放页内打开队列，同样是右侧抽屉
@@ -277,6 +277,7 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
 
   // 收起正在播放：回到音乐库，侧栏与播放条恢复
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:lib-tab-all");
   expect(app.shows("id:desktop-sidebar")).toBe(true);
   expect(app.shows("id:desktop-player")).toBe(true);
@@ -292,9 +293,9 @@ test("desktop lyrics: immersive two-column page, translation toggle and tap-to-s
   await app.waitFor("id:lyrics-translation");
   await app.waitFor("id:lyric-line-0");
 
-  // 沉浸全幅
-  expect(app.shows("id:desktop-sidebar")).toBe(false);
-  expect(app.shows("id:desktop-player")).toBe(false);
+  // 沉浸全幅：整窗覆盖在主界面之上，侧栏与播放条保留在底层
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  expect(app.shows("id:desktop-player")).toBe(true);
   expect(app.shows("text:夜色漫过站台")).toBe(true);
   expect(app.shows("text:Night spills over the platform")).toBe(true);
   // 左侧播放控制与工具
@@ -319,10 +320,11 @@ test("desktop lyrics: immersive two-column page, translation toggle and tap-to-s
   const seek = app.audio().filter((c) => c.command === "seek");
   expect(seek[seek.length - 1]?.position).toBe(10);
 
-  // 返回按钮：回到正在播放（全幅），再收起回音乐库
+  // 返回按钮：回到正在播放（整窗覆盖），再收起回音乐库
   await app.press("id:lyrics-close");
   await app.waitFor("id:np-play");
   await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
   await app.waitFor("id:lib-tab-all");
 });
 

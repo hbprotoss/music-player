@@ -1,6 +1,5 @@
 import type { ImageStyle, ScrollRef, Signal, TextStyle, ViewStyle } from "nsh";
 import { effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
-import { NavPage } from "nsh/base";
 import { ApiError, coverUrl } from "../api/client";
 import type { Lyrics, LyricsLine } from "../api/types";
 import { fetchLyrics } from "../api/music";
@@ -10,7 +9,7 @@ import { IconButton } from "../components/ui";
 import { WaveBar } from "../components/WaveBar";
 import { activeLyricIndex, lyricSeekTime } from "../lib/lyrics";
 import { formatTime } from "../lib/format";
-import { closeLyrics } from "../nav";
+import { closeLyrics, immersiveEnterSlide } from "../nav";
 import { morphTransition } from "../lib/motion";
 import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
@@ -248,6 +247,7 @@ export function LyricsScreen() {
   const layouts = signal<Record<number, { y: number; height: number }>>({});
   const entered = signal(false);
   const listEntered = signal(false);
+  const pageEntered = signal(!immersiveEnterSlide() || reduceMotion());
   const flipEntered = (target: Signal<boolean>): void => {
     if (target() || reduceMotion()) {
       target.set(true);
@@ -257,6 +257,18 @@ export function LyricsScreen() {
   };
   const markEntered = (): void => flipEntered(entered);
   const markListEntered = (): void => flipEntered(listEntered);
+  const markPageEntered = (): void => flipEntered(pageEntered);
+
+  /** 从主界面直接打开歌词时自底部上滑入场（420ms）；从正在播放进入由共享元素接管 */
+  const pageSlideStyle = (): ViewStyle => {
+    if (reduceMotion()) return {};
+    return {
+      translate: [0, pageEntered() ? 0 : windowSize().height],
+      transitionProperty: "transform",
+      transitionDuration: 420,
+      transitionTimingFunction: EASE,
+    };
+  };
 
   const lyricsRes = resource(
     () => (hasCurrentTrack() ? currentTrack().id : null),
@@ -318,15 +330,16 @@ export function LyricsScreen() {
   const bodyGap = (): number => Math.min(52, Math.max(28, Math.round(windowSize().width * 0.04)));
 
   return (
-    <NavPage headerVisible={false} animation="shared" style={{ flex: 1, backgroundColor: t().bg1 }}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: isDesktop() ? (t().isLight ? t().bg1 : "#0A0A12") : t().bg1,
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
+    <View
+      onLayout={markPageEntered}
+      style={{
+        flex: 1,
+        backgroundColor: isDesktop() ? (t().isLight ? t().bg1 : "#0A0A12") : t().bg1,
+        position: "relative",
+        overflow: "hidden",
+        ...pageSlideStyle(),
+      }}
+    >
         <View
           onLayout={markEntered}
           style={{
@@ -1331,7 +1344,6 @@ export function LyricsScreen() {
             </View>
           </View>
         </If>
-      </View>
-    </NavPage>
+    </View>
   );
 }
