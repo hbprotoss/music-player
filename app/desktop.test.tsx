@@ -359,3 +359,43 @@ test("desktop login: standalone full-window page, then the desktop shell after s
   expect(app.shows("id:desktop-sidebar")).toBe(true);
   expect(app.shows("id:desktop-player")).toBe(true);
 });
+
+/* ==========================================================================
+   桌面端侧栏：折叠为图标栏并恢复
+   ========================================================================== */
+test("desktop sidebar: collapses to icons and expands back", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  await app.waitFor("id:side-playlist-pl1");
+
+  // 展开态：252px，显示文字与歌单
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+  expect(app.texts("id:side-nav-home").join("")).toContain("首页");
+  expect(app.shows("id:side-playlist-pl1")).toBe(true);
+
+  // 收起：只剩 72px 图标栏，文字与歌单隐藏，导航仍可点、无障碍名称保留
+  await app.press("id:side-collapse");
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+  expect(app.texts("id:side-nav-home").join("")).not.toContain("首页");
+  expect(app.shows("id:side-playlist-pl1")).toBe(false);
+  expect(app.shows("id:side-profile")).toBe(true);
+  expect(app.shows("id:side-theme")).toBe(true);
+  expect(app.accessibility("id:side-nav-home")?.label).toBe("首页");
+  expect(app.accessibility("id:side-collapse")?.label).toBe("展开侧栏");
+  // 内容区（悬浮标题栏左边界）与播放条跟随侧栏
+  expect(nodeOf(app, "app-titlebar")?.frame.x).toBe(72);
+  expect(nodeOf(app, "desktop-player")?.frame.x).toBe(72);
+  expect(nodeOf(app, "desktop-player")?.frame.width).toBe(1280 - 72);
+
+  // 折叠态导航仍可切换页面
+  await app.press("id:side-nav-library");
+  await app.waitFor("id:track-t1");
+
+  // 再展开：恢复 252px
+  await app.press("id:side-collapse");
+  await app.waitFor("id:side-playlist-pl1");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+  expect(app.texts("id:side-nav-home").join("")).toContain("首页");
+  expect(app.accessibility("id:side-collapse")?.label).toBe("收起侧栏");
+});

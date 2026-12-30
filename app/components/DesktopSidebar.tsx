@@ -4,13 +4,14 @@
    ========================================================================== */
 import type { ViewStyle } from "nsh";
 import { colorScheme, Scroll, Text, View } from "nsh";
-import { TitleBar } from "nsh/base";
+import { TitleBar, Tooltip } from "nsh/base";
 import { isAvatarId, type ArtId } from "../lib/avatars";
 import { kick } from "../lib/async";
 import { openLibrary, openPlaylist, openProfile, switchTab, topRoute, type TabName } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
 import { hasCurrentTrack, isPlaying, sourceId, sourceKind } from "../state/player";
 import { user } from "../state/session";
+import { sidebarCollapsed, sidebarEffectiveWidth, toggleSidebarCollapsed } from "../state/sidebar";
 import { EASE, FONT_SERIF, t, toggleThemePreference } from "../theme";
 import { Cover } from "./Cover";
 import { EqBars } from "./EqBars";
@@ -25,13 +26,14 @@ const NAV_ITEMS: { id: TabName; label: string; icon: IconName }[] = [
 function sidebarStyle(): ViewStyle {
   const p = t();
   return {
-    width: 252,
+    width: sidebarEffectiveWidth(),
     flexShrink: 0,
     alignSelf: "stretch",
     minHeight: 0,
+    position: "relative",
     paddingTop: 0,
     paddingBottom: 18,
-    paddingHorizontal: 16,
+    paddingHorizontal: sidebarCollapsed() ? 8 : 16,
     backgroundColor: p.bg0,
     borderRightWidth: 1,
     borderRightColor: p.line,
@@ -50,6 +52,23 @@ function plistEmptyStyle() {
 
 function plainTitle(title: string): string {
   return title.replace(/\n/g, " ");
+}
+
+function tooltipOf(label: string) {
+  return (
+    <Tooltip
+      style={{
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        backgroundColor: t().surface,
+        borderWidth: 1,
+        borderColor: t().line,
+      }}
+    >
+      <Text style={{ fontSize: 12, lineHeight: 16, color: t().text }}>{label}</Text>
+    </Tooltip>
+  );
 }
 
 /** 桌面端左侧栏 */
@@ -96,7 +115,8 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             flexShrink: 0,
             flexDirection: "row",
             alignItems: "center",
-            paddingHorizontal: 6,
+            justifyContent: sidebarCollapsed() ? "center" : undefined,
+            paddingHorizontal: sidebarCollapsed() ? 0 : 6,
           }}
         >
           <View
@@ -120,34 +140,79 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             >
               <Icon name="logo-bars" size={26} color={t().accentInk} />
             </View>
-            <View>
-              <Text
-                style={{
-                  fontFamily: FONT_SERIF,
-                  fontWeight: 800,
-                  fontSize: 20,
-                  letterSpacing: 2,
-                  lineHeight: 22,
-                  color: t().text,
-                }}
-              >
-                拾音
-              </Text>
-              <Text
-                style={{
-                  marginTop: 4,
-                  fontSize: 8.5,
-                  fontWeight: 700,
-                  letterSpacing: 2.72,
-                  lineHeight: 10,
-                  color: t().text3,
-                }}
-              >
-                SHIYIN
-              </Text>
-            </View>
+            <If when={!sidebarCollapsed()}>
+              <View>
+                <Text
+                  style={{
+                    fontFamily: FONT_SERIF,
+                    fontWeight: 800,
+                    fontSize: 20,
+                    letterSpacing: 2,
+                    lineHeight: 22,
+                    color: t().text,
+                  }}
+                >
+                  拾音
+                </Text>
+                <Text
+                  style={{
+                    marginTop: 4,
+                    fontSize: 8.5,
+                    fontWeight: 700,
+                    letterSpacing: 2.72,
+                    lineHeight: 10,
+                    color: t().text3,
+                  }}
+                >
+                  SHIYIN
+                </Text>
+              </View>
+            </If>
           </View>
+          <If when={!sidebarCollapsed()}>
+            <View
+              testID="side-collapse"
+              role="button"
+              accessibilityLabel="收起侧栏"
+              tooltip={tooltipOf("收起侧栏")}
+              onPress={toggleSidebarCollapsed}
+              activeStyle={{ opacity: 0.7 }}
+              hoverStyle={{ backgroundColor: t().hover }}
+              style={{
+                marginLeft: "auto",
+                width: 30,
+                height: 30,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 10,
+              }}
+            >
+              <Icon name="chev-left" size={16} color={t().text3} />
+            </View>
+          </If>
         </TitleBar>
+        <If when={sidebarCollapsed()}>
+          <View
+            testID="side-collapse"
+            role="button"
+            accessibilityLabel="展开侧栏"
+            tooltip={tooltipOf("展开侧栏")}
+            onPress={toggleSidebarCollapsed}
+            activeStyle={{ opacity: 0.7 }}
+            hoverStyle={{ backgroundColor: t().hover }}
+            style={{
+              alignSelf: "center",
+              marginTop: 4,
+              width: 30,
+              height: 30,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: 10,
+            }}
+          >
+            <Icon name="chev-right" size={16} color={t().text3} />
+          </View>
+        </If>
 
         <View accessibilityLabel="主导航" style={{ marginTop: 16, gap: 4 }}>
           <Each of={NAV_ITEMS} key={(item) => item.id}>
@@ -158,6 +223,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                   testID={`side-nav-${item().id}`}
                   role="button"
                   accessibilityLabel={item().label}
+                  tooltip={sidebarCollapsed() ? tooltipOf(item().label) : undefined}
                   accessibilityState={{ selected: active() }}
                   onPress={() => switchTab(item().id)}
                   activeStyle={{ opacity: 0.85 }}
@@ -166,9 +232,10 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
-                    gap: 12,
+                    justifyContent: sidebarCollapsed() ? "center" : undefined,
+                    gap: sidebarCollapsed() ? 0 : 12,
                     height: 44,
-                    paddingHorizontal: 14,
+                    paddingHorizontal: sidebarCollapsed() ? 0 : 14,
                     borderRadius: 14,
                     backgroundColor: active() ? t().accentSoft : "transparent",
                     transitionProperty: "background-color",
@@ -177,17 +244,19 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                   }}
                 >
                   <Icon name={item().icon} size={20} color={active() ? t().accent : t().text3} />
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 600,
-                      letterSpacing: 0.56,
-                      lineHeight: 19,
-                      color: active() ? t().text : t().text2,
-                    }}
-                  >
-                    {item().label}
-                  </Text>
+                  <If when={!sidebarCollapsed()}>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 600,
+                        letterSpacing: 0.56,
+                        lineHeight: 19,
+                        color: active() ? t().text : t().text2,
+                      }}
+                    >
+                      {item().label}
+                    </Text>
+                  </If>
                   <If when={active()}>
                     <View
                       style={{
@@ -208,105 +277,107 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
           </Each>
         </View>
 
-        <View
-          style={{
-            marginTop: 30,
-            paddingLeft: 14,
-            paddingRight: 4,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.98, lineHeight: 14, color: t().text3 }}>
-            我的歌单
-          </Text>
+        <If when={!sidebarCollapsed()}>
           <View
-            testID="side-all-playlists"
-            role="button"
-            accessibilityLabel="查看全部歌单"
-            onPress={openLibrary}
-            activeStyle={{ opacity: 0.6 }}
-            hoverStyle={{ backgroundColor: t().hover }}
             style={{
-              width: 26,
-              height: 26,
+              marginTop: 30,
+              paddingLeft: 14,
+              paddingRight: 4,
+              flexDirection: "row",
               alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 8,
+              justifyContent: "space-between",
             }}
           >
-            <Icon name="arrow-right" size={15} color={t().text3} />
+            <Text style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.98, lineHeight: 14, color: t().text3 }}>
+              我的歌单
+            </Text>
+            <View
+              testID="side-all-playlists"
+              role="button"
+              accessibilityLabel="查看全部歌单"
+              onPress={openLibrary}
+              activeStyle={{ opacity: 0.6 }}
+              hoverStyle={{ backgroundColor: t().hover }}
+              style={{
+                width: 26,
+                height: 26,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 8,
+              }}
+            >
+              <Icon name="arrow-right" size={15} color={t().text3} />
+            </View>
           </View>
-        </View>
 
-        <View style={{ marginTop: 10, flex: 1, minHeight: 0 }}>
-          <If when={library().loading && playlists().length === 0}>
-            <Text style={plistEmptyStyle()}>正在加载歌单…</Text>
-          </If>
-          <If when={!library().loading && playlists().length === 0}>
-            <Text style={plistEmptyStyle()}>还没有歌单</Text>
-          </If>
-          <Scroll scrollbar={false} style={{ flex: 1, minHeight: 0 }}>
-            <Each of={playlists()} key={(p) => p.id}>
-              {(p) => (
-                <View
-                  testID={`side-playlist-${p().id}`}
-                  role="button"
-                  accessibilityLabel={plainTitle(p().title)}
-                  accessibilityState={{ selected: isCurrentPlaylist(p().id) }}
-                  onPress={() => openPlaylist(p().id)}
-                  activeStyle={{ opacity: 0.85 }}
-                  hoverStyle={{ backgroundColor: t().hover }}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 11,
-                    marginBottom: 3,
-                    paddingVertical: 7,
-                    paddingHorizontal: 8,
-                    borderRadius: 14,
-                    backgroundColor:
-                      isPlayingPlaylist(p().id) || isCurrentPlaylist(p().id) ? t().surface : "transparent",
-                  }}
-                >
-                  <Cover coverArt={p().coverArt} art="night" size={40} radius={10} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text
-                      style={{
-                        numberOfLines: 1,
-                        fontSize: 13.5,
-                        fontWeight: 600,
-                        letterSpacing: 0.14,
-                        lineHeight: 18,
-                        color: isPlayingPlaylist(p().id) || isCurrentPlaylist(p().id) ? t().text : t().text2,
-                      }}
-                    >
-                      {plainTitle(p().title)}
-                    </Text>
-                    <View style={{ marginTop: 2, flexDirection: "row", alignItems: "center", gap: 5 }}>
-                      <If when={isPlayingPlaylist(p().id) && isPlaying()}>
-                        <EqBars size="xs" />
-                      </If>
-                      <Text style={{ fontSize: 11, lineHeight: 14, color: t().text3 }}>{`${p().songCount} 首`}</Text>
+          <View style={{ marginTop: 10, flex: 1, minHeight: 0 }}>
+            <If when={library().loading && playlists().length === 0}>
+              <Text style={plistEmptyStyle()}>正在加载歌单…</Text>
+            </If>
+            <If when={!library().loading && playlists().length === 0}>
+              <Text style={plistEmptyStyle()}>还没有歌单</Text>
+            </If>
+            <Scroll scrollbar={false} style={{ flex: 1, minHeight: 0 }}>
+              <Each of={playlists()} key={(p) => p.id}>
+                {(p) => (
+                  <View
+                    testID={`side-playlist-${p().id}`}
+                    role="button"
+                    accessibilityLabel={plainTitle(p().title)}
+                    accessibilityState={{ selected: isCurrentPlaylist(p().id) }}
+                    onPress={() => openPlaylist(p().id)}
+                    activeStyle={{ opacity: 0.85 }}
+                    hoverStyle={{ backgroundColor: t().hover }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 11,
+                      marginBottom: 3,
+                      paddingVertical: 7,
+                      paddingHorizontal: 8,
+                      borderRadius: 14,
+                      backgroundColor:
+                        isPlayingPlaylist(p().id) || isCurrentPlaylist(p().id) ? t().surface : "transparent",
+                    }}
+                  >
+                    <Cover coverArt={p().coverArt} art="night" size={40} radius={10} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{
+                          numberOfLines: 1,
+                          fontSize: 13.5,
+                          fontWeight: 600,
+                          letterSpacing: 0.14,
+                          lineHeight: 18,
+                          color: isPlayingPlaylist(p().id) || isCurrentPlaylist(p().id) ? t().text : t().text2,
+                        }}
+                      >
+                        {plainTitle(p().title)}
+                      </Text>
+                      <View style={{ marginTop: 2, flexDirection: "row", alignItems: "center", gap: 5 }}>
+                        <If when={isPlayingPlaylist(p().id) && isPlaying()}>
+                          <EqBars size="xs" />
+                        </If>
+                        <Text style={{ fontSize: 11, lineHeight: 14, color: t().text3 }}>{`${p().songCount} 首`}</Text>
+                      </View>
                     </View>
                   </View>
-                </View>
-              )}
-            </Each>
-          </Scroll>
-        </View>
+                )}
+              </Each>
+            </Scroll>
+          </View>
+        </If>
 
         <View
           style={{
             marginTop: "auto",
-            flexDirection: "row",
+            flexDirection: sidebarCollapsed() ? "column" : "row",
             alignItems: "center",
             gap: 6,
             paddingTop: 8,
             paddingBottom: 8,
-            paddingLeft: 10,
-            paddingRight: 8,
+            paddingLeft: sidebarCollapsed() ? 0 : 10,
+            paddingRight: sidebarCollapsed() ? 0 : 8,
             borderRadius: 18,
             backgroundColor: t().surface,
             borderWidth: 1,
@@ -317,25 +388,36 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             testID="side-profile"
             role="button"
             accessibilityLabel="账号资料"
+            tooltip={sidebarCollapsed() ? tooltipOf(userLabel()) : undefined}
             onPress={openProfile}
             activeStyle={{ opacity: 0.8 }}
-            style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 }}
+            style={{
+              flex: sidebarCollapsed() ? undefined : 1,
+              alignSelf: sidebarCollapsed() ? "stretch" : undefined,
+              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: sidebarCollapsed() ? "center" : undefined,
+              gap: 10,
+            }}
           >
             <Cover art={avatarArt()} size={36} radius={18} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={{
-                  numberOfLines: 1,
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  lineHeight: 18,
-                  color: t().text,
-                }}
-              >
-                {userLabel()}
-              </Text>
-              <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 14, color: t().text3 }}>{roleLabel()}</Text>
-            </View>
+            <If when={!sidebarCollapsed()}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{
+                    numberOfLines: 1,
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                    lineHeight: 18,
+                    color: t().text,
+                  }}
+                >
+                  {userLabel()}
+                </Text>
+                <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 14, color: t().text3 }}>{roleLabel()}</Text>
+              </View>
+            </If>
           </View>
           <View
             testID="side-theme"
