@@ -14,6 +14,12 @@ import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
 import { formatLabel } from "./lib/media";
 import { morphTransition } from "./lib/motion";
 import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
+import {
+  clampExpandedWidth,
+  parseSidebarState,
+  resolveSidebarDrag,
+  sidebarActualWidth,
+} from "./lib/sidebar";
 import type { LyricsLine } from "./api/types";
 
 test("formatTime: m:ss with floor and guards", () => {
@@ -207,4 +213,31 @@ test("morphTransition: bezier curve and duration for shared element moves", () =
   expect(t.type).toBe("bezier");
   expect(t.duration).toBe(560);
   expect(t.bezier).toEqual([0.22, 1, 0.36, 1]);
+});
+
+test("sidebar width: clamp, actual width and drag resolution", () => {
+  expect(clampExpandedWidth(252)).toBe(252);
+  expect(clampExpandedWidth(120)).toBe(200);
+  expect(clampExpandedWidth(900)).toBe(400);
+  expect(clampExpandedWidth(Number.NaN)).toBe(252);
+  expect(clampExpandedWidth(300.6)).toBe(301);
+
+  expect(sidebarActualWidth(252, false)).toBe(252);
+  expect(sidebarActualWidth(252, true)).toBe(72);
+  expect(sidebarActualWidth(900, false)).toBe(400);
+
+  // 展开态拖动：夹紧到 200–400；低于吸附阈值 140 时折叠并保留原展开宽度
+  expect(resolveSidebarDrag(252, 60, false)).toEqual({ width: 312, collapsed: false });
+  expect(resolveSidebarDrag(252, -300, false)).toEqual({ width: 252, collapsed: true });
+  expect(resolveSidebarDrag(252, 500, false)).toEqual({ width: 400, collapsed: false });
+  expect(resolveSidebarDrag(252, -20, false)).toEqual({ width: 232, collapsed: false });
+  // 折叠态：向右拖过 60px 展开并恢复原展开宽度，否则保持折叠
+  expect(resolveSidebarDrag(312, 80, true)).toEqual({ width: 312, collapsed: false });
+  expect(resolveSidebarDrag(312, 30, true)).toEqual({ width: 312, collapsed: true });
+
+  expect(parseSidebarState(null)).toEqual({ width: 252, collapsed: false });
+  expect(parseSidebarState("坏数据")).toEqual({ width: 252, collapsed: false });
+  expect(parseSidebarState({ width: 320, collapsed: true })).toEqual({ width: 320, collapsed: true });
+  expect(parseSidebarState({ width: 9999, collapsed: "yes" })).toEqual({ width: 400, collapsed: false });
+  expect(parseSidebarState({ width: 50 })).toEqual({ width: 200, collapsed: false });
 });
