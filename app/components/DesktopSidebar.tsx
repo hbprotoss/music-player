@@ -18,6 +18,7 @@ import {
   previewSidebarDrag,
   sidebarCollapsed,
   sidebarDragging,
+  sidebarEffectiveCollapsed,
   sidebarEffectiveWidth,
   sidebarWidth,
   toggleSidebarCollapsed,
@@ -43,7 +44,7 @@ function sidebarStyle(): ViewStyle {
     position: "relative",
     paddingTop: 0,
     paddingBottom: 18,
-    paddingHorizontal: sidebarCollapsed() ? 8 : 16,
+    paddingHorizontal: sidebarEffectiveCollapsed() ? 8 : 16,
     backgroundColor: p.bg0,
     borderRightWidth: 1,
     borderRightColor: p.line,
@@ -132,8 +133,8 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             flexShrink: 0,
             flexDirection: "row",
             alignItems: "center",
-            justifyContent: sidebarCollapsed() ? "center" : undefined,
-            paddingHorizontal: sidebarCollapsed() ? 0 : 6,
+            justifyContent: sidebarEffectiveCollapsed() ? "center" : undefined,
+            paddingHorizontal: sidebarEffectiveCollapsed() ? 0 : 6,
           }}
         >
           <View
@@ -157,7 +158,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             >
               <Icon name="logo-bars" size={26} color={t().accentInk} />
             </View>
-            <If when={!sidebarCollapsed()}>
+            <If when={!sidebarEffectiveCollapsed()}>
               <View>
                 <Text
                   style={{
@@ -186,7 +187,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
               </View>
             </If>
           </View>
-          <If when={!sidebarCollapsed()}>
+          <If when={!sidebarEffectiveCollapsed()}>
             <View
               testID="side-collapse"
               role="button"
@@ -208,7 +209,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             </View>
           </If>
         </TitleBar>
-        <If when={sidebarCollapsed()}>
+        <If when={sidebarEffectiveCollapsed()}>
           <View
             testID="side-collapse"
             role="button"
@@ -240,7 +241,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                   testID={`side-nav-${item().id}`}
                   role="button"
                   accessibilityLabel={item().label}
-                  tooltip={sidebarCollapsed() ? tooltipOf(item().label) : undefined}
+                  tooltip={sidebarEffectiveCollapsed() ? tooltipOf(item().label) : undefined}
                   accessibilityState={{ selected: active() }}
                   onPress={() => switchTab(item().id)}
                   activeStyle={{ opacity: 0.85 }}
@@ -249,10 +250,10 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: sidebarCollapsed() ? "center" : undefined,
-                    gap: sidebarCollapsed() ? 0 : 12,
+                    justifyContent: sidebarEffectiveCollapsed() ? "center" : undefined,
+                    gap: sidebarEffectiveCollapsed() ? 0 : 12,
                     height: 44,
-                    paddingHorizontal: sidebarCollapsed() ? 0 : 14,
+                    paddingHorizontal: sidebarEffectiveCollapsed() ? 0 : 14,
                     borderRadius: 14,
                     backgroundColor: active() ? t().accentSoft : "transparent",
                     transitionProperty: "background-color",
@@ -261,7 +262,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
                   }}
                 >
                   <Icon name={item().icon} size={20} color={active() ? t().accent : t().text3} />
-                  <If when={!sidebarCollapsed()}>
+                  <If when={!sidebarEffectiveCollapsed()}>
                     <Text
                       style={{
                         fontSize: 14,
@@ -294,7 +295,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
           </Each>
         </View>
 
-        <If when={!sidebarCollapsed()}>
+        <If when={!sidebarEffectiveCollapsed()}>
           <View
             style={{
               marginTop: 30,
@@ -388,13 +389,13 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
         <View
           style={{
             marginTop: "auto",
-            flexDirection: sidebarCollapsed() ? "column" : "row",
+            flexDirection: sidebarEffectiveCollapsed() ? "column" : "row",
             alignItems: "center",
             gap: 6,
             paddingTop: 8,
             paddingBottom: 8,
-            paddingLeft: sidebarCollapsed() ? 0 : 10,
-            paddingRight: sidebarCollapsed() ? 0 : 8,
+            paddingLeft: sidebarEffectiveCollapsed() ? 0 : 10,
+            paddingRight: sidebarEffectiveCollapsed() ? 0 : 8,
             borderRadius: 18,
             backgroundColor: t().surface,
             borderWidth: 1,
@@ -405,21 +406,21 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
             testID="side-profile"
             role="button"
             accessibilityLabel="账号资料"
-            tooltip={sidebarCollapsed() ? tooltipOf(userLabel()) : undefined}
+            tooltip={sidebarEffectiveCollapsed() ? tooltipOf(userLabel()) : undefined}
             onPress={openProfile}
             activeStyle={{ opacity: 0.8 }}
             style={{
-              flex: sidebarCollapsed() ? undefined : 1,
-              alignSelf: sidebarCollapsed() ? "stretch" : undefined,
+              flex: sidebarEffectiveCollapsed() ? undefined : 1,
+              alignSelf: sidebarEffectiveCollapsed() ? "stretch" : undefined,
               minWidth: 0,
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: sidebarCollapsed() ? "center" : undefined,
+              justifyContent: sidebarEffectiveCollapsed() ? "center" : undefined,
               gap: 10,
             }}
           >
             <Cover art={avatarArt()} size={36} radius={18} />
-            <If when={!sidebarCollapsed()}>
+            <If when={!sidebarEffectiveCollapsed()}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{

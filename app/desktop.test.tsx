@@ -480,3 +480,21 @@ test("desktop sidebar: unmounting mid-drag does not leave a preview width", asyn
   await app.waitFor("id:side-nav-home");
   expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
 });
+
+test("desktop sidebar: dragging past the collapse boundary shows the icon rail before release", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  await app.waitFor("id:side-playlist-pl1");
+
+  // 按住向左拖过吸附阈值：鼠标未松开时已切换为 72px 图标栏
+  await app.dragAndHold("id:sidebar-resize", { x: -160, y: 0 });
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+  expect(app.texts("id:side-nav-home").join("")).not.toContain("首页");
+  expect(app.shows("id:side-playlist-pl1")).toBe(false);
+
+  // 松开鼠标后保持折叠
+  await app.drop();
+  await app.waitFor("id:desktop-sidebar");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(72);
+  expect(app.texts("id:side-nav-home").join("")).not.toContain("首页");
+});

@@ -22,8 +22,10 @@ import {
 } from "./lib/sidebar";
 import {
   cancelSidebarDrag,
+  previewSidebarDrag,
   sidebarDragPreview,
   sidebarDragging,
+  sidebarEffectiveCollapsed,
   sidebarEffectiveWidth,
 } from "./state/sidebar";
 import type { LyricsLine } from "./api/types";
@@ -255,4 +257,19 @@ test("sidebar effective width: drag preview only applies while dragging", () => 
   expect(sidebarEffectiveWidth()).toBe(150);
   cancelSidebarDrag();
   expect(sidebarEffectiveWidth()).toBe(252);
+});
+
+test("sidebar drag preview: snaps to the icon rail below the threshold", () => {
+  previewSidebarDrag(150);
+  sidebarDragging.set(true);
+  expect(sidebarEffectiveWidth()).toBe(150);
+  expect(sidebarEffectiveCollapsed()).toBe(false);
+  previewSidebarDrag(139);
+  expect(sidebarEffectiveWidth()).toBe(72);
+  expect(sidebarEffectiveCollapsed()).toBe(true);
+  previewSidebarDrag(500);
+  expect(sidebarEffectiveWidth()).toBe(400);
+  expect(sidebarEffectiveCollapsed()).toBe(false);
+  cancelSidebarDrag();
+  expect(sidebarEffectiveCollapsed()).toBe(false);
 });
