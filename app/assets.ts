@@ -18,6 +18,8 @@ import heart from "./assets/icons/heart.svg";
 import home from "./assets/icons/home.svg";
 import lyrics from "./assets/icons/lyrics.svg";
 import logoBars from "./assets/icons/logo-bars.svg";
+import maximize from "./assets/icons/maximize.svg";
+import minimize from "./assets/icons/minimize.svg";
 import moon from "./assets/icons/moon.svg";
 import more from "./assets/icons/more.svg";
 import next from "./assets/icons/next.svg";
@@ -27,6 +29,7 @@ import plus from "./assets/icons/plus.svg";
 import prev from "./assets/icons/prev.svg";
 import queue from "./assets/icons/queue.svg";
 import repeat from "./assets/icons/repeat.svg";
+import restore from "./assets/icons/restore.svg";
 import search from "./assets/icons/search.svg";
 import share from "./assets/icons/share.svg";
 import shuffle from "./assets/icons/shuffle.svg";
@@ -60,6 +63,8 @@ export const ICONS = {
   home,
   lyrics,
   "logo-bars": logoBars,
+  maximize,
+  minimize,
   moon,
   more,
   next,
@@ -69,6 +74,7 @@ export const ICONS = {
   prev,
   queue,
   repeat,
+  restore,
   search,
   share,
   shuffle,

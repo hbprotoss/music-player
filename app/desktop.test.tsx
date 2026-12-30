@@ -56,10 +56,11 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-nav-home");
   await app.waitFor("id:mood-foryou");
 
-  // 侧栏 252px 宽、铺满窗口高；底部播放条高 88px，位于内容区下方
+  // 侧栏 252px 宽、位于 40px 标题栏下方；底部播放条高 88px，位于内容区下方
   const sidebar = nodeOf(app, "desktop-sidebar");
   expect(sidebar?.frame.width).toBe(252);
-  expect(sidebar?.frame.height).toBe(900);
+  expect(sidebar?.frame.height).toBe(860);
+  expect(sidebar?.frame.y).toBe(40);
   const bar = nodeOf(app, "desktop-player");
   expect(bar?.frame.width).toBe(1028);
   expect(bar?.frame.height).toBe(88);
@@ -95,6 +96,29 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-nav-home");
   expect(app.shows("id:desktop-sidebar")).toBe(true);
   expect(app.shows("id:desktop-player")).toBe(true);
+});
+
+test("app title bar: custom window bar with brand and controls on every width", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:app-titlebar");
+
+  // 整窗顶栏：高 40，贴窗口顶部；品牌区与侧栏同宽 252
+  const bar = nodeOf(app, "app-titlebar");
+  expect(bar?.frame.y).toBe(0);
+  expect(bar?.frame.height).toBe(40);
+  expect(bar?.frame.width).toBe(1280);
+  expect(nodeOf(app, "title-brand")?.frame.width).toBe(252);
+  expect(app.shows("id:window-minimize")).toBe(true);
+  expect(app.shows("id:window-maximize")).toBe(true);
+  expect(app.shows("id:window-close")).toBe(true);
+  expect(nodeOf(app, "window-close")?.frame.x).toBe(1280 - 46);
+
+  // 手机宽度的窗口同样保留标题栏，否则无法拖动或关闭窗口
+  await app.setViewport(390, 844);
+  await app.waitFor("id:tab-home");
+  expect(app.shows("id:app-titlebar")).toBe(true);
+  expect(nodeOf(app, "app-titlebar")?.frame.width).toBe(390);
+  expect(nodeOf(app, "window-close")?.frame.x).toBe(390 - 46);
 });
 
 test("album grid: card width never shrinks and is capped at 280px while widening on mobile", async () => {

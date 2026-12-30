@@ -10,7 +10,7 @@ import { openLibrary, openPlaylist, openProfile, switchTab, topRoute, type TabNa
 import { library, loadLibrary } from "../state/catalog";
 import { hasCurrentTrack, isPlaying, sourceId, sourceKind } from "../state/player";
 import { user } from "../state/session";
-import { EASE, FONT_SERIF, t, toggleThemePreference } from "../theme";
+import { EASE, t, toggleThemePreference } from "../theme";
 import { Cover } from "./Cover";
 import { EqBars } from "./EqBars";
 import { Icon, type IconName } from "./Icon";
@@ -28,7 +28,7 @@ function sidebarStyle(): ViewStyle {
     flexShrink: 0,
     alignSelf: "stretch",
     minHeight: 0,
-    paddingTop: 24,
+    paddingTop: 16,
     paddingBottom: 18,
     paddingHorizontal: 16,
     backgroundColor: p.bg0,
@@ -87,56 +87,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
   return (
     <If when={!props.hidden}>
       <View testID="desktop-sidebar" accessibilityLabel="侧栏" style={sidebarStyle()}>
-        <View
-          testID="side-logo"
-          role="button"
-          accessibilityLabel="拾音首页"
-          onPress={() => switchTab("home")}
-          activeStyle={{ opacity: 0.8 }}
-          style={{ flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 6 }}
-        >
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: t().accent,
-              boxShadow: t().logoShadow,
-            }}
-          >
-            <Icon name="logo-bars" size={26} color={t().accentInk} />
-          </View>
-          <View>
-            <Text
-              style={{
-                fontFamily: FONT_SERIF,
-                fontWeight: 800,
-                fontSize: 20,
-                letterSpacing: 2,
-                lineHeight: 22,
-                color: t().text,
-              }}
-            >
-              拾音
-            </Text>
-            <Text
-              style={{
-                marginTop: 4,
-                fontSize: 8.5,
-                fontWeight: 700,
-                letterSpacing: 2.72,
-                lineHeight: 10,
-                color: t().text3,
-              }}
-            >
-              SHIYIN
-            </Text>
-          </View>
-        </View>
-
-        <View accessibilityLabel="主导航" style={{ marginTop: 30, gap: 4 }}>
+        <View accessibilityLabel="主导航" style={{ gap: 4 }}>
           <Each of={NAV_ITEMS} key={(item) => item.id}>
             {(item) => {
               const active = (): boolean => isActive(item().id);

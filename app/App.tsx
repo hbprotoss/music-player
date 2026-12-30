@@ -4,6 +4,7 @@ import { Window } from "nsh/desktop";
 import { DesktopPlayer } from "./components/DesktopPlayer";
 import { DesktopSidebar } from "./components/DesktopSidebar";
 import { Icon } from "./components/Icon";
+import { AppTitleBar, showTitleBar } from "./components/WindowTitleBar";
 import { kick } from "./lib/async";
 import { nav, switchTab, topRoute, type Route } from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
@@ -206,57 +207,61 @@ function App() {
         flex: 1,
         backgroundColor: t().bg0,
         backgroundImage: t().glow,
-        alignItems: "center",
-        justifyContent: "center",
+        flexDirection: "column",
       }}
     >
-      {/* 桌面端（≥ 1024px）：左侧栏 + 内容区 + 底部播放条；登录 / 启动 / 沉浸页为独立全幅 */}
-      <If when={isDesktop()}>
-        <View style={{ flex: 1, width: "100%", flexDirection: "row", backgroundColor: t().bg0 }}>
-          <If when={showChrome()}>
-            <DesktopSidebar />
-          </If>
-          <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
-            <View
-              style={{
-                flex: 1,
-                minHeight: 0,
-                backgroundColor: t().bg1,
-                overflow: "hidden",
-                position: "relative",
-              }}
-            >
-              <AuthGate />
-            </View>
+      <If when={showTitleBar()}>
+        <AppTitleBar />
+      </If>
+      <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center" }}>
+        {/* 桌面端（≥ 1024px）：左侧栏 + 内容区 + 底部播放条；登录 / 启动 / 沉浸页为独立全幅 */}
+        <If when={isDesktop()}>
+          <View style={{ flex: 1, width: "100%", flexDirection: "row", backgroundColor: t().bg0 }}>
             <If when={showChrome()}>
-              <DesktopPlayer />
+              <DesktopSidebar />
             </If>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  backgroundColor: t().bg1,
+                  overflow: "hidden",
+                  position: "relative",
+                }}
+              >
+                <AuthGate />
+              </View>
+              <If when={showChrome()}>
+                <DesktopPlayer />
+              </If>
+            </View>
           </View>
-        </View>
-      </If>
+        </If>
 
-      {/* 手机端（< 1024px）：移动端布局铺满窗口，宽度增加时留白与网格列数随之放宽 */}
-      <If when={!isDesktop()}>
-        <View
-          style={{
-            flex: 1,
-            width: "100%",
-            backgroundColor: t().bg1,
-            overflow: "hidden",
-            position: "relative",
-          }}
-        >
-          <AuthGate />
-        </View>
-      </If>
+        {/* 手机端（< 1024px）：移动端布局铺满窗口，宽度增加时留白与网格列数随之放宽 */}
+        <If when={!isDesktop()}>
+          <View
+            style={{
+              flex: 1,
+              width: "100%",
+              backgroundColor: t().bg1,
+              overflow: "hidden",
+              position: "relative",
+            }}
+          >
+            <AuthGate />
+          </View>
+        </If>
 
-      <Toast />
+        <Toast />
+      </View>
     </View>
   );
 }
 
 mount(() => (
-  <Window id="main">
+  <Window id="main" titleBar={{ style: "hidden", controls: "app", height: 40 }}>
     <App />
   </Window>
 ));
