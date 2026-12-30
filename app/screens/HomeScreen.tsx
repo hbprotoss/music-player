@@ -14,7 +14,7 @@ import { isAvatarId, type ArtId } from "../lib/avatars";
 import { dateLabel, formatTime, formatTotalDuration, greetingFor } from "../lib/format";
 import { openAlbum, openLibrary, openPlaylist, openProfile, switchTab } from "../nav";
 import { loadAlbumDetail, loadDiscover, loadMood, loadMoods, loadStats } from "../state/catalog";
-import { isDesktop, isWideMobile, mobileGutter } from "../state/layout";
+import { isDesktop, isWideMobile, mobileGutter, topPadding } from "../state/layout";
 import {
   currentTrack,
   hasCurrentTrack,
@@ -301,7 +301,7 @@ export function HomeScreen() {
           <Scroll
             style={{ flex: 1 }}
             scrollbar={false}
-            contentStyle={{ paddingHorizontal: 36, paddingTop: 28, paddingBottom: 36 }}
+            contentStyle={{ paddingHorizontal: 36, paddingTop: topPadding(28), paddingBottom: 36 }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 24 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -881,7 +881,7 @@ export function HomeScreen() {
             scrollbar={false}
             contentStyle={{
               paddingHorizontal: mobileGutter(),
-              paddingTop: isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+              paddingTop: topPadding(isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4),
               paddingBottom: isWideMobile() ? 36 : 26,
             }}
           >

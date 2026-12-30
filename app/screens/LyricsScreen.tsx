@@ -11,7 +11,7 @@ import { WaveBar } from "../components/WaveBar";
 import { activeLyricIndex, lyricSeekTime } from "../lib/lyrics";
 import { formatTime } from "../lib/format";
 import { closeLyrics } from "../nav";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
   currentTrack,
   duration,
@@ -336,7 +336,7 @@ export function LyricsScreen() {
 
         {/* ---------- 桌面端沉浸歌词 ---------- */}
         <If when={isDesktop()}>
-          <View style={{ flex: 1, minHeight: 0 }}>
+          <View style={{ flex: 1, minHeight: 0, paddingTop: titleBarInset() }}>
             <View
               style={{
                 height: 74,
@@ -945,6 +945,7 @@ export function LyricsScreen() {
               width: "100%",
               maxWidth: isWideMobile() ? 560 : undefined,
               alignSelf: "center",
+              paddingTop: titleBarInset(),
             }}
           >
             <View

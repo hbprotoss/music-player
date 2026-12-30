@@ -16,7 +16,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { IconButton, PrimaryButton } from "../components/ui";
 import { AVATAR_PRESETS, DEFAULT_ART_ID, isAvatarId, type ArtId } from "../lib/avatars";
 import { back } from "../nav";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, topPadding } from "../state/layout";
 import { isAdmin, logout, updateProfile, user } from "../state/session";
 import { showToast } from "../state/ui";
 import { FONT_SERIF, setThemePreference, t, themePref, type ThemePreference } from "../theme";
@@ -222,7 +222,7 @@ export function ProfileScreen() {
           scrollbar={false}
           contentStyle={{
             paddingHorizontal: isDesktop() ? 24 : isWideMobile() ? 32 : 22,
-            paddingTop: isDesktop() || isWideMobile() ? 30 : Math.max(safeArea().top, 10),
+            paddingTop: topPadding(isDesktop() || isWideMobile() ? 30 : Math.max(safeArea().top, 10)),
             paddingBottom: isDesktop() || isWideMobile() ? 60 : Math.max(safeArea().bottom, 60),
             alignItems: isDesktop() || isWideMobile() ? "center" : undefined,
           }}

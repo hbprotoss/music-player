@@ -12,7 +12,7 @@ import { Chip, emptyNoteStyle, EmptyState, IconButton } from "../components/ui";
 import { kick } from "../lib/async";
 import { openPlaylist } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
-import { isDesktop, isWideMobile, mobileGutter } from "../state/layout";
+import { isDesktop, isWideMobile, mobileGutter, topPadding } from "../state/layout";
 import { playTracks } from "../state/player";
 import { showToast } from "../state/ui";
 import { FONT_LATIN, FONT_SERIF, t, toggleThemePreference } from "../theme";
@@ -140,7 +140,7 @@ export function LibraryScreen() {
           scrollbar={false}
           contentStyle={{
             paddingHorizontal: isDesktop() ? 36 : mobileGutter(),
-            paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
+            paddingTop: topPadding(isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4),
             paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
           }}
         >

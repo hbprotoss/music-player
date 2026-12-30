@@ -11,7 +11,7 @@ import {
 } from "../components/forms";
 import { Icon } from "../components/Icon";
 import { PrimaryButton } from "../components/ui";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, topPadding } from "../state/layout";
 import { applyServerInput, authBusy, login } from "../state/session";
 import { FONT_SERIF, t } from "../theme";
 
@@ -47,7 +47,7 @@ export function LoginScreen() {
         contentStyle={{
           flexGrow: 1,
           paddingHorizontal: isDesktop() ? 32 : 22,
-          paddingTop: isDesktop() ? 40 : Math.max(safeArea().top, 10),
+          paddingTop: topPadding(isDesktop() ? 40 : Math.max(safeArea().top, 10)),
           paddingBottom: isDesktop() ? 40 : Math.max(safeArea().bottom, 26),
         }}
         keyboardShouldPersistTaps="handled"

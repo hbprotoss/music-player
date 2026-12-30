@@ -4,13 +4,14 @@
    ========================================================================== */
 import type { ViewStyle } from "nsh";
 import { colorScheme, Scroll, Text, View } from "nsh";
+import { TitleBar } from "nsh/base";
 import { isAvatarId, type ArtId } from "../lib/avatars";
 import { kick } from "../lib/async";
 import { openLibrary, openPlaylist, openProfile, switchTab, topRoute, type TabName } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
 import { hasCurrentTrack, isPlaying, sourceId, sourceKind } from "../state/player";
 import { user } from "../state/session";
-import { EASE, t, toggleThemePreference } from "../theme";
+import { EASE, FONT_SERIF, t, toggleThemePreference } from "../theme";
 import { Cover } from "./Cover";
 import { EqBars } from "./EqBars";
 import { Icon, type IconName } from "./Icon";
@@ -28,7 +29,7 @@ function sidebarStyle(): ViewStyle {
     flexShrink: 0,
     alignSelf: "stretch",
     minHeight: 0,
-    paddingTop: 16,
+    paddingTop: 0,
     paddingBottom: 18,
     paddingHorizontal: 16,
     backgroundColor: p.bg0,
@@ -87,7 +88,68 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
   return (
     <If when={!props.hidden}>
       <View testID="desktop-sidebar" accessibilityLabel="侧栏" style={sidebarStyle()}>
-        <View accessibilityLabel="主导航" style={{ gap: 4 }}>
+        {/* 侧栏顶部品牌区兼作窗口拖拽区 */}
+        <TitleBar
+          testID="sidebar-titlebar"
+          style={{
+            height: 60,
+            flexShrink: 0,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 6,
+          }}
+        >
+          <View
+            testID="title-brand"
+            role="button"
+            accessibilityLabel="拾音首页"
+            onPress={() => switchTab("home")}
+            activeStyle={{ opacity: 0.8 }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 11 }}
+          >
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: t().accent,
+                boxShadow: t().logoShadow,
+              }}
+            >
+              <Icon name="logo-bars" size={26} color={t().accentInk} />
+            </View>
+            <View>
+              <Text
+                style={{
+                  fontFamily: FONT_SERIF,
+                  fontWeight: 800,
+                  fontSize: 20,
+                  letterSpacing: 2,
+                  lineHeight: 22,
+                  color: t().text,
+                }}
+              >
+                拾音
+              </Text>
+              <Text
+                style={{
+                  marginTop: 4,
+                  fontSize: 8.5,
+                  fontWeight: 700,
+                  letterSpacing: 2.72,
+                  lineHeight: 10,
+                  color: t().text3,
+                }}
+              >
+                SHIYIN
+              </Text>
+            </View>
+          </View>
+        </TitleBar>
+
+        <View accessibilityLabel="主导航" style={{ marginTop: 16, gap: 4 }}>
           <Each of={NAV_ITEMS} key={(item) => item.id}>
             {(item) => {
               const active = (): boolean => isActive(item().id);

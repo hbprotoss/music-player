@@ -10,7 +10,7 @@ import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
 import { collapseNowPlaying, goHome, openLyrics } from "../nav";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
@@ -212,7 +212,13 @@ export function NowPlayingScreen() {
         </View>
 
         <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ flexGrow: 1 }}>
-          <View style={{ flex: 1, paddingBottom: isDesktop() ? 44 : Math.max(safeArea().bottom, 14) }}>
+          <View
+            style={{
+              flex: 1,
+              paddingTop: titleBarInset(),
+              paddingBottom: isDesktop() ? 44 : Math.max(safeArea().bottom, 14),
+            }}
+          >
             <View
               style={{
                 height: isDesktop() ? 72 : 46,

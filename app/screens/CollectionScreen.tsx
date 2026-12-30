@@ -12,7 +12,7 @@ import { kick } from "../lib/async";
 import { formatTime, formatTotalDuration } from "../lib/format";
 import { back, openLibrary, openNowPlaying } from "../nav";
 import { loadAlbumDetail, loadPlaylistDetail } from "../state/catalog";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, topPadding } from "../state/layout";
 import {
   currentTrack,
   isCollectionLiked,
@@ -201,7 +201,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
             style={{ flex: 1 }}
             scrollbar={false}
             contentStyle={{
-              paddingTop: isDesktop() ? 0 : Math.max(safeArea().top, 10) + 4,
+              paddingTop: topPadding(isDesktop() ? 0 : Math.max(safeArea().top, 10) + 4),
               paddingBottom: isDesktop() ? 36 : 22,
             }}
           >
