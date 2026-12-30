@@ -25,6 +25,7 @@ import {
   resetPlayerOnLogout,
 } from "./player";
 import { initRecentSearches, showToast } from "./ui";
+import { initSidebarFromStorage } from "./sidebar";
 
 const TOKEN_KEY = "shiyin-token";
 const SERVER_KEY = "shiyin-server";
@@ -78,7 +79,7 @@ export async function bootstrapApp(): Promise<void> {
   }
   applyThemePreference(parseThemePreference(themeRaw));
 
-  await Promise.all([initPlayerFromStorage(), initRecentSearches()]);
+  await Promise.all([initPlayerFromStorage(), initRecentSearches(), initSidebarFromStorage()]);
   initPlayerActions();
 
   const token = tokenRaw && tokenRaw.length > 0 ? tokenRaw : null;
