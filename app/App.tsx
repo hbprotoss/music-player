@@ -364,7 +364,7 @@ function App() {
 }
 
 mount(() => (
-  <Window id="main" titleBar={{ style: "hidden", controls: "app", height: 28 }}>
+  <Window id="main" restoreBounds titleBar={{ style: "hidden", controls: "app", height: 28 }}>
     <App />
   </Window>
 ));
