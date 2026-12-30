@@ -71,17 +71,17 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-playlist-pl1");
   expect(app.texts("id:side-playlist-pl1").join("")).toContain("深夜电台 Vol.12");
 
-  // 缩到 800 宽（760–1023px）：仍是移动端布局，但铺满窗口并放宽留白、增加网格列数
+  // 缩到 800 宽（760–1023px）：仍是移动端布局，但铺满窗口并放宽留白
   await app.setViewport(800, 900);
   await app.waitFor("id:tab-home");
   await app.waitFor("id:album-al1");
   expect(app.shows("id:desktop-sidebar")).toBe(false);
   expect(app.shows("id:desktop-player")).toBe(false);
-  // 内容铺满窗口：右侧头像紧贴 32px 留白（800 - 32 - 42 = 726）
-  expect(nodeOf(app, "home-profile")?.frame.x).toBe(726);
-  // 专辑网格为三列：卡片宽约 (800 - 64 - 2 × 14) / 3 ≈ 236
+  // 内容铺满窗口：右侧头像紧贴留白（800 - 30 - 42 = 728）
+  expect(nodeOf(app, "home-profile")?.frame.x).toBe(728);
+  // 专辑网格保持两列：卡片宽约 (800 - 2 × 30 - 14) / 2 ≈ 363
   const albumCard = nodeOf(app, "album-al1");
-  expect(albumCard !== undefined && albumCard.frame.width > 210 && albumCard.frame.width < 260).toBe(true);
+  expect(albumCard !== undefined && albumCard.frame.width > 340 && albumCard.frame.width < 390).toBe(true);
 
   // 缩到手机宽度：保持单列全屏铺满，留白回到 20px（390 - 20 - 42 = 328）
   await app.setViewport(390, 844);
@@ -95,6 +95,32 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-nav-home");
   expect(app.shows("id:desktop-sidebar")).toBe(true);
   expect(app.shows("id:desktop-player")).toBe(true);
+});
+
+test("album grid: card width never shrinks while widening the window on mobile", async () => {
+  const server = fakeServer();
+  const app = await open("./App.tsx", {
+    clock: { time: CLOCK_TIME },
+    storage: { "shiyin-token": TOKEN },
+    network: server.routes,
+    width: 390,
+    height: 900,
+    platform: "macos",
+  });
+  await app.waitFor("id:album-al1");
+
+  let previous = 0;
+  for (const width of [390, 480, 560, 639, 640, 700, 759, 760, 800, 879, 880, 950, 1023]) {
+    await app.setViewport(width, 900);
+    await app.waitFor("id:album-al1");
+    const card = nodeOf(app, "album-al1");
+    expect(card !== undefined).toBe(true);
+    const current = card?.frame.width ?? 0;
+    expect(current >= previous).toBe(true);
+    previous = current;
+  }
+  // 宽屏移动端仍为两列：1023 宽时卡片约 (1023 - 2 × 32 - 14) / 2 ≈ 472
+  expect(previous > 440 && previous < 500).toBe(true);
 });
 
 /* ==========================================================================

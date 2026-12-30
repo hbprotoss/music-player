@@ -14,7 +14,7 @@ import { isAvatarId, type ArtId } from "../lib/avatars";
 import { dateLabel, formatTime, formatTotalDuration, greetingFor } from "../lib/format";
 import { openAlbum, openLibrary, openPlaylist, openProfile, switchTab } from "../nav";
 import { loadAlbumDetail, loadDiscover, loadMood, loadMoods, loadStats } from "../state/catalog";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, mobileGutter } from "../state/layout";
 import {
   currentTrack,
   hasCurrentTrack,
@@ -880,7 +880,7 @@ export function HomeScreen() {
             style={{ flex: 1 }}
             scrollbar={false}
             contentStyle={{
-              paddingHorizontal: isWideMobile() ? 32 : 20,
+              paddingHorizontal: mobileGutter(),
               paddingTop: isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
               paddingBottom: isWideMobile() ? 36 : 26,
             }}
@@ -935,8 +935,8 @@ export function HomeScreen() {
                 <Scroll
                   horizontal
                   scrollbar={false}
-                  style={{ marginTop: 16, marginRight: isWideMobile() ? -32 : -20 }}
-                  contentStyle={{ flexDirection: "row", gap: 8, paddingRight: isWideMobile() ? 32 : 20 }}
+                  style={{ marginTop: 16, marginRight: -mobileGutter() }}
+                  contentStyle={{ flexDirection: "row", gap: 8, paddingRight: mobileGutter() }}
                 >
                   <Each of={moods()} key={(m) => m.id}>
                     {(m) => (
@@ -979,8 +979,8 @@ export function HomeScreen() {
                     <Scroll
                       horizontal
                       scrollbar={false}
-                      style={{ marginTop: 12, marginRight: -20 }}
-                      contentStyle={{ flexDirection: "row", gap: 10, paddingRight: 20 }}
+                      style={{ marginTop: 12, marginRight: -mobileGutter() }}
+                      contentStyle={{ flexDirection: "row", gap: 10, paddingRight: mobileGutter() }}
                     >
                       <ContinueCard onOpen={openSource} />
                     </Scroll>

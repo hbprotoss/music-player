@@ -10,7 +10,7 @@ import { EmptyState, IconButton, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { back, goSearch, openNowPlaying } from "../nav";
 import { loadArtistDetail } from "../state/catalog";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, mobileGutter } from "../state/layout";
 import { playTracks } from "../state/player";
 import { FONT_SERIF, t } from "../theme";
 
@@ -92,7 +92,7 @@ export function ArtistScreen(props: { id: string }) {
                 style={{ flex: 1 }}
                 scrollbar={false}
                 contentStyle={{
-                  paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 0,
+                  paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? mobileGutter() : 0,
                   paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
                   paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
                 }}

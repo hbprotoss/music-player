@@ -1,7 +1,13 @@
 import { expect, test } from "nsh/test";
 import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
 import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
-import { albumColumnCount, isDesktopWidth, isNarrowDesktopWidth, isWideMobileWidth } from "./lib/layout";
+import {
+  albumColumnCount,
+  isDesktopWidth,
+  isNarrowDesktopWidth,
+  isWideMobileWidth,
+  mobileGutterWidth,
+} from "./lib/layout";
 import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
 import { formatLabel } from "./lib/media";
 import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
@@ -154,12 +160,22 @@ test("layout breakpoints: mobile / wide mobile / narrow desktop / desktop", () =
   expect(isDesktopWidth(1280)).toBe(true);
 });
 
-test("album grid columns: two on phones, three / four on wider windows", () => {
+test("album grid columns: two on mobile, four on desktop, no jumps while widening", () => {
   expect(albumColumnCount(390)).toBe(2);
   expect(albumColumnCount(639)).toBe(2);
-  expect(albumColumnCount(640)).toBe(3);
-  expect(albumColumnCount(879)).toBe(3);
-  expect(albumColumnCount(880)).toBe(4);
-  expect(albumColumnCount(1023)).toBe(4);
+  expect(albumColumnCount(640)).toBe(2);
+  expect(albumColumnCount(879)).toBe(2);
+  expect(albumColumnCount(880)).toBe(2);
+  expect(albumColumnCount(1023)).toBe(2);
+  expect(albumColumnCount(1024)).toBe(4);
   expect(albumColumnCount(1280)).toBe(4);
+});
+
+test("mobile gutter: 20px, ramps smoothly to 32px after 760px", () => {
+  expect(mobileGutterWidth(390)).toBe(20);
+  expect(mobileGutterWidth(759)).toBe(20);
+  expect(mobileGutterWidth(760)).toBe(20);
+  expect(mobileGutterWidth(800)).toBe(30);
+  expect(mobileGutterWidth(808)).toBe(32);
+  expect(mobileGutterWidth(1023)).toBe(32);
 });

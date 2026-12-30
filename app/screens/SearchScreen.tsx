@@ -14,7 +14,7 @@ import { Chip, emptyNoteStyle, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { goHome, openArtist, openPlaylist } from "../nav";
 import { loadDiscover, searchLibrary } from "../state/catalog";
-import { isDesktop, isWideMobile } from "../state/layout";
+import { isDesktop, isWideMobile, mobileGutter } from "../state/layout";
 import { playTracks } from "../state/player";
 import {
   addRecentSearch,
@@ -388,7 +388,7 @@ export function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentStyle={{
-            paddingHorizontal: isDesktop() ? 36 : isWideMobile() ? 32 : 20,
+            paddingHorizontal: isDesktop() ? 36 : mobileGutter(),
             paddingTop: isDesktop() || isWideMobile() ? 28 : Math.max(safeArea().top, 10) + 4,
             paddingBottom: isDesktop() || isWideMobile() ? 40 : 26,
           }}

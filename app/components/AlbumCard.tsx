@@ -59,7 +59,7 @@ export function AlbumCard(props: { album: Album; query?: string; testID?: string
   );
 }
 
-/** 专辑网格：列数随窗口宽度自适应（手机两列，宽屏移动端三 / 四列，桌面端四列） */
+/** 专辑网格：移动端两列，桌面端四列（列数固定，封面随窗口宽度连续变大） */
 export function AlbumGrid(props: { children?: JSX.Element; style?: StyleProp<ViewStyle> }) {
   return (
     <View
