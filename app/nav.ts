@@ -89,6 +89,7 @@ export function collapseNowPlaying(): void {
 }
 
 export function openLyrics(): void {
+  queueSheetOpen.set(false);
   if (topRoute()?.name === "lyrics") return;
   nav.push({ name: "lyrics" });
 }

@@ -10,6 +10,7 @@ import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
 import { collapseNowPlaying, goHome, openLyrics } from "../nav";
+import { isDesktop } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
@@ -73,6 +74,7 @@ function CtrlButton(props: {
       accessibilityState={{ pressed: Boolean(props.active) }}
       onPress={props.onPress}
       activeStyle={{ opacity: 0.7, scale: 0.9 }}
+      hoverStyle={{ backgroundColor: isDesktop() ? t().hover : undefined }}
       style={{
         width: box(),
         height: box(),
@@ -103,12 +105,12 @@ function UtilButton(props: {
       accessibilityState={{ pressed: Boolean(props.active) }}
       onPress={props.onPress}
       activeStyle={{ opacity: 0.7, scale: 0.94 }}
-      style={{ width: 58, flexShrink: 0, alignItems: "center", gap: 6 }}
+      style={{ width: isDesktop() ? 74 : 58, flexShrink: 0, alignItems: "center", gap: 6 }}
     >
       <Icon name={props.icon} size={21} color={props.active ? t().accent : t().text2} />
       <Text
         style={{
-          fontSize: 10.5,
+          fontSize: isDesktop() ? 11 : 10.5,
           letterSpacing: 0.52,
           lineHeight: 13,
           color: color(),
@@ -120,13 +122,17 @@ function UtilButton(props: {
   );
 }
 
-/** 正在播放页（移动端全屏）：毛玻璃封面背景 + 黑胶 + 波形进度 + 播放控制 */
+/** 正在播放页：手机全屏单列；桌面端（≥ 1024px）左封面 + 右信息与控制的宽屏双栏 */
 export function NowPlayingScreen() {
   const ambientFailed = signal("");
 
   const ambientCover = (): string => (hasCurrentTrack() ? currentTrack().coverArt ?? "" : "");
   const likedNow = (): boolean => hasCurrentTrack() && isLiked(currentTrack().id);
-  const coverSize = (): number => Math.min(316, Math.round(windowSize().height * 0.38));
+  const coverSize = (): number => {
+    const h = windowSize().height;
+    return isDesktop() ? Math.min(420, Math.round(h * 0.52)) : Math.min(316, Math.round(h * 0.38));
+  };
+  const bodyGap = (): number => Math.min(88, Math.max(40, Math.round(windowSize().width * 0.06)));
 
   const discStyle = (): ImageStyle => {
     const size = coverSize();
@@ -206,12 +212,12 @@ export function NowPlayingScreen() {
         </View>
 
         <Scroll style={{ flex: 1 }} scrollbar={false} contentStyle={{ flexGrow: 1 }}>
-          <View style={{ flex: 1, paddingBottom: Math.max(safeArea().bottom, 14) }}>
+          <View style={{ flex: 1, paddingBottom: isDesktop() ? 44 : Math.max(safeArea().bottom, 14) }}>
             <View
               style={{
-                height: 46,
-                paddingLeft: 12,
-                paddingRight: 12,
+                height: isDesktop() ? 72 : 46,
+                paddingLeft: isDesktop() ? 32 : 12,
+                paddingRight: isDesktop() ? 32 : 12,
                 flexShrink: 0,
                 flexDirection: "row",
                 alignItems: "center",
@@ -272,241 +278,274 @@ export function NowPlayingScreen() {
               }
             >
               <View
-                style={{
-                  marginTop: compactLayout() ? 10 : 26,
-                  flexShrink: 0,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <View style={{ position: "relative", width: coverSize(), height: coverSize() }}>
-                  <View style={discStyle()}>
-                    <View style={discLabelStyle()}>
-                      <View
-                        style={{
-                          width: 16,
-                          height: 16,
-                          borderRadius: 8,
-                          backgroundColor: "#0B0B0F",
-                          boxShadow: "0 0 0 2px rgba(245, 239, 228, 0.25)",
-                        }}
-                      />
-                    </View>
-                  </View>
-                  <Cover
-                    coverArt={currentTrack().coverArt}
-                    art="night"
-                    size={coverSize()}
-                    radius={28}
-                    style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
-                  >
-                    <View
-                      style={{
-                        position: "absolute",
-                        left: 12,
-                        top: 12,
-                        zIndex: 2,
-                        height: 24,
-                        paddingLeft: 10,
-                        paddingRight: 10,
-                        borderRadius: 999,
+                style={
+                  isDesktop()
+                    ? {
+                        flex: 1,
                         flexDirection: "row",
                         alignItems: "center",
-                        backgroundColor: "rgba(8, 8, 12, 0.48)",
-                        borderWidth: 1,
-                        borderColor: "rgba(245, 239, 228, 0.2)",
-                        backdropFilter: "blur(12px)",
+                        justifyContent: "center",
+                        gap: bodyGap(),
+                        paddingLeft: 64,
+                        paddingRight: 64,
+                      }
+                    : { flex: 1, flexDirection: "column" }
+                }
+              >
+                {/* 封面 + 黑胶 */}
+                <View
+                  style={{
+                    marginTop: isDesktop() ? 0 : compactLayout() ? 10 : 26,
+                    flexShrink: 0,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <View style={{ position: "relative", width: coverSize(), height: coverSize() }}>
+                    <View style={discStyle()}>
+                      <View style={discLabelStyle()}>
+                        <View
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 8,
+                            backgroundColor: "#0B0B0F",
+                            boxShadow: "0 0 0 2px rgba(245, 239, 228, 0.25)",
+                          }}
+                        />
+                      </View>
+                    </View>
+                    <Cover
+                      coverArt={currentTrack().coverArt}
+                      art="night"
+                      size={coverSize()}
+                      radius={28}
+                      style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
+                    >
+                      <View
+                        style={{
+                          position: "absolute",
+                          left: 12,
+                          top: 12,
+                          zIndex: 2,
+                          height: 24,
+                          paddingLeft: 10,
+                          paddingRight: 10,
+                          borderRadius: 999,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          backgroundColor: "rgba(8, 8, 12, 0.48)",
+                          borderWidth: 1,
+                          borderColor: "rgba(245, 239, 228, 0.2)",
+                          backdropFilter: "blur(12px)",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            letterSpacing: 0.8,
+                            lineHeight: 14,
+                            color: ON_COVER,
+                          }}
+                        >
+                          {formatLabel(currentTrack())}
+                        </Text>
+                      </View>
+                    </Cover>
+                  </View>
+                </View>
+
+                {/* 信息 / 波形 / 控制 / 工具 */}
+                <View
+                  style={
+                    isDesktop()
+                      ? { width: 480, flexShrink: 1, minWidth: 0 }
+                      : { flex: 1, width: "100%", minWidth: 0 }
+                  }
+                >
+                  <View
+                    style={{
+                      marginTop: isDesktop() ? 0 : compactLayout() ? 14 : 28,
+                      paddingLeft: isDesktop() ? 0 : 26,
+                      paddingRight: isDesktop() ? 0 : 26,
+                      flexShrink: 0,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: isDesktop() ? 16 : 12,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text
+                        style={{ numberOfLines: 1,
+                          fontFamily: FONT_SERIF,
+                          fontWeight: 800,
+                          fontSize: isDesktop() ? 38 : 27,
+                          letterSpacing: isDesktop() ? 1.52 : 1.08,
+                          lineHeight: isDesktop() ? 48 : 34,
+                          color: t().text,
+                        }}
+                      >
+                        {currentTrack().title}
+                      </Text>
+                      <Text
+                        style={{ numberOfLines: 1,
+                          marginTop: isDesktop() ? 8 : 6,
+                          fontSize: isDesktop() ? 14.5 : 13.5,
+                          letterSpacing: 0.27,
+                          lineHeight: 19,
+                          color: t().text2,
+                        }}
+                      >
+                        {`${currentTrack().artist} · 专辑《${currentTrack().album}》`}
+                      </Text>
+                    </View>
+                    <IconButton
+                      testID="np-like"
+                      icon={likedNow() ? "heart-fill" : "heart"}
+                      label={likedNow() ? "取消喜欢" : "喜欢"}
+                      variant="round44"
+                      iconSize={20}
+                      active={likedNow()}
+                      onPress={onToggleLike}
+                    />
+                  </View>
+
+                  <View
+                    style={{
+                      marginTop: isDesktop() ? 26 : compactLayout() ? 14 : 26,
+                      paddingLeft: isDesktop() ? 0 : 26,
+                      paddingRight: isDesktop() ? 0 : 26,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <WaveBar
+                      testID="np-wave"
+                      progress={progress()}
+                      bars={54}
+                      seed={3}
+                      label="播放进度"
+                      onSeek={seekRatio}
+                    />
+                    <View
+                      style={{
+                        marginTop: 9,
+                        flexDirection: "row",
+                        alignItems: "baseline",
+                        justifyContent: "space-between",
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          letterSpacing: 0.8,
-                          lineHeight: 14,
-                          color: ON_COVER,
+                          fontFamily: FONT_LATIN,
+                          fontSize: isDesktop() ? 19 : 17,
+                          letterSpacing: 0.51,
+                          lineHeight: isDesktop() ? 20 : 18,
+                          color: t().text,
+                          fontVariant: ["tabular-nums"],
                         }}
                       >
-                        {formatLabel(currentTrack())}
+                        {formatTime(position())}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: FONT_LATIN,
+                          fontSize: isDesktop() ? 19 : 17,
+                          letterSpacing: 0.51,
+                          lineHeight: isDesktop() ? 20 : 18,
+                          color: t().text3,
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {`-${formatTime(remaining())}`}
                       </Text>
                     </View>
-                  </Cover>
-                </View>
-              </View>
+                  </View>
 
-              <View
-                style={{
-                  marginTop: compactLayout() ? 14 : 28,
-                  paddingLeft: 26,
-                  paddingRight: 26,
-                  flexShrink: 0,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 12,
-                }}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    style={{ numberOfLines: 1,
-                      fontFamily: FONT_SERIF,
-                      fontWeight: 800,
-                      fontSize: 27,
-                      letterSpacing: 1.08,
-                      lineHeight: 34,
-                      color: t().text,
-                    }}
-                  >
-                    {currentTrack().title}
-                  </Text>
-                  <Text
-                    style={{ numberOfLines: 1,
-                      marginTop: 6,
-                      fontSize: 13.5,
-                      letterSpacing: 0.27,
-                      lineHeight: 19,
-                      color: t().text2,
-                    }}
-                  >
-                    {`${currentTrack().artist} · 专辑《${currentTrack().album}》`}
-                  </Text>
-                </View>
-                <IconButton
-                  testID="np-like"
-                  icon={likedNow() ? "heart-fill" : "heart"}
-                  label={likedNow() ? "取消喜欢" : "喜欢"}
-                  variant="round44"
-                  iconSize={20}
-                  active={likedNow()}
-                  onPress={onToggleLike}
-                />
-              </View>
-
-              <View style={{ marginTop: compactLayout() ? 14 : 26, paddingLeft: 26, paddingRight: 26, flexShrink: 0 }}>
-                <WaveBar
-                  testID="np-wave"
-                  progress={progress()}
-                  bars={54}
-                  seed={3}
-                  label="播放进度"
-                  onSeek={seekRatio}
-                />
-                <View
-                  style={{
-                    marginTop: 9,
-                    flexDirection: "row",
-                    alignItems: "baseline",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Text
+                  <View
                     style={{
-                      fontFamily: FONT_LATIN,
-                      fontSize: 17,
-                      letterSpacing: 0.51,
-                      lineHeight: 18,
-                      color: t().text,
-                      fontVariant: ["tabular-nums"],
+                      marginTop: isDesktop() ? 18 : compactLayout() ? 8 : 20,
+                      paddingLeft: isDesktop() ? 8 : 26,
+                      paddingRight: isDesktop() ? 8 : 26,
+                      flexShrink: 0,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
                     }}
                   >
-                    {formatTime(position())}
-                  </Text>
-                  <Text
+                    <CtrlButton
+                      testID="np-shuffle"
+                      icon="shuffle"
+                      size={21}
+                      label="随机播放"
+                      active={shuffle()}
+                      onPress={toggleShuffle}
+                    />
+                    <CtrlButton testID="np-prev" icon="prev" size={30} label="上一首" onPress={prev} />
+                    <View
+                      testID="np-play"
+                      role="button"
+                      accessibilityLabel={isPlaying() ? "暂停" : "播放"}
+                      accessibilityState={{ pressed: isPlaying() }}
+                      onPress={togglePlay}
+                      activeStyle={{ opacity: 0.9, scale: 0.95 }}
+                      style={{
+                        width: 72,
+                        height: 72,
+                        flexShrink: 0,
+                        borderRadius: 36,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: t().accent,
+                        boxShadow: t().playBigShadow,
+                      }}
+                    >
+                      <Icon name={isPlaying() ? "pause" : "play"} size={28} color={t().accentInk} />
+                    </View>
+                    <CtrlButton testID="np-next" icon="next" size={30} label="下一首" onPress={next} />
+                    <CtrlButton
+                      testID="np-repeat"
+                      icon="repeat"
+                      size={21}
+                      label={repeatLabel()}
+                      active={repeat() === "one"}
+                      onPress={cycleRepeat}
+                    />
+                  </View>
+
+                  <View
                     style={{
-                      fontFamily: FONT_LATIN,
-                      fontSize: 17,
-                      letterSpacing: 0.51,
-                      lineHeight: 18,
-                      color: t().text3,
-                      fontVariant: ["tabular-nums"],
+                      marginTop: isDesktop() ? 24 : "auto",
+                      paddingTop: isDesktop() ? 0 : compactLayout() ? 12 : 24,
+                      paddingLeft: isDesktop() ? 8 : 30,
+                      paddingRight: isDesktop() ? 8 : 30,
+                      flexShrink: 0,
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
                     }}
                   >
-                    {`-${formatTime(remaining())}`}
-                  </Text>
+                    <UtilButton testID="np-lyrics" icon="lyrics" label="歌词" onPress={openLyrics} />
+                    <UtilButton
+                      icon="timer"
+                      label="定时"
+                      onPress={() => showToast("示例数据：定时关闭暂未开放")}
+                    />
+                    <UtilButton
+                      icon="share"
+                      label="分享"
+                      onPress={() => showToast("分享文案已复制（示例）")}
+                    />
+                    <UtilButton
+                      testID="np-queue"
+                      icon="queue"
+                      label="队列"
+                      active={queueSheetOpen()}
+                      onPress={() => queueSheetOpen.set(true)}
+                    />
+                  </View>
                 </View>
-              </View>
-
-              <View
-                style={{
-                  marginTop: compactLayout() ? 8 : 20,
-                  paddingLeft: 26,
-                  paddingRight: 26,
-                  flexShrink: 0,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <CtrlButton
-                  testID="np-shuffle"
-                  icon="shuffle"
-                  size={21}
-                  label="随机播放"
-                  active={shuffle()}
-                  onPress={toggleShuffle}
-                />
-                <CtrlButton testID="np-prev" icon="prev" size={30} label="上一首" onPress={prev} />
-                <View
-                  testID="np-play"
-                  role="button"
-                  accessibilityLabel={isPlaying() ? "暂停" : "播放"}
-                  accessibilityState={{ pressed: isPlaying() }}
-                  onPress={togglePlay}
-                  activeStyle={{ opacity: 0.9, scale: 0.95 }}
-                  style={{
-                    width: 72,
-                    height: 72,
-                    flexShrink: 0,
-                    borderRadius: 36,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: t().accent,
-                    boxShadow: t().playBigShadow,
-                  }}
-                >
-                  <Icon name={isPlaying() ? "pause" : "play"} size={28} color={t().accentInk} />
-                </View>
-                <CtrlButton testID="np-next" icon="next" size={30} label="下一首" onPress={next} />
-                <CtrlButton
-                  testID="np-repeat"
-                  icon="repeat"
-                  size={21}
-                  label={repeatLabel()}
-                  active={repeat() === "one"}
-                  onPress={cycleRepeat}
-                />
-              </View>
-
-              <View
-                style={{
-                  marginTop: "auto",
-                  paddingTop: compactLayout() ? 12 : 24,
-                  paddingLeft: 30,
-                  paddingRight: 30,
-                  flexShrink: 0,
-                  flexDirection: "row",
-                  alignItems: "flex-start",
-                  justifyContent: "space-between",
-                }}
-              >
-                <UtilButton testID="np-lyrics" icon="lyrics" label="歌词" onPress={openLyrics} />
-                <UtilButton
-                  icon="timer"
-                  label="定时"
-                  onPress={() => showToast("示例数据：定时关闭暂未开放")}
-                />
-                <UtilButton
-                  icon="share"
-                  label="分享"
-                  onPress={() => showToast("分享文案已复制（示例）")}
-                />
-                <UtilButton
-                  testID="np-queue"
-                  icon="queue"
-                  label="队列"
-                  active={queueSheetOpen()}
-                  onPress={() => queueSheetOpen.set(true)}
-                />
               </View>
             </If>
           </View>

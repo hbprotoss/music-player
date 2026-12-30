@@ -12,6 +12,7 @@ import { kick } from "../lib/async";
 import { formatTime, formatTotalDuration } from "../lib/format";
 import { back, openLibrary, openNowPlaying } from "../nav";
 import { loadAlbumDetail, loadPlaylistDetail } from "../state/catalog";
+import { isDesktop } from "../state/layout";
 import {
   currentTrack,
   isCollectionLiked,
@@ -42,7 +43,7 @@ function heroArtStyle(): ImageStyle {
     left: "-22%",
     top: -70,
     width: "144%",
-    height: 470,
+    height: isDesktop() ? 520 : 470,
     opacity: p.isLight ? 0.6 : 0.82,
     filter: p.isLight ? "blur(46px) saturate(1.25) brightness(1.4)" : "blur(46px) saturate(1.3)",
   };
@@ -152,7 +153,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
               left: 0,
               right: 0,
               top: 0,
-              height: 470,
+              height: isDesktop() ? 520 : 470,
               overflow: "hidden",
               pointerEvents: "none",
             }}
@@ -198,14 +199,14 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
             style={{ flex: 1 }}
             scrollbar={false}
             contentStyle={{
-              paddingTop: Math.max(safeArea().top, 10) + 4,
-              paddingBottom: 22,
+              paddingTop: isDesktop() ? 0 : Math.max(safeArea().top, 10) + 4,
+              paddingBottom: isDesktop() ? 36 : 22,
             }}
           >
             <View
               style={{
-                height: 44,
-                paddingHorizontal: 10,
+                height: isDesktop() ? 60 : 44,
+                paddingHorizontal: isDesktop() ? 30 : 10,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -230,12 +231,20 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
 
             <If when={vm()}>
               {(data) => (
-                <View style={{ marginTop: 4, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", gap: 16 }}>
+                <View
+                  style={{
+                    marginTop: isDesktop() ? 8 : 4,
+                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: isDesktop() ? 28 : 16,
+                  }}
+                >
                   <Cover
                     coverArt={data().coverArt}
                     art="night"
-                    size={134}
-                    radius={24}
+                    size={isDesktop() ? 200 : 134}
+                    radius={isDesktop() ? 28 : 24}
                     style={{ boxShadow: t().coverShadowPl }}
                   >
                     <View
@@ -259,9 +268,9 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text
                       style={{ numberOfLines: 2,
-                        fontSize: 9.5,
+                        fontSize: isDesktop() ? 10.5 : 9.5,
                         fontWeight: 700,
-                        letterSpacing: 0.95,
+                        letterSpacing: isDesktop() ? 1.68 : 0.95,
                         lineHeight: 13,
                         color: t().accent,
                         textTransform: "uppercase",
@@ -271,23 +280,23 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                     </Text>
                     <Text
                       style={{ numberOfLines: 2,
-                        marginTop: 6,
+                        marginTop: isDesktop() ? 8 : 6,
                         fontFamily: FONT_SERIF,
                         fontWeight: 800,
-                        fontSize: 25,
-                        letterSpacing: 1,
-                        lineHeight: 32,
+                        fontSize: isDesktop() ? 40 : 25,
+                        letterSpacing: isDesktop() ? 1.6 : 1,
+                        lineHeight: isDesktop() ? 48 : 32,
                         color: t().text,
                       }}
                     >
                       {data().title}
                     </Text>
-                    <View style={{ marginTop: 9, flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <View style={{ marginTop: isDesktop() ? 14 : 9, flexDirection: "row", alignItems: "center", gap: 7 }}>
                       <MiniAvatar text={data().curator.slice(0, 1)} size={22} />
                       <Text
                         style={{ numberOfLines: 1,
                           flexShrink: 1,
-                          fontSize: 12.5,
+                          fontSize: isDesktop() ? 13.5 : 12.5,
                           fontWeight: 600,
                           letterSpacing: 0.25,
                           color: t().text2,
@@ -296,7 +305,15 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                         {data().curator}
                       </Text>
                     </View>
-                    <Text style={{ marginTop: 7, fontSize: 11.5, lineHeight: 18, letterSpacing: 0.23, color: t().text3 }}>
+                    <Text
+                      style={{
+                        marginTop: isDesktop() ? 10 : 7,
+                        fontSize: isDesktop() ? 12.5 : 11.5,
+                        lineHeight: 18,
+                        letterSpacing: 0.23,
+                        color: t().text3,
+                      }}
+                    >
                       {`${data().metaTop}\n${data().metaBottom}`}
                     </Text>
                   </View>
@@ -306,7 +323,15 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
 
             <If when={vm()}>
               {(data) => (
-                <View style={{ marginTop: 18, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View
+                  style={{
+                    marginTop: isDesktop() ? 26 : 18,
+                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: isDesktop() ? 12 : 10,
+                  }}
+                >
                   <PrimaryButton
                     testID="collection-play-all"
                     label="播放全部"
@@ -314,7 +339,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                     iconSize={18}
                     large
                     onPress={playAll}
-                    style={{ flex: 1 }}
+                    style={isDesktop() ? { flex: "none", paddingHorizontal: 28 } : { flex: 1 }}
                   />
                   <IconButton
                     testID="collection-shuffle"
@@ -341,7 +366,13 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
 
             <If when={vm()}>
               {(data) => (
-                <View style={{ marginTop: 12, paddingHorizontal: 22 }}>
+                <View
+                  style={{
+                    marginTop: isDesktop() ? 20 : 12,
+                    paddingHorizontal: isDesktop() ? 36 : 22,
+                    paddingBottom: isDesktop() ? 36 : 0,
+                  }}
+                >
                   <Each of={data().tracks} key={(tr, idx) => `${idx}-${tr.id}`}>
                     {(tr, i) => {
                       const isCurrent = (): boolean => currentTrack().id === tr().id;
@@ -352,7 +383,16 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                           accessibilityLabel={`播放 ${tr().title} - ${tr().artist}`}
                           onPress={() => playAt(i())}
                           activeStyle={{ opacity: 0.8 }}
-                          style={{ flexDirection: "row", alignItems: "center", gap: 11, height: 59 }}
+                          hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: isDesktop() ? 14 : 11,
+                            height: isDesktop() ? 64 : 59,
+                            paddingHorizontal: isDesktop() ? 12 : 0,
+                            marginHorizontal: isDesktop() ? -12 : 0,
+                            borderRadius: isDesktop() ? 14 : 0,
+                          }}
                         >
                           <View
                             style={{
@@ -365,7 +405,14 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                             <If
                               when={isCurrent() && isPlaying()}
                               else={
-                                <Text style={{ fontFamily: FONT_LATIN, fontSize: 17, lineHeight: 20, color: t().text3 }}>
+                                <Text
+                                  style={{
+                                    fontFamily: FONT_LATIN,
+                                    fontSize: isDesktop() ? 19 : 17,
+                                    lineHeight: 20,
+                                    color: t().text3,
+                                  }}
+                                >
                                   {i() + 1}
                                 </Text>
                               }
@@ -377,7 +424,7 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
                               style={{ numberOfLines: 1,
-                                fontSize: 14.5,
+                                fontSize: isDesktop() ? 15 : 14.5,
                                 fontWeight: 600,
                                 letterSpacing: 0.15,
                                 lineHeight: 19,
@@ -386,13 +433,21 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
                             >
                               {tr().title}
                             </Text>
-                            <Text style={{ numberOfLines: 1, marginTop: 2, fontSize: 11.5, lineHeight: 15, color: t().text3 }}>
+                            <Text
+                              style={{
+                                numberOfLines: 1,
+                                marginTop: 2,
+                                fontSize: isDesktop() ? 12.5 : 11.5,
+                                lineHeight: 15,
+                                color: t().text3,
+                              }}
+                            >
                               {`${tr().artist} · ${tr().album}`}
                             </Text>
                           </View>
                           <Text
                             style={{
-                              fontSize: 12,
+                              fontSize: isDesktop() ? 13 : 12,
                               color: isCurrent() ? t().accent : t().text3,
                               fontVariant: ["tabular-nums"],
                             }}
@@ -408,16 +463,18 @@ export function CollectionScreen(props: { kind: "playlist" | "album"; id: string
             </If>
           </Scroll>
 
-          <View
-            style={{
-              flexShrink: 0,
-              paddingHorizontal: 14,
-              paddingTop: 4,
-              paddingBottom: Math.max(safeArea().bottom, 14),
-            }}
-          >
-            <MiniPlayer secondary="queue" />
-          </View>
+          <If when={!isDesktop()}>
+            <View
+              style={{
+                flexShrink: 0,
+                paddingHorizontal: 14,
+                paddingTop: 4,
+                paddingBottom: Math.max(safeArea().bottom, 14),
+              }}
+            >
+              <MiniPlayer secondary="queue" />
+            </View>
+          </If>
         </If>
 
         <If when={!loading() && !error() && !vm()}>

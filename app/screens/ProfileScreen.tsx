@@ -16,6 +16,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { IconButton, PrimaryButton } from "../components/ui";
 import { AVATAR_PRESETS, DEFAULT_ART_ID, isAvatarId, type ArtId } from "../lib/avatars";
 import { back } from "../nav";
+import { isDesktop } from "../state/layout";
 import { isAdmin, logout, updateProfile, user } from "../state/session";
 import { showToast } from "../state/ui";
 import { FONT_SERIF, setThemePreference, t, themePref, type ThemePreference } from "../theme";
@@ -220,14 +221,16 @@ export function ProfileScreen() {
           style={{ flex: 1 }}
           scrollbar={false}
           contentStyle={{
-            paddingHorizontal: 22,
-            paddingTop: Math.max(safeArea().top, 10),
-            paddingBottom: Math.max(safeArea().bottom, 60),
+            paddingHorizontal: isDesktop() ? 24 : 22,
+            paddingTop: isDesktop() ? 30 : Math.max(safeArea().top, 10),
+            paddingBottom: isDesktop() ? 60 : Math.max(safeArea().bottom, 60),
+            alignItems: isDesktop() ? "center" : undefined,
           }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          <View style={{ paddingTop: 16, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={isDesktop() ? { width: "100%", maxWidth: 760 } : undefined}>
+          <View style={{ paddingTop: isDesktop() ? 0 : 16, flexDirection: "row", alignItems: "center", gap: 8 }}>
             <IconButton
               testID="profile-back"
               icon="chev-left"
@@ -240,9 +243,9 @@ export function ProfileScreen() {
               style={{
                 fontFamily: FONT_SERIF,
                 fontWeight: 800,
-                fontSize: 23,
+                fontSize: isDesktop() ? 28 : 23,
                 letterSpacing: 0.69,
-                lineHeight: 29,
+                lineHeight: isDesktop() ? 34 : 29,
                 color: t().text,
               }}
             >
@@ -470,6 +473,7 @@ export function ProfileScreen() {
             <Text style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0.26, lineHeight: 17, color: t().danger }}>
               {loggingOut() ? "退出中…" : "退出登录"}
             </Text>
+          </View>
           </View>
         </Scroll>
       </View>

@@ -20,6 +20,13 @@ export function showToast(message: string): void {
 /* ---------- 播放队列抽屉（正在播放页内的底部弹层） ---------- */
 export const queueSheetOpen = signal(false);
 
+/* ---------- 搜索框聚焦请求（桌面端 Mod+K / 首页搜索入口） ---------- */
+export const searchFocusTick = signal(0);
+
+export function requestSearchFocus(): void {
+  searchFocusTick.set(searchFocusTick() + 1);
+}
+
 /* ---------- 搜索历史（本地存储） ---------- */
 const RECENT_KEY = "shiyin-recent-search";
 const MAX_RECENT = 8;

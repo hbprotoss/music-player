@@ -10,6 +10,7 @@ import { EmptyState, IconButton, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { back, goSearch, openNowPlaying } from "../nav";
 import { loadArtistDetail } from "../state/catalog";
+import { isDesktop } from "../state/layout";
 import { playTracks } from "../state/player";
 import { FONT_SERIF, t } from "../theme";
 
@@ -48,7 +49,7 @@ export function ArtistScreen(props: { id: string }) {
     const data = detail();
     if (!data || !data.songs[index]) return;
     playTracks(data.songs, index, `来自歌手 · ${data.artist.name}`);
-    openNowPlaying(false);
+    if (!isDesktop()) openNowPlaying(false);
   };
 
   const noSongs = (): boolean => {
@@ -91,75 +92,87 @@ export function ArtistScreen(props: { id: string }) {
                 style={{ flex: 1 }}
                 scrollbar={false}
                 contentStyle={{
-                  paddingTop: Math.max(safeArea().top, 10) + 4,
-                  paddingBottom: 26,
+                  paddingHorizontal: isDesktop() ? 36 : 0,
+                  paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
+                  paddingBottom: isDesktop() ? 40 : 26,
                 }}
               >
                 <View
                   style={{
                     height: 44,
-                    paddingHorizontal: 10,
+                    paddingHorizontal: isDesktop() ? 0 : 10,
                     flexDirection: "row",
                     alignItems: "center",
+                    gap: 12,
                   }}
                 >
                   <IconButton testID="artist-back" icon="chev-left" label="返回" iconSize={24} onPress={back} />
                 </View>
 
-                <View style={{ paddingHorizontal: 22, alignItems: "center" }}>
+                <View
+                  style={{
+                    paddingHorizontal: isDesktop() ? 0 : 22,
+                    paddingTop: isDesktop() ? 8 : 0,
+                    flexDirection: isDesktop() ? "row" : "column",
+                    alignItems: isDesktop() ? "center" : "center",
+                    gap: isDesktop() ? 24 : 0,
+                  }}
+                >
                   <Cover
                     src={data().artist.imageUrl || undefined}
                     coverArt={data().artist.coverArt}
                     art="night"
-                    size={96}
-                    radius={48}
+                    size={isDesktop() ? 144 : 96}
+                    radius={isDesktop() ? 72 : 48}
                     style={{ boxShadow: t().coverShadowPl }}
                   />
-                  <Text
-                    style={{
-                      marginTop: 14,
-                      fontSize: 9.5,
-                      fontWeight: 700,
-                      letterSpacing: 1.9,
-                      lineHeight: 13,
-                      color: t().accent,
-                    }}
-                  >
-                    ARTIST · 歌手
-                  </Text>
-                  <Text
-                    style={{ numberOfLines: 2,
-                      marginTop: 5,
-                      fontFamily: FONT_SERIF,
-                      fontWeight: 800,
-                      fontSize: 26,
-                      letterSpacing: 1.04,
-                      lineHeight: 33,
-                      color: t().text,
-                      textAlign: "center",
-                    }}
-                  >
-                    {data().artist.name}
-                  </Text>
-                  <Text
-                    style={{
-                      marginTop: 6,
-                      fontSize: 12,
-                      lineHeight: 18,
-                      letterSpacing: 0.24,
-                      color: t().text3,
-                      textAlign: "center",
-                    }}
-                  >
-                    {`${data().artist.albumCount} 张专辑 · ${data().songs.length} 首歌曲`}
-                  </Text>
+                  <View style={{ alignItems: isDesktop() ? "flex-start" : "center", minWidth: 0 }}>
+                    <Text
+                      style={{
+                        marginTop: isDesktop() ? 0 : 14,
+                        fontSize: isDesktop() ? 10.5 : 9.5,
+                        fontWeight: 700,
+                        letterSpacing: 1.9,
+                        lineHeight: 13,
+                        color: t().accent,
+                      }}
+                    >
+                      ARTIST · 歌手
+                    </Text>
+                    <Text
+                      style={{ numberOfLines: 2,
+                        marginTop: 5,
+                        fontFamily: FONT_SERIF,
+                        fontWeight: 800,
+                        fontSize: isDesktop() ? 38 : 26,
+                        letterSpacing: 1.04,
+                        lineHeight: isDesktop() ? 46 : 33,
+                        color: t().text,
+                        textAlign: isDesktop() ? "left" : "center",
+                      }}
+                    >
+                      {data().artist.name}
+                    </Text>
+                    <Text
+                      style={{
+                        marginTop: 6,
+                        fontSize: isDesktop() ? 13.5 : 12,
+                        lineHeight: 18,
+                        letterSpacing: 0.24,
+                        color: t().text3,
+                        textAlign: isDesktop() ? "left" : "center",
+                      }}
+                    >
+                      {`${data().artist.albumCount} 张专辑 · ${data().songs.length} 首歌曲`}
+                    </Text>
+                  </View>
                 </View>
 
                 <If when={noSongs()}>
                   <Text
                     style={{
                       marginTop: 28,
-                      paddingHorizontal: 28,
+                      paddingHorizontal: isDesktop() ? 0 : 28,
                       textAlign: "center",
                       fontSize: 12.5,
                       lineHeight: 20,
@@ -171,10 +184,10 @@ export function ArtistScreen(props: { id: string }) {
                 </If>
 
                 <If when={data().albums.length > 0}>
-                  <View style={{ marginTop: 26, paddingHorizontal: 22 }}>
+                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() ? 0 : 22 }}>
                     <SectionTitle title="专辑" en="Albums" />
                   </View>
-                  <View style={{ paddingHorizontal: 22 }}>
+                  <View style={{ paddingHorizontal: isDesktop() ? 0 : 22 }}>
                     <AlbumGrid>
                       <Each of={data().albums} key={(album) => album.id}>
                         {(album) => <AlbumCard album={album()} />}
@@ -184,7 +197,7 @@ export function ArtistScreen(props: { id: string }) {
                 </If>
 
                 <If when={data().songs.length > 0}>
-                  <View style={{ marginTop: 26, paddingHorizontal: 22 }}>
+                  <View style={{ marginTop: isDesktop() ? 30 : 26, paddingHorizontal: isDesktop() ? 0 : 22 }}>
                     <View
                       style={{
                         flexDirection: "row",

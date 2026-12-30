@@ -1,9 +1,11 @@
-import { effect, lifecycle, mount, safeArea, Text, View } from "nsh";
+import { effect, keymap, lifecycle, mount, safeArea, Text, View } from "nsh";
 import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
+import { DesktopPlayer } from "./components/DesktopPlayer";
+import { DesktopSidebar } from "./components/DesktopSidebar";
 import { Icon } from "./components/Icon";
 import { kick } from "./lib/async";
-import { nav, type Route } from "./nav";
+import { nav, switchTab, topRoute, type Route } from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { HomeScreen } from "./screens/HomeScreen";
@@ -13,9 +15,10 @@ import { LyricsScreen } from "./screens/LyricsScreen";
 import { NowPlayingScreen } from "./screens/NowPlayingScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { SearchScreen } from "./screens/SearchScreen";
+import { isDesktop } from "./state/layout";
 import { persistForBackground } from "./state/player";
 import { authReady, bootstrapApp, user } from "./state/session";
-import { toastMessage } from "./state/ui";
+import { requestSearchFocus, toastMessage } from "./state/ui";
 import { FONT_SANS, FONT_SERIF, t } from "./theme";
 
 /** 启动页：校验会话、读取本地缓存时显示 */
@@ -75,7 +78,22 @@ function BootScreen() {
   );
 }
 
-/** 全局轻提示：浮在底部停靠区上方 */
+/** 沉浸页（正在播放 / 歌词）：桌面端整窗覆盖，侧栏与播放条让出 */
+function isImmersive(): boolean {
+  const name = topRoute()?.name;
+  return name === "now-playing" || name === "lyrics";
+}
+
+/** 轻提示距窗口底部的高度：手机在停靠区上方，桌面在播放条上方 */
+function toastBottom(): number {
+  if (isDesktop()) {
+    if (!authReady() || !user()) return 28;
+    return isImmersive() ? 28 : 108;
+  }
+  return Math.max(safeArea().bottom, 14) + 122;
+}
+
+/** 全局轻提示 */
 function Toast() {
   return (
     <If when={!!toastMessage()}>
@@ -84,7 +102,7 @@ function Toast() {
           position: "absolute",
           left: 0,
           right: 0,
-          bottom: Math.max(safeArea().bottom, 14) + 122,
+          bottom: toastBottom(),
           alignItems: "center",
           zIndex: 60,
           pointerEvents: "none",
@@ -154,6 +172,17 @@ function MainShell() {
   return <NavStack state={nav} style={{ flex: 1 }}>{(route) => renderRoute(route)}</NavStack>;
 }
 
+/** 启动页 / 登录页 / 主界面：按会话状态切换 */
+function AuthGate() {
+  return (
+    <If when={authReady()} else={<BootScreen />}>
+      <If when={!!user()} else={<LoginScreen />}>
+        <MainShell />
+      </If>
+    </If>
+  );
+}
+
 function App() {
   kick(bootstrapApp);
 
@@ -161,25 +190,60 @@ function App() {
     if (lifecycle() !== "active") persistForBackground();
   });
 
+  // 桌面端快捷键：Mod + K 打开搜索并聚焦输入框
+  keymap.bind("mod+k", () => {
+    if (!isDesktop() || !authReady() || !user()) return;
+    if (topRoute()?.name !== "search") switchTab("search");
+    requestSearchFocus();
+  });
+
+  const standalone = (): boolean => !authReady() || !user();
+  const showChrome = (): boolean => isDesktop() && !standalone() && !isImmersive();
+
   return (
     <View style={{ flex: 1, backgroundColor: t().bg0, alignItems: "center" }}>
-      <View
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 480,
-          backgroundColor: t().bg1,
-          overflow: "hidden",
-          position: "relative",
-        }}
-      >
-        <If when={authReady()} else={<BootScreen />}>
-          <If when={!!user()} else={<LoginScreen />}>
-            <MainShell />
+      {/* 桌面端（≥ 1024px）：左侧栏 + 内容区 + 底部播放条；登录 / 启动 / 沉浸页为独立全幅 */}
+      <If when={isDesktop()}>
+        <View style={{ flex: 1, width: "100%", flexDirection: "row", backgroundColor: t().bg0 }}>
+          <If when={showChrome()}>
+            <DesktopSidebar />
           </If>
-        </If>
-        <Toast />
-      </View>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>
+            <View
+              style={{
+                flex: 1,
+                minHeight: 0,
+                backgroundColor: t().bg1,
+                overflow: "hidden",
+                position: "relative",
+              }}
+            >
+              <AuthGate />
+            </View>
+            <If when={showChrome()}>
+              <DesktopPlayer />
+            </If>
+          </View>
+        </View>
+      </If>
+
+      {/* 手机端：单列内容，最大宽度 480 居中 */}
+      <If when={!isDesktop()}>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: 480,
+            backgroundColor: t().bg1,
+            overflow: "hidden",
+            position: "relative",
+          }}
+        >
+          <AuthGate />
+        </View>
+      </If>
+
+      <Toast />
     </View>
   );
 }

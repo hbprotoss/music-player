@@ -12,6 +12,7 @@ import { Chip, emptyNoteStyle, EmptyState, IconButton } from "../components/ui";
 import { kick } from "../lib/async";
 import { openPlaylist } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
+import { isDesktop } from "../state/layout";
 import { playTracks } from "../state/player";
 import { showToast } from "../state/ui";
 import { FONT_LATIN, FONT_SERIF, t, toggleThemePreference } from "../theme";
@@ -136,9 +137,9 @@ export function LibraryScreen() {
           style={{ flex: 1 }}
           scrollbar={false}
           contentStyle={{
-            paddingHorizontal: 20,
-            paddingTop: Math.max(safeArea().top, 10) + 4,
-            paddingBottom: 26,
+            paddingHorizontal: isDesktop() ? 36 : 20,
+            paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
+            paddingBottom: isDesktop() ? 40 : 26,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
@@ -149,7 +150,7 @@ export function LibraryScreen() {
                   marginTop: 5,
                   fontFamily: FONT_SERIF,
                   fontWeight: 800,
-                  fontSize: 29,
+                  fontSize: isDesktop() ? 30 : 29,
                   letterSpacing: 0.58,
                   lineHeight: 36,
                   color: t().text,
@@ -186,7 +187,14 @@ export function LibraryScreen() {
             </View>
           </View>
 
-          <Text style={{ marginTop: 8, fontSize: 12.5, letterSpacing: 0.25, color: t().text3 }}>
+          <Text
+            style={{
+              marginTop: isDesktop() ? 10 : 8,
+              fontSize: isDesktop() ? 13.5 : 12.5,
+              letterSpacing: 0.25,
+              color: t().text3,
+            }}
+          >
             {`${statValue(stats()?.songs)} 首歌曲 · ${statValue(stats()?.albums)} 张专辑 · ${statValue(stats()?.playlists)} 个歌单`}
           </Text>
 
@@ -198,24 +206,41 @@ export function LibraryScreen() {
           </If>
 
           <If when={showList()}>
-            <Scroll
-              horizontal
-              scrollbar={false}
-              style={{ marginTop: 16, marginRight: -20 }}
-              contentStyle={{ flexDirection: "row", gap: 8, paddingRight: 20 }}
-            >
-              <Each of={TABS} key={(item) => item.id}>
-                {(item) => (
-                  <Chip
-                    testID={`lib-tab-${item().id}`}
-                    label={item().label}
-                    solid
-                    active={tab() === item().id}
-                    onPress={() => setTab(item().id)}
-                  />
-                )}
-              </Each>
-            </Scroll>
+            <If when={isDesktop()}>
+              <View style={{ marginTop: 18, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Each of={TABS} key={(item) => item.id}>
+                  {(item) => (
+                    <Chip
+                      testID={`lib-tab-${item().id}`}
+                      label={item().label}
+                      solid
+                      active={tab() === item().id}
+                      onPress={() => setTab(item().id)}
+                    />
+                  )}
+                </Each>
+              </View>
+            </If>
+            <If when={!isDesktop()}>
+              <Scroll
+                horizontal
+                scrollbar={false}
+                style={{ marginTop: 16, marginRight: -20 }}
+                contentStyle={{ flexDirection: "row", gap: 8, paddingRight: 20 }}
+              >
+                <Each of={TABS} key={(item) => item.id}>
+                  {(item) => (
+                    <Chip
+                      testID={`lib-tab-${item().id}`}
+                      label={item().label}
+                      solid
+                      active={tab() === item().id}
+                      onPress={() => setTab(item().id)}
+                    />
+                  )}
+                </Each>
+              </Scroll>
+            </If>
 
             {/* 歌曲 */}
             <If when={tab() === "all" || tab() === "songs"}>
@@ -285,7 +310,15 @@ export function LibraryScreen() {
 
             {/* 歌手 */}
             <If when={tab() === "artists"}>
-              <View style={{ marginTop: 12 }}>
+              <View
+                style={{
+                  marginTop: 12,
+                  display: isDesktop() ? "grid" : "flex",
+                  gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
+                  columnGap: isDesktop() ? 24 : 0,
+                  rowGap: isDesktop() ? 4 : 0,
+                }}
+              >
                 <Each of={artists()} key={(ar) => ar.id}>
                   {(ar, i) => (
                     <View
@@ -294,9 +327,19 @@ export function LibraryScreen() {
                       accessibilityLabel={ar().name}
                       onPress={() => pickArtist(ar())}
                       activeStyle={{ opacity: 0.8 }}
-                      style={{ position: "relative", flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
+                      hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                      style={{
+                        position: "relative",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        paddingVertical: 8,
+                        paddingHorizontal: isDesktop() ? 10 : 0,
+                        marginHorizontal: isDesktop() ? -10 : 0,
+                        borderRadius: isDesktop() ? 14 : 0,
+                      }}
                     >
-                      <If when={i() > 0}>
+                      <If when={i() > 0 && !isDesktop()}>
                         <View style={rowLine(60)} />
                       </If>
                       <Cover src={ar().imageUrl} coverArt={ar().coverArt} art="night" size={48} radius={24} />
@@ -319,7 +362,15 @@ export function LibraryScreen() {
 
             {/* 歌单 */}
             <If when={tab() === "playlists"}>
-              <View style={{ marginTop: 12 }}>
+              <View
+                style={{
+                  marginTop: 12,
+                  display: isDesktop() ? "grid" : "flex",
+                  gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
+                  columnGap: isDesktop() ? 24 : 0,
+                  rowGap: isDesktop() ? 4 : 0,
+                }}
+              >
                 <Each of={playlists()} key={(pl) => pl.id}>
                   {(pl, i) => (
                     <View
@@ -328,9 +379,19 @@ export function LibraryScreen() {
                       accessibilityLabel={plainTitle(pl().title)}
                       onPress={() => openPlaylist(pl().id)}
                       activeStyle={{ opacity: 0.8 }}
-                      style={{ position: "relative", flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
+                      hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
+                      style={{
+                        position: "relative",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        paddingVertical: 8,
+                        paddingHorizontal: isDesktop() ? 10 : 0,
+                        marginHorizontal: isDesktop() ? -10 : 0,
+                        borderRadius: isDesktop() ? 14 : 0,
+                      }}
                     >
-                      <If when={i() > 0}>
+                      <If when={i() > 0 && !isDesktop()}>
                         <View style={rowLine(68)} />
                       </If>
                       <Cover coverArt={pl().coverArt} art="night" size={56} radius={16} />

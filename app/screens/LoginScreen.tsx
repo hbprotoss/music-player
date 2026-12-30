@@ -11,6 +11,7 @@ import {
 } from "../components/forms";
 import { Icon } from "../components/Icon";
 import { PrimaryButton } from "../components/ui";
+import { isDesktop } from "../state/layout";
 import { applyServerInput, authBusy, login } from "../state/session";
 import { FONT_SERIF, t } from "../theme";
 
@@ -45,36 +46,53 @@ export function LoginScreen() {
         style={{ flex: 1 }}
         contentStyle={{
           flexGrow: 1,
-          paddingHorizontal: 22,
-          paddingTop: Math.max(safeArea().top, 10),
-          paddingBottom: Math.max(safeArea().bottom, 26),
+          paddingHorizontal: isDesktop() ? 32 : 22,
+          paddingTop: isDesktop() ? 40 : Math.max(safeArea().top, 10),
+          paddingBottom: isDesktop() ? 40 : Math.max(safeArea().bottom, 26),
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        <View style={{ alignItems: "center", paddingTop: 38 }}>
+        <View
+          style={
+            isDesktop()
+              ? {
+                  flex: 1,
+                  width: "100%",
+                  maxWidth: 1040,
+                  alignSelf: "center",
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0, 1fr) minmax(360px, 430px)",
+                  columnGap: 72,
+                  rowGap: 24,
+                  alignItems: "center",
+                }
+              : { flex: 1 }
+          }
+        >
+        <View style={isDesktop() ? { alignItems: "flex-start" } : { alignItems: "center", paddingTop: 38 }}>
           <View
             style={{
-              width: 84,
-              height: 84,
-              borderRadius: 26,
+              width: isDesktop() ? 104 : 84,
+              height: isDesktop() ? 104 : 84,
+              borderRadius: isDesktop() ? 30 : 26,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: t().accent,
               boxShadow: t().logoXlShadow,
             }}
           >
-            <Icon name="logo-bars" size={56} color={t().accentInk} />
+            <Icon name="logo-bars" size={isDesktop() ? 68 : 56} color={t().accentInk} />
           </View>
           <Text
             style={{
-              marginTop: 20,
+              marginTop: isDesktop() ? 26 : 20,
               paddingLeft: 6,
               fontFamily: FONT_SERIF,
               fontWeight: 900,
-              fontSize: 34,
+              fontSize: isDesktop() ? 52 : 34,
               letterSpacing: 6,
-              lineHeight: 38,
+              lineHeight: isDesktop() ? 58 : 38,
               color: t().text,
             }}
           >
@@ -82,7 +100,7 @@ export function LoginScreen() {
           </Text>
           <Text
             style={{
-              marginTop: 10,
+              marginTop: isDesktop() ? 12 : 10,
               paddingLeft: 4,
               fontSize: 10,
               fontWeight: 700,
@@ -95,11 +113,11 @@ export function LoginScreen() {
           </Text>
           <Text
             style={{
-              marginTop: 18,
+              marginTop: isDesktop() ? 22 : 18,
               fontFamily: FONT_SERIF,
-              fontSize: 13.5,
+              fontSize: isDesktop() ? 15 : 13.5,
               letterSpacing: 1.6,
-              lineHeight: 20,
+              lineHeight: isDesktop() ? 22 : 20,
               color: t().text2,
             }}
           >
@@ -107,7 +125,14 @@ export function LoginScreen() {
           </Text>
         </View>
 
-        <View style={[authCardStyle(), { marginTop: 28 }]}>
+        <View
+          style={[
+            authCardStyle(),
+            isDesktop()
+              ? { marginTop: 0, paddingVertical: 30, paddingHorizontal: 28, borderRadius: 28 }
+              : { marginTop: 28 },
+          ]}
+        >
           <View>
             <Text style={eyebrowStyle(true)}>WELCOME BACK</Text>
             <Text
@@ -247,19 +272,32 @@ export function LoginScreen() {
         </View>
 
         <Text
-          style={{
-            marginTop: "auto",
-            paddingTop: 22,
-            textAlign: "center",
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: 2.4,
-            lineHeight: 18,
-            color: t().text4,
-          }}
+          style={
+            isDesktop()
+              ? {
+                  gridColumn: "1 / -1",
+                  textAlign: "center",
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: 2.4,
+                  lineHeight: 18,
+                  color: t().text4,
+                }
+              : {
+                  marginTop: "auto",
+                  paddingTop: 22,
+                  textAlign: "center",
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: 2.4,
+                  lineHeight: 18,
+                  color: t().text4,
+                }
+          }
         >
           SHIYIN · 本地优先的音乐播放器
         </Text>
+        </View>
       </Scroll>
     </View>
   );

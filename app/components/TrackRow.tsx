@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import type { Track } from "../api/types";
 import { formatTime } from "../lib/format";
+import { isDesktop } from "../state/layout";
 import { currentTrack, isLiked, isPlaying, toggleLike } from "../state/player";
 import { t } from "../theme";
 import { Cover } from "./Cover";
@@ -27,15 +28,19 @@ export function TrackRow(props: {
       accessibilityLabel={`播放 ${props.track.title} - ${props.track.artist}`}
       onPress={() => props.onPlay(props.track)}
       activeStyle={{ opacity: 0.75 }}
+      hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
       style={{
         position: "relative",
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
-        paddingVertical: 6,
+        gap: isDesktop() ? 14 : 12,
+        paddingVertical: isDesktop() ? 8 : 6,
+        paddingHorizontal: isDesktop() ? 12 : 0,
+        marginHorizontal: isDesktop() ? -12 : 0,
+        borderRadius: isDesktop() ? 14 : 0,
       }}
     >
-      <If when={props.divider}>
+      <If when={props.divider && !isDesktop()}>
         <View
           style={{
             position: "absolute",

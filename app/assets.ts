@@ -34,6 +34,7 @@ import sort from "./assets/icons/sort.svg";
 import sun from "./assets/icons/sun.svg";
 import timer from "./assets/icons/timer.svg";
 import trash from "./assets/icons/trash.svg";
+import volume from "./assets/icons/volume.svg";
 
 import artAmber from "./assets/art/amber.svg";
 import artDusk from "./assets/art/dusk.svg";
@@ -75,6 +76,7 @@ export const ICONS = {
   sun,
   timer,
   trash,
+  volume,
 } as const satisfies Record<string, ImageAsset>;
 
 export type IconName = keyof typeof ICONS;

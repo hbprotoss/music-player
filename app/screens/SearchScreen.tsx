@@ -1,5 +1,5 @@
 import type { InputRef } from "nsh";
-import { safeArea, Scroll, signal, Text, View, cleanup } from "nsh";
+import { effect, safeArea, Scroll, signal, Text, View, cleanup } from "nsh";
 import { Input, NavPage } from "nsh/base";
 import { ApiError, isAbortError } from "../api/client";
 import type { Album, SearchResult, Track } from "../api/types";
@@ -14,11 +14,13 @@ import { Chip, emptyNoteStyle, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { goHome, openArtist, openPlaylist } from "../nav";
 import { loadDiscover, searchLibrary } from "../state/catalog";
+import { isDesktop } from "../state/layout";
 import { playTracks } from "../state/player";
 import {
   addRecentSearch,
   clearRecentSearches,
   recentSearches,
+  searchFocusTick,
 } from "../state/ui";
 import { FONT_SERIF, t } from "../theme";
 
@@ -85,7 +87,7 @@ function SearchResults(props: {
     >
       {/* 歌曲 */}
       <If when={props.result.tracks.length > 0}>
-        <View style={{ marginTop: 24 }}>
+        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="歌曲" en="Tracks" small />
             <Text style={noteTextStyle()}>{`${props.result.tracks.length} 首`}</Text>
@@ -102,12 +104,20 @@ function SearchResults(props: {
 
       {/* 歌手 */}
       <If when={props.result.artists.length > 0}>
-        <View style={{ marginTop: 24 }}>
+        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="歌手" en="Artists" small />
             <Text style={noteTextStyle()}>{`${props.result.artists.length} 位`}</Text>
           </View>
-          <View style={{ marginTop: 8 }}>
+          <View
+            style={{
+              marginTop: 8,
+              display: isDesktop() ? "grid" : "flex",
+              gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
+              columnGap: isDesktop() ? 24 : 0,
+              rowGap: isDesktop() ? 4 : 0,
+            }}
+          >
             <Each of={props.result.artists} key={(ar) => ar.id}>
               {(ar, i) => (
                 <View
@@ -116,15 +126,19 @@ function SearchResults(props: {
                   accessibilityLabel={ar().name}
                   onPress={() => openArtist(ar().id)}
                   activeStyle={{ opacity: 0.8 }}
+                  hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
                   style={{
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
                     paddingVertical: 8,
+                    paddingHorizontal: isDesktop() ? 10 : 0,
+                    marginHorizontal: isDesktop() ? -10 : 0,
+                    borderRadius: isDesktop() ? 14 : 0,
                   }}
                 >
-                  <If when={i() > 0}>
+                  <If when={i() > 0 && !isDesktop()}>
                     <View
                       style={{
                         position: "absolute",
@@ -158,7 +172,7 @@ function SearchResults(props: {
 
       {/* 专辑 */}
       <If when={props.result.albums.length > 0}>
-        <View style={{ marginTop: 24 }}>
+        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="专辑" en="Albums" small />
             <Text style={noteTextStyle()}>{`${props.result.albums.length} 张`}</Text>
@@ -173,12 +187,20 @@ function SearchResults(props: {
 
       {/* 歌单 */}
       <If when={props.result.playlists.length > 0}>
-        <View style={{ marginTop: 24 }}>
+        <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <SectionTitle title="歌单" en="Playlists" small />
             <Text style={noteTextStyle()}>{`${props.result.playlists.length} 个`}</Text>
           </View>
-          <View style={{ marginTop: 8 }}>
+          <View
+            style={{
+              marginTop: 8,
+              display: isDesktop() ? "grid" : "flex",
+              gridTemplateColumns: isDesktop() ? "repeat(2, minmax(0, 1fr))" : undefined,
+              columnGap: isDesktop() ? 24 : 0,
+              rowGap: isDesktop() ? 4 : 0,
+            }}
+          >
             <Each of={props.result.playlists} key={(pl) => pl.id}>
               {(pl, i) => (
                 <View
@@ -187,15 +209,19 @@ function SearchResults(props: {
                   accessibilityLabel={plainTitle(pl().title)}
                   onPress={() => openPlaylist(pl().id)}
                   activeStyle={{ opacity: 0.8 }}
+                  hoverStyle={isDesktop() ? { backgroundColor: t().hover } : undefined}
                   style={{
                     position: "relative",
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
                     paddingVertical: 8,
+                    paddingHorizontal: isDesktop() ? 10 : 0,
+                    marginHorizontal: isDesktop() ? -10 : 0,
+                    borderRadius: isDesktop() ? 14 : 0,
                   }}
                 >
-                  <If when={i() > 0}>
+                  <If when={i() > 0 && !isDesktop()}>
                     <View
                       style={{
                         position: "absolute",
@@ -345,6 +371,12 @@ export function SearchScreen() {
     }
   });
 
+  // 桌面端：进入搜索页 / Mod+K 时聚焦输入框
+  effect(() => {
+    searchFocusTick();
+    if (isDesktop() && inputRef()) inputRef()?.focus();
+  });
+
   return (
     <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
       <View style={{ flex: 1, backgroundColor: t().bg1, backgroundImage: t().glow }}>
@@ -354,9 +386,9 @@ export function SearchScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentStyle={{
-            paddingHorizontal: 20,
-            paddingTop: Math.max(safeArea().top, 10) + 4,
-            paddingBottom: 26,
+            paddingHorizontal: isDesktop() ? 36 : 20,
+            paddingTop: isDesktop() ? 28 : Math.max(safeArea().top, 10) + 4,
+            paddingBottom: isDesktop() ? 40 : 26,
           }}
         >
           <View>
@@ -366,7 +398,7 @@ export function SearchScreen() {
                 marginTop: 5,
                 fontFamily: FONT_SERIF,
                 fontWeight: 800,
-                fontSize: 29,
+                fontSize: isDesktop() ? 30 : 29,
                 letterSpacing: 0.58,
                 lineHeight: 36,
                 color: t().text,
@@ -376,18 +408,26 @@ export function SearchScreen() {
             </Text>
           </View>
 
-          <View style={{ marginTop: 18, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View
+            style={{
+              marginTop: isDesktop() ? 22 : 18,
+              maxWidth: isDesktop() ? 760 : undefined,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
             <View
               style={{
                 flex: 1,
                 minWidth: 0,
-                height: 50,
-                paddingLeft: 15,
+                height: isDesktop() ? 56 : 50,
+                paddingLeft: isDesktop() ? 20 : 15,
                 paddingRight: 8,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 9,
-                borderRadius: 18,
+                borderRadius: isDesktop() ? 999 : 18,
                 backgroundColor: t().bg2,
                 borderWidth: 1.5,
                 borderColor: focused() ? t().accentBorder : t().line2,
@@ -410,7 +450,7 @@ export function SearchScreen() {
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  height: 46,
+                  height: isDesktop() ? 52 : 46,
                   paddingHorizontal: 0,
                   backgroundColor: "transparent",
                   color: t().text,
@@ -443,21 +483,23 @@ export function SearchScreen() {
                 </View>
               </If>
             </View>
-            <View
-              testID="search-cancel"
-              role="button"
-              accessibilityLabel="取消"
-              onPress={onCancel}
-              activeStyle={{ opacity: 0.6 }}
-              style={{ paddingVertical: 8, paddingHorizontal: 2 }}
-            >
-              <Text style={{ fontSize: 14, letterSpacing: 0.28, color: t().text2 }}>取消</Text>
-            </View>
+            <If when={!isDesktop()}>
+              <View
+                testID="search-cancel"
+                role="button"
+                accessibilityLabel="取消"
+                onPress={onCancel}
+                activeStyle={{ opacity: 0.6 }}
+                style={{ paddingVertical: 8, paddingHorizontal: 2 }}
+              >
+                <Text style={{ fontSize: 14, letterSpacing: 0.28, color: t().text2 }}>取消</Text>
+              </View>
+            </If>
           </View>
 
           {/* 输入为空：历史 + 曲风 + 猜你想听 */}
           <If when={!hasQuery()}>
-            <View style={{ marginTop: 24 }}>
+            <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                 <SectionTitle title="历史搜索" en="Recent" small />
                 <If when={recentSearches().length > 0}>
@@ -485,7 +527,7 @@ export function SearchScreen() {
               </If>
             </View>
 
-            <View style={{ marginTop: 24 }}>
+            <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
               <SectionTitle title="曲风" en="Genres" small />
               <If when={genres().length > 0} else={<Text style={emptyNoteStyle()}>暂无曲风</Text>}>
                 <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -496,7 +538,7 @@ export function SearchScreen() {
               </If>
             </View>
 
-            <View style={{ marginTop: 24 }}>
+            <View style={{ marginTop: isDesktop() ? 28 : 24 }}>
               <SectionTitle title="猜你想听" en="For you" small />
               <If
                 when={visibleAlbums().length > 0}

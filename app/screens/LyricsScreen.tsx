@@ -1,5 +1,5 @@
 import type { ImageStyle, ScrollRef, TextStyle, ViewStyle } from "nsh";
-import { effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View } from "nsh";
+import { effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
 import { NavPage } from "nsh/base";
 import { ApiError, coverUrl } from "../api/client";
 import type { Lyrics, LyricsLine } from "../api/types";
@@ -9,29 +9,46 @@ import { Icon, type IconName } from "../components/Icon";
 import { IconButton } from "../components/ui";
 import { WaveBar } from "../components/WaveBar";
 import { activeLyricIndex, lyricSeekTime } from "../lib/lyrics";
+import { formatTime } from "../lib/format";
 import { closeLyrics } from "../nav";
+import { isDesktop } from "../state/layout";
 import {
   currentTrack,
   duration,
   hasCurrentTrack,
+  isLiked,
   isPlaying,
   next,
   position,
   progress,
   prev,
+  remaining,
   seekRatio,
   seekTo,
   shuffle,
+  sourceLabel,
+  toggleLike,
   togglePlay,
   toggleShuffle,
 } from "../state/player";
 import { showToast } from "../state/ui";
-import { EASE, FONT_SANS, FONT_SERIF, t } from "../theme";
+import { EASE, FONT_LATIN, FONT_SANS, FONT_SERIF, ON_COVER, t } from "../theme";
 
 type LineState = "past" | "active" | "next";
 
 function ambientDeepStyle(): ImageStyle {
   const p = t();
+  if (isDesktop()) {
+    return {
+      position: "absolute",
+      left: "-10%",
+      top: "-30%",
+      width: "120%",
+      height: "160%",
+      opacity: p.isLight ? 0.5 : 0.74,
+      filter: p.isLight ? "blur(96px) saturate(1.25) brightness(1.4)" : "blur(96px) saturate(1.4)",
+    };
+  }
   return {
     position: "absolute",
     left: "-20%",
@@ -41,6 +58,15 @@ function ambientDeepStyle(): ImageStyle {
     opacity: p.ambientOpacityDeep,
     filter: p.ambientFilterDeep,
   };
+}
+
+function shadeStyle(): string {
+  if (isDesktop()) {
+    return t().isLight
+      ? "linear-gradient(102deg, rgba(242, 245, 243, 0.64) 0%, rgba(242, 245, 243, 0.62) 42%, rgba(242, 245, 243, 0.88) 100%)"
+      : "linear-gradient(102deg, rgba(8, 8, 14, 0.56) 0%, rgba(8, 8, 14, 0.52) 42%, rgba(8, 8, 14, 0.8) 100%)";
+  }
+  return t().ambientShadeDeep;
 }
 
 function chipStyle(): ViewStyle {
@@ -66,18 +92,48 @@ function chipStyle(): ViewStyle {
   };
 }
 
-function lineRowStyle(state: LineState): ViewStyle {
+function lineRowStyle(state: LineState, desktop: boolean): ViewStyle {
   return {
     position: "relative",
     flexShrink: 0,
     maxWidth: "100%",
-    alignItems: "center",
+    alignItems: desktop ? "flex-start" : "center",
     paddingBottom: state === "active" ? 13 : 0,
   };
 }
 
-function lineTextStyle(state: LineState): TextStyle {
+function lineTextStyle(state: LineState, desktop: boolean): TextStyle {
   const p = t();
+  if (desktop) {
+    if (state === "active") {
+      return {
+        fontFamily: FONT_SERIF,
+        fontWeight: 800,
+        fontSize: 30,
+        lineHeight: 40,
+        letterSpacing: 1.8,
+        color: p.text,
+        textAlign: "left",
+        opacity: 1,
+        transitionProperty: "opacity, colors",
+        transitionDuration: 350,
+        transitionTimingFunction: EASE,
+      };
+    }
+    return {
+      fontFamily: FONT_SERIF,
+      fontWeight: 500,
+      fontSize: 21,
+      lineHeight: 29,
+      letterSpacing: 1.05,
+      color: p.text,
+      textAlign: "left",
+      opacity: state === "past" ? 0.22 : 0.44,
+      transitionProperty: "opacity, colors",
+      transitionDuration: 350,
+      transitionTimingFunction: EASE,
+    };
+  }
   if (state === "active") {
     return {
       fontFamily: FONT_SERIF,
@@ -109,16 +165,16 @@ function lineTextStyle(state: LineState): TextStyle {
   };
 }
 
-function translationStyle(): TextStyle {
+function translationStyle(desktop: boolean): TextStyle {
   return {
     marginTop: 4,
     fontFamily: FONT_SANS,
-    fontSize: 12,
+    fontSize: desktop ? 13 : 12,
     fontWeight: 500,
-    lineHeight: 17,
+    lineHeight: desktop ? 18 : 17,
     letterSpacing: 0,
     color: t().text3,
-    textAlign: "center",
+    textAlign: desktop ? "left" : "center",
   };
 }
 
@@ -151,6 +207,7 @@ function CtrlBtn(props: {
       accessibilityState={{ pressed: Boolean(props.active) }}
       onPress={props.onPress}
       activeStyle={{ opacity: 0.7, scale: 0.9 }}
+      hoverStyle={{ backgroundColor: isDesktop() ? t().hover : undefined }}
       style={{
         width: box(),
         height: box(),
@@ -165,7 +222,7 @@ function CtrlBtn(props: {
   );
 }
 
-/** 歌词页：当前句高亮居中，点击任意一句跳转 */
+/** 歌词页：手机端单列沉浸；桌面端（≥ 1024px）左播放区 + 右毛玻璃歌词面板 */
 export function LyricsScreen() {
   const showTranslation = signal(true);
   const ambientFailed = signal("");
@@ -191,6 +248,7 @@ export function LyricsScreen() {
   const hasTranslation = (): boolean =>
     lines().some((line) => typeof line.translation === "string" && line.translation.length > 0);
   const activeIndex = (): number => activeLyricIndex(lines(), position(), duration());
+  const likedNow = (): boolean => hasCurrentTrack() && isLiked(currentTrack().id);
 
   const stateMessage = (): string => {
     if (!hasCurrentTrack()) return "当前没有播放中的歌曲";
@@ -226,10 +284,21 @@ export function LyricsScreen() {
   const repeatSeek = (index: number): void => {
     seekTo(lyricSeekTime(lines(), index, duration()));
   };
+  const onToggleLike = (): void => {
+    if (hasCurrentTrack()) void toggleLike(currentTrack().id);
+  };
+  const bodyGap = (): number => Math.min(52, Math.max(28, Math.round(windowSize().width * 0.04)));
 
   return (
     <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
-      <View style={{ flex: 1, backgroundColor: t().bg1, position: "relative", overflow: "hidden" }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: isDesktop() ? (t().isLight ? t().bg1 : "#0A0A12") : t().bg1,
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
         <View
           style={{
             position: "absolute",
@@ -260,325 +329,930 @@ export function LyricsScreen() {
               right: 0,
               top: 0,
               bottom: 0,
-              backgroundImage: t().ambientShadeDeep,
+              backgroundImage: shadeStyle(),
             }}
           />
         </View>
 
-        <View style={{ flex: 1, minHeight: 0 }}>
-          <View
-            style={{
-              height: 46,
-              paddingLeft: 12,
-              paddingRight: 12,
-              flexShrink: 0,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <IconButton testID="lyrics-close" icon="chev-down" label="收起歌词" iconSize={24} onPress={closeLyrics} />
-            <View style={{ flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 8, alignItems: "center" }}>
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: 2.2,
-                  lineHeight: 14,
-                  color: t().text3,
-                }}
-              >
-                歌词 · LYRICS
-              </Text>
-              <Text
-                style={{ numberOfLines: 1,
-                  marginTop: 3,
-                  fontSize: 12,
-                  letterSpacing: 0.36,
-                  lineHeight: 16,
-                  color: t().text2,
-                }}
-              >
-                {currentTrack().title}
-              </Text>
-            </View>
-            <IconButton
-              testID="lyrics-share"
-              icon="share"
-              label="分享"
-              iconSize={21}
-              onPress={() => showToast("分享文案已复制（示例）")}
-            />
-          </View>
-
-          <View style={chipStyle()}>
-            <Cover coverArt={currentTrack().coverArt} art="night" size={46} radius={13} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={{ numberOfLines: 1,
-                  fontFamily: FONT_SERIF,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  letterSpacing: 0.6,
-                  lineHeight: 20,
-                  color: t().text,
-                }}
-              >
-                {currentTrack().title}
-              </Text>
-              <Text
-                style={{ numberOfLines: 1,
-                  marginTop: 2,
-                  fontSize: 11.5,
-                  lineHeight: 15,
-                  color: t().text3,
-                }}
-              >
-                {`${currentTrack().artist} · ${currentTrack().album}`}
-              </Text>
-            </View>
-            <If when={hasTranslation()}>
+        {/* ---------- 桌面端沉浸歌词 ---------- */}
+        <If when={isDesktop()}>
+          <View style={{ flex: 1, minHeight: 0 }}>
+            <View
+              style={{
+                height: 74,
+                flexShrink: 0,
+                paddingLeft: 32,
+                paddingRight: 32,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
               <View
-                testID="lyrics-translation"
+                testID="lyrics-close"
                 role="button"
-                accessibilityLabel={showTranslation() ? "隐藏翻译" : "显示翻译"}
-                accessibilityState={{ pressed: showTranslation() }}
-                onPress={() => showTranslation.set(!showTranslation())}
-                activeStyle={{ opacity: 0.6 }}
+                accessibilityLabel="返回"
+                onPress={closeLyrics}
+                activeStyle={{ opacity: 0.8 }}
+                hoverStyle={{
+                  backgroundColor: t().isLight ? "rgba(255, 255, 255, 0.82)" : "rgba(12, 12, 18, 0.62)",
+                }}
                 style={{
-                  width: 34,
-                  height: 34,
-                  flexShrink: 0,
-                  borderRadius: 17,
+                  height: 40,
+                  paddingLeft: 10,
+                  paddingRight: 16,
+                  flexDirection: "row",
                   alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.05)" : "rgba(245, 239, 228, 0.06)",
+                  gap: 5,
+                  borderRadius: 999,
+                  backgroundColor: t().isLight ? "rgba(255, 255, 255, 0.66)" : "rgba(12, 12, 18, 0.4)",
                   borderWidth: 1,
-                  borderColor: t().line2,
+                  borderColor: t().isLight ? t().line2 : "rgba(245, 239, 228, 0.18)",
+                  backdropFilter: "blur(14px)",
                 }}
               >
+                <Icon name="chev-left" size={18} color={t().isLight ? t().text : ON_COVER} />
                 <Text
                   style={{
-                    fontFamily: FONT_SERIF,
                     fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 17,
-                    color: showTranslation() ? t().text : t().text3,
+                    fontWeight: 600,
+                    letterSpacing: 0.65,
+                    lineHeight: 18,
+                    color: t().isLight ? t().text : ON_COVER,
                   }}
                 >
-                  译
+                  返回
                 </Text>
               </View>
-            </If>
-          </View>
+              <View style={{ flex: 1, minWidth: 0, paddingLeft: 12, paddingRight: 12, alignItems: "center" }}>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: 2.4,
+                    lineHeight: 14,
+                    color: t().text3,
+                  }}
+                >
+                  正在播放 · LYRICS
+                </Text>
+                <Text
+                  style={{
+                    numberOfLines: 1,
+                    marginTop: 4,
+                    fontSize: 12.5,
+                    letterSpacing: 0.38,
+                    lineHeight: 16,
+                    color: t().text2,
+                  }}
+                >
+                  {hasCurrentTrack() ? sourceLabel() || currentTrack().album : "暂无歌曲"}
+                </Text>
+              </View>
+              <IconButton
+                testID="lyrics-share"
+                icon="share"
+                label="分享"
+                variant="round40"
+                iconSize={18}
+                onPress={() => showToast("分享文案已复制（示例）")}
+              />
+            </View>
 
-          <If when={!!lyricsRes.error()}>
             <View
               style={{
                 flex: 1,
                 minHeight: 0,
+                flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center",
-                paddingLeft: 18,
-                paddingRight: 18,
-                gap: 8,
+                gap: bodyGap(),
+                paddingLeft: 84,
+                paddingRight: 64,
+                paddingBottom: 40,
               }}
             >
-              <Text style={emptyNoteStyle()}>歌词加载失败</Text>
-              <If when={!!errorDetail()}>
-                <Text style={{ marginTop: -8, fontSize: 12, lineHeight: 17, color: t().text3, textAlign: "center" }}>
-                  {errorDetail()}
-                </Text>
-              </If>
+              {/* 左侧：黑胶封面 + 歌曲信息 + 波形 + 播放控制 */}
+              <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
+                <View style={{ position: "relative", width: 340, height: 340, alignItems: "center", justifyContent: "center" }}>
+                  <View
+                    style={{
+                      position: "absolute",
+                      left: 340 * 0.139,
+                      top: 340 * 0.019,
+                      width: 340 * 0.962,
+                      height: 340 * 0.962,
+                      borderRadius: 9999,
+                      backgroundImage: "repeating-radial-gradient(circle at 50% 50%, #0E0E12 0 2px, #1D1D24 2px 4px)",
+                      boxShadow: t().discShadow,
+                      animationName: isPlaying() ? "spin" : undefined,
+                      animationDuration: 26000,
+                      animationIterationCount: "infinite",
+                      animationTimingFunction: "linear",
+                    }}
+                  >
+                    <View
+                      style={{
+                        position: "absolute",
+                        left: 340 * 0.26,
+                        top: 340 * 0.26,
+                        right: 340 * 0.26,
+                        bottom: 340 * 0.26,
+                        borderRadius: 9999,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundImage: `radial-gradient(circle at 50% 50%, #1A1A22 0 13%, ${t().accent} 13% 60%, #C94A1F 60% 100%)`,
+                        boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.16)",
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 16,
+                          height: 16,
+                          borderRadius: 8,
+                          backgroundColor: "#0B0B0F",
+                          boxShadow: "0 0 0 2px rgba(245, 239, 228, 0.25)",
+                        }}
+                      />
+                    </View>
+                  </View>
+                  <Cover
+                    coverArt={currentTrack().coverArt}
+                    art="night"
+                    size={340}
+                    radius={30}
+                    style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
+                  />
+                </View>
+
+                <View style={{ marginTop: 30, alignItems: "center", maxWidth: 520 }}>
+                  <Text
+                    style={{
+                      numberOfLines: 1,
+                      fontFamily: FONT_SERIF,
+                      fontWeight: 900,
+                      fontSize: 38,
+                      letterSpacing: 2.66,
+                      lineHeight: 46,
+                      color: t().text,
+                    }}
+                  >
+                    {hasCurrentTrack() ? currentTrack().title : "还没有播放中的歌曲"}
+                  </Text>
+                  <Text
+                    style={{
+                      numberOfLines: 1,
+                      marginTop: 9,
+                      fontSize: 14,
+                      letterSpacing: 0.42,
+                      lineHeight: 20,
+                      color: t().text2,
+                    }}
+                  >
+                    {hasCurrentTrack()
+                      ? `${currentTrack().artist} · 专辑《${currentTrack().album}》`
+                      : "去音乐库挑一首喜欢的歌，或从首页心情歌单开始播放。"}
+                  </Text>
+                </View>
+
+                <View style={{ marginTop: 26, width: 452, maxWidth: "100%" }}>
+                  <WaveBar
+                    testID="lyrics-wave"
+                    progress={hasCurrentTrack() ? progress() : 0}
+                    bars={56}
+                    seed={3}
+                    label="播放进度"
+                    interactive={hasCurrentTrack()}
+                    onSeek={seekRatio}
+                    style={{ height: 32 }}
+                  />
+                  <View
+                    style={{
+                      marginTop: 8,
+                      flexDirection: "row",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: FONT_LATIN,
+                        fontSize: 19,
+                        letterSpacing: 0.57,
+                        lineHeight: 22,
+                        color: t().text,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {formatTime(hasCurrentTrack() ? position() : 0)}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: FONT_LATIN,
+                        fontSize: 19,
+                        letterSpacing: 0.57,
+                        lineHeight: 22,
+                        color: t().text3,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {`-${formatTime(hasCurrentTrack() ? remaining() : 0)}`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View
+                  style={{
+                    marginTop: 14,
+                    width: 452,
+                    maxWidth: "100%",
+                    paddingLeft: 12,
+                    paddingRight: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <CtrlBtn
+                    testID="lyrics-shuffle"
+                    icon="shuffle"
+                    size={20}
+                    label="随机播放"
+                    active={shuffle()}
+                    onPress={toggleShuffle}
+                  />
+                  <CtrlBtn testID="lyrics-prev" icon="prev" size={28} label="上一首" onPress={prev} />
+                  <View
+                    testID="lyrics-play"
+                    role="button"
+                    accessibilityLabel={isPlaying() ? "暂停" : "播放"}
+                    accessibilityState={{ pressed: isPlaying() }}
+                    onPress={togglePlay}
+                    activeStyle={{ opacity: 0.9, scale: 0.95 }}
+                    style={{
+                      width: 56,
+                      height: 56,
+                      flexShrink: 0,
+                      borderRadius: 28,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: t().accent,
+                      boxShadow: t().playMidShadow,
+                    }}
+                  >
+                    <Icon name={isPlaying() ? "pause" : "play"} size={26} color={t().accentInk} />
+                  </View>
+                  <CtrlBtn testID="lyrics-next" icon="next" size={28} label="下一首" onPress={next} />
+                  <CtrlBtn
+                    testID="lyrics-timer"
+                    icon="timer"
+                    size={20}
+                    label="定时关闭"
+                    onPress={() => showToast("示例数据：定时关闭暂未开放")}
+                  />
+                </View>
+
+                <View
+                  style={{
+                    marginTop: 24,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <View
+                    testID="lyrics-like"
+                    role="button"
+                    accessibilityLabel={likedNow() ? "取消喜欢" : "喜欢"}
+                    accessibilityState={{ pressed: likedNow(), disabled: !hasCurrentTrack() }}
+                    disabled={!hasCurrentTrack()}
+                    onPress={onToggleLike}
+                    activeStyle={{ opacity: 0.75 }}
+                    style={{
+                      height: 36,
+                      paddingLeft: 14,
+                      paddingRight: 14,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      borderRadius: 999,
+                      backgroundColor: likedNow() ? t().accentSoft : t().surface,
+                      borderWidth: 1,
+                      borderColor: likedNow() ? t().accentBorderSoft : t().line2,
+                    }}
+                  >
+                    <Icon name={likedNow() ? "heart-fill" : "heart"} size={16} color={likedNow() ? t().accent : t().text2} />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        letterSpacing: 0.24,
+                        lineHeight: 16,
+                        color: likedNow() ? t().accent : t().text2,
+                      }}
+                    >
+                      {likedNow() ? "已喜欢" : "喜欢"}
+                    </Text>
+                  </View>
+                  <View
+                    role="button"
+                    accessibilityLabel="定时关闭"
+                    onPress={() => showToast("示例数据：定时关闭暂未开放")}
+                    activeStyle={{ opacity: 0.75 }}
+                    style={{
+                      height: 36,
+                      paddingLeft: 14,
+                      paddingRight: 14,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      borderRadius: 999,
+                      backgroundColor: t().surface,
+                      borderWidth: 1,
+                      borderColor: t().line2,
+                    }}
+                  >
+                    <Icon name="timer" size={16} color={t().text2} />
+                    <Text style={{ fontSize: 12, letterSpacing: 0.24, lineHeight: 16, color: t().text2 }}>定时</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* 右侧：毛玻璃歌词面板 */}
               <View
-                testID="lyrics-retry"
-                role="button"
-                accessibilityLabel="重试"
-                onPress={() => lyricsRes.refetch()}
-                activeStyle={{ opacity: 0.7 }}
                 style={{
-                  paddingTop: 8,
-                  paddingBottom: 8,
-                  paddingLeft: 20,
-                  paddingRight: 20,
-                  borderRadius: 999,
-                  backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.06)" : "rgba(245, 239, 228, 0.08)",
+                  width: 504,
+                  maxWidth: "46%",
+                  alignSelf: "stretch",
+                  minHeight: 0,
+                  paddingTop: 28,
+                  paddingBottom: 20,
+                  paddingLeft: 34,
+                  paddingRight: 34,
+                  borderRadius: 30,
+                  backgroundColor: t().isLight ? "rgba(255, 255, 255, 0.68)" : "rgba(13, 13, 20, 0.55)",
                   borderWidth: 1,
-                  borderColor: t().line2,
+                  borderColor: t().isLight ? t().line2 : "rgba(245, 239, 228, 0.1)",
+                  backdropFilter: "blur(30px) saturate(1.2)",
+                  boxShadow: t().isLight
+                    ? "0 30px 60px -40px rgba(21, 33, 30, 0.35)"
+                    : "0 44px 90px -44px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(245, 239, 228, 0.07)",
                 }}
               >
-                <Text style={{ fontFamily: FONT_SERIF, fontSize: 13, fontWeight: 700, lineHeight: 18, color: t().text }}>
-                  重试
-                </Text>
+                <View
+                  style={{
+                    flexShrink: 0,
+                    flexDirection: "row",
+                    alignItems: "flex-end",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        letterSpacing: 1.7,
+                        lineHeight: 14,
+                        color: t().accent,
+                      }}
+                    >
+                      LYRICS
+                    </Text>
+                    <Text
+                      style={{
+                        marginTop: 5,
+                        fontFamily: FONT_SERIF,
+                        fontWeight: 700,
+                        fontSize: 23,
+                        letterSpacing: 1.15,
+                        lineHeight: 29,
+                        color: t().text,
+                      }}
+                    >
+                      歌词
+                    </Text>
+                  </View>
+                  <If when={hasTranslation()}>
+                    <View
+                      testID="lyrics-translation"
+                      role="button"
+                      accessibilityLabel={showTranslation() ? "隐藏翻译" : "显示翻译"}
+                      accessibilityState={{ pressed: showTranslation() }}
+                      onPress={() => showTranslation.set(!showTranslation())}
+                      activeStyle={{ opacity: 0.7 }}
+                      style={{
+                        height: 32,
+                        minWidth: 46,
+                        paddingLeft: 12,
+                        paddingRight: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: 999,
+                        backgroundColor: showTranslation() ? t().accentSoft : t().surface,
+                        borderWidth: 1,
+                        borderColor: showTranslation() ? t().accentBorderSoft : t().line2,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: FONT_SERIF,
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          lineHeight: 17,
+                          color: showTranslation() ? t().accent : t().text2,
+                        }}
+                      >
+                        译文
+                      </Text>
+                    </View>
+                  </If>
+                </View>
+
+                <If when={!!lyricsRes.error()}>
+                  <View
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingLeft: 10,
+                      paddingRight: 10,
+                      gap: 8,
+                    }}
+                  >
+                    <Text style={emptyNoteStyle()}>歌词加载失败</Text>
+                    <If when={!!errorDetail()}>
+                      <Text style={{ marginTop: -8, fontSize: 12, lineHeight: 17, color: t().text3, textAlign: "center" }}>
+                        {errorDetail()}
+                      </Text>
+                    </If>
+                    <View
+                      testID="lyrics-retry"
+                      role="button"
+                      accessibilityLabel="重试"
+                      onPress={() => lyricsRes.refetch()}
+                      activeStyle={{ opacity: 0.7 }}
+                      style={{
+                        paddingTop: 8,
+                        paddingBottom: 8,
+                        paddingLeft: 20,
+                        paddingRight: 20,
+                        borderRadius: 999,
+                        backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.06)" : "rgba(245, 239, 228, 0.08)",
+                        borderWidth: 1,
+                        borderColor: t().line2,
+                      }}
+                    >
+                      <Text style={{ fontFamily: FONT_SERIF, fontSize: 13, fontWeight: 700, lineHeight: 18, color: t().text }}>
+                        重试
+                      </Text>
+                    </View>
+                  </View>
+                </If>
+
+                <If when={!lyricsRes.error() && !!stateMessage()}>
+                  <View style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center" }}>
+                    <Text testID="lyrics-state" style={emptyNoteStyle()}>
+                      {stateMessage()}
+                    </Text>
+                  </View>
+                </If>
+
+                <If when={!lyricsRes.error() && !stateMessage()}>
+                  <Scroll
+                    ref={scroller}
+                    scrollbar={false}
+                    onLayout={(e) => boxH.set(e.bounds.size.height)}
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      marginTop: 14,
+                      maskImage: "linear-gradient(180deg, transparent 0%, #000 13%, #000 88%, transparent 100%)",
+                    }}
+                    contentStyle={{
+                      alignItems: "flex-start",
+                      gap: 15,
+                      paddingLeft: 22,
+                      paddingRight: 4,
+                    }}
+                  >
+                    <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
+                    <Each of={lines()} key="index">
+                      {(line, i) => {
+                        const state = (): LineState => {
+                          const active = activeIndex();
+                          const k = i();
+                          if (k < active) return "past";
+                          if (k === active) return "active";
+                          return "next";
+                        };
+                        return (
+                          <View
+                            testID={`lyric-line-${i()}`}
+                            role="button"
+                            accessibilityLabel={line().text}
+                            accessibilityState={{ selected: state() === "active" }}
+                            onPress={() => repeatSeek(i())}
+                            onLayout={(e) => {
+                              const b = e.bounds;
+                              layouts.set({ ...layouts(), [i()]: { y: b.origin.y, height: b.size.height } });
+                            }}
+                            activeStyle={{ opacity: 0.8 }}
+                            style={lineRowStyle(state(), true)}
+                          >
+                            <Text style={lineTextStyle(state(), true)}>{line().text}</Text>
+                            <If when={showTranslation() && !!line().translation}>
+                              <Text style={translationStyle(true)}>{line().translation}</Text>
+                            </If>
+                            <If when={state() === "active"}>
+                              <View
+                                style={{
+                                  position: "absolute",
+                                  left: -22,
+                                  top: 5,
+                                  width: 4,
+                                  height: 30,
+                                  borderRadius: 99,
+                                  backgroundColor: t().accent,
+                                  boxShadow: t().isLight
+                                    ? "0 0 12px rgba(184, 60, 11, 0.45)"
+                                    : "0 0 16px rgba(255, 107, 61, 0.9)",
+                                  pointerEvents: "none",
+                                }}
+                              />
+                            </If>
+                          </View>
+                        );
+                      }}
+                    </Each>
+                    <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
+                  </Scroll>
+                </If>
+
+                <View
+                  style={{
+                    flexShrink: 0,
+                    marginTop: 14,
+                    paddingTop: 14,
+                    borderTopWidth: 1,
+                    borderTopColor: t().line,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <Text
+                    style={{
+                      numberOfLines: 1,
+                      flexShrink: 1,
+                      fontSize: 11.5,
+                      letterSpacing: 0.57,
+                      lineHeight: 16,
+                      color: t().text3,
+                    }}
+                  >
+                    {hasCurrentTrack() ? `${currentTrack().artist} · ${currentTrack().album}` : "SHIYIN"}
+                  </Text>
+                  <Text
+                    style={{
+                      numberOfLines: 1,
+                      flexShrink: 0,
+                      fontSize: 11.5,
+                      letterSpacing: 0.57,
+                      lineHeight: 16,
+                      color: t().text3,
+                    }}
+                  >
+                    点击任意一句跳转到该句
+                  </Text>
+                </View>
               </View>
             </View>
-          </If>
+          </View>
+        </If>
 
-          <If when={!lyricsRes.error() && !!stateMessage()}>
+        {/* ---------- 手机端歌词 ---------- */}
+        <If when={!isDesktop()}>
+          <View style={{ flex: 1, minHeight: 0 }}>
             <View
               style={{
-                flex: 1,
-                minHeight: 0,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingLeft: 18,
-                paddingRight: 18,
-              }}
-            >
-              <Text testID="lyrics-state" style={emptyNoteStyle()}>
-                {stateMessage()}
-              </Text>
-            </View>
-          </If>
-
-          <If when={!lyricsRes.error() && !stateMessage()}>
-            <Scroll
-              ref={scroller}
-              scrollbar={false}
-              onLayout={(e) => boxH.set(e.bounds.size.height)}
-              style={{
-                flex: 1,
-                minHeight: 0,
-                marginTop: 6,
-                maskImage: "linear-gradient(180deg, transparent 0%, #000 14%, #000 87%, transparent 100%)",
-              }}
-              contentStyle={{
-                alignItems: "center",
-                gap: 13,
-                paddingLeft: 18,
-                paddingRight: 18,
-              }}
-            >
-              <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
-              <Each of={lines()} key="index">
-                {(line, i) => {
-                  const state = (): LineState => {
-                    const active = activeIndex();
-                    const k = i();
-                    if (k < active) return "past";
-                    if (k === active) return "active";
-                    return "next";
-                  };
-                  return (
-                    <View
-                      testID={`lyric-line-${i()}`}
-                      role="button"
-                      accessibilityLabel={line().text}
-                      accessibilityState={{ selected: state() === "active" }}
-                      onPress={() => repeatSeek(i())}
-                      onLayout={(e) => {
-                        const b = e.bounds;
-                        layouts.set({ ...layouts(), [i()]: { y: b.origin.y, height: b.size.height } });
-                      }}
-                      activeStyle={{ opacity: 0.8 }}
-                      style={lineRowStyle(state())}
-                    >
-                      <Text style={lineTextStyle(state())}>{line().text}</Text>
-                      <If when={showTranslation() && !!line().translation}>
-                        <Text style={translationStyle()}>{line().translation}</Text>
-                      </If>
-                      <If when={state() === "active"}>
-                        <View
-                          style={{
-                            position: "absolute",
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            alignItems: "center",
-                            pointerEvents: "none",
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: 22,
-                              height: 3,
-                              borderRadius: 99,
-                              backgroundColor: t().accent,
-                              boxShadow: t().isLight
-                                ? "0 0 12px rgba(184, 60, 11, 0.45)"
-                                : "0 0 14px rgba(255, 107, 61, 0.9)",
-                            }}
-                          />
-                        </View>
-                      </If>
-                    </View>
-                  );
-                }}
-              </Each>
-              <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
-            </Scroll>
-          </If>
-
-          <View
-            style={{
-              flexShrink: 0,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingBottom: Math.max(safeArea().bottom, 14),
-            }}
-          >
-            <WaveBar
-              testID="lyrics-wave"
-              progress={progress()}
-              bars={60}
-              seed={6}
-              slim
-              label="播放进度"
-              onSeek={seekRatio}
-              style={{ paddingLeft: 6, paddingRight: 6 }}
-            />
-            <View
-              style={{
-                marginTop: 8,
-                paddingLeft: 4,
-                paddingRight: 4,
+                height: 46,
+                paddingLeft: 12,
+                paddingRight: 12,
+                flexShrink: 0,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
               }}
             >
-              <CtrlBtn
-                testID="lyrics-shuffle"
-                icon="shuffle"
-                size={18}
-                label="随机播放"
-                active={shuffle()}
-                sm
-                onPress={toggleShuffle}
-              />
-              <CtrlBtn testID="lyrics-prev" icon="prev" size={26} label="上一首" onPress={prev} />
-              <View
-                testID="lyrics-play"
-                role="button"
-                accessibilityLabel={isPlaying() ? "暂停" : "播放"}
-                accessibilityState={{ pressed: isPlaying() }}
-                onPress={togglePlay}
-                activeStyle={{ opacity: 0.9, scale: 0.95 }}
-                style={{
-                  width: 56,
-                  height: 56,
-                  flexShrink: 0,
-                  borderRadius: 28,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: t().accent,
-                  boxShadow: t().playMidShadow,
-                }}
-              >
-                <Icon name={isPlaying() ? "pause" : "play"} size={22} color={t().accentInk} />
+              <IconButton testID="lyrics-close" icon="chev-down" label="收起歌词" iconSize={24} onPress={closeLyrics} />
+              <View style={{ flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 8, alignItems: "center" }}>
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: 2.2,
+                    lineHeight: 14,
+                    color: t().text3,
+                  }}
+                >
+                  歌词 · LYRICS
+                </Text>
+                <Text
+                  style={{ numberOfLines: 1,
+                    marginTop: 3,
+                    fontSize: 12,
+                    letterSpacing: 0.36,
+                    lineHeight: 16,
+                    color: t().text2,
+                  }}
+                >
+                  {currentTrack().title}
+                </Text>
               </View>
-              <CtrlBtn testID="lyrics-next" icon="next" size={26} label="下一首" onPress={next} />
-              <CtrlBtn
-                testID="lyrics-timer"
-                icon="timer"
-                size={18}
-                label="定时关闭"
-                sm
-                onPress={() => showToast("示例数据：定时关闭暂未开放")}
+              <IconButton
+                testID="lyrics-share"
+                icon="share"
+                label="分享"
+                iconSize={21}
+                onPress={() => showToast("分享文案已复制（示例）")}
               />
             </View>
+
+            <View style={chipStyle()}>
+              <Cover coverArt={currentTrack().coverArt} art="night" size={46} radius={13} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{ numberOfLines: 1,
+                    fontFamily: FONT_SERIF,
+                    fontWeight: 700,
+                    fontSize: 15,
+                    letterSpacing: 0.6,
+                    lineHeight: 20,
+                    color: t().text,
+                  }}
+                >
+                  {currentTrack().title}
+                </Text>
+                <Text
+                  style={{ numberOfLines: 1,
+                    marginTop: 2,
+                    fontSize: 11.5,
+                    lineHeight: 15,
+                    color: t().text3,
+                  }}
+                >
+                  {`${currentTrack().artist} · ${currentTrack().album}`}
+                </Text>
+              </View>
+              <If when={hasTranslation()}>
+                <View
+                  testID="lyrics-translation"
+                  role="button"
+                  accessibilityLabel={showTranslation() ? "隐藏翻译" : "显示翻译"}
+                  accessibilityState={{ pressed: showTranslation() }}
+                  onPress={() => showTranslation.set(!showTranslation())}
+                  activeStyle={{ opacity: 0.6 }}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    flexShrink: 0,
+                    borderRadius: 17,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.05)" : "rgba(245, 239, 228, 0.06)",
+                    borderWidth: 1,
+                    borderColor: t().line2,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: FONT_SERIF,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      lineHeight: 17,
+                      color: showTranslation() ? t().text : t().text3,
+                    }}
+                  >
+                    译
+                  </Text>
+                </View>
+              </If>
+            </View>
+
+            <If when={!!lyricsRes.error()}>
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingLeft: 18,
+                  paddingRight: 18,
+                  gap: 8,
+                }}
+              >
+                <Text style={emptyNoteStyle()}>歌词加载失败</Text>
+                <If when={!!errorDetail()}>
+                  <Text style={{ marginTop: -8, fontSize: 12, lineHeight: 17, color: t().text3, textAlign: "center" }}>
+                    {errorDetail()}
+                  </Text>
+                </If>
+                <View
+                  testID="lyrics-retry"
+                  role="button"
+                  accessibilityLabel="重试"
+                  onPress={() => lyricsRes.refetch()}
+                  activeStyle={{ opacity: 0.7 }}
+                  style={{
+                    paddingTop: 8,
+                    paddingBottom: 8,
+                    paddingLeft: 20,
+                    paddingRight: 20,
+                    borderRadius: 999,
+                    backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.06)" : "rgba(245, 239, 228, 0.08)",
+                    borderWidth: 1,
+                    borderColor: t().line2,
+                  }}
+                >
+                  <Text style={{ fontFamily: FONT_SERIF, fontSize: 13, fontWeight: 700, lineHeight: 18, color: t().text }}>
+                    重试
+                  </Text>
+                </View>
+              </View>
+            </If>
+
+            <If when={!lyricsRes.error() && !!stateMessage()}>
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingLeft: 18,
+                  paddingRight: 18,
+                }}
+              >
+                <Text testID="lyrics-state" style={emptyNoteStyle()}>
+                  {stateMessage()}
+                </Text>
+              </View>
+            </If>
+
+            <If when={!lyricsRes.error() && !stateMessage()}>
+              <Scroll
+                ref={scroller}
+                scrollbar={false}
+                onLayout={(e) => boxH.set(e.bounds.size.height)}
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  marginTop: 6,
+                  maskImage: "linear-gradient(180deg, transparent 0%, #000 14%, #000 87%, transparent 100%)",
+                }}
+                contentStyle={{
+                  alignItems: "center",
+                  gap: 13,
+                  paddingLeft: 18,
+                  paddingRight: 18,
+                }}
+              >
+                <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
+                <Each of={lines()} key="index">
+                  {(line, i) => {
+                    const state = (): LineState => {
+                      const active = activeIndex();
+                      const k = i();
+                      if (k < active) return "past";
+                      if (k === active) return "active";
+                      return "next";
+                    };
+                    return (
+                      <View
+                        testID={`lyric-line-${i()}`}
+                        role="button"
+                        accessibilityLabel={line().text}
+                        accessibilityState={{ selected: state() === "active" }}
+                        onPress={() => repeatSeek(i())}
+                        onLayout={(e) => {
+                          const b = e.bounds;
+                          layouts.set({ ...layouts(), [i()]: { y: b.origin.y, height: b.size.height } });
+                        }}
+                        activeStyle={{ opacity: 0.8 }}
+                        style={lineRowStyle(state(), false)}
+                      >
+                        <Text style={lineTextStyle(state(), false)}>{line().text}</Text>
+                        <If when={showTranslation() && !!line().translation}>
+                          <Text style={translationStyle(false)}>{line().translation}</Text>
+                        </If>
+                        <If when={state() === "active"}>
+                          <View
+                            style={{
+                              position: "absolute",
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              alignItems: "center",
+                              pointerEvents: "none",
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 22,
+                                height: 3,
+                                borderRadius: 99,
+                                backgroundColor: t().accent,
+                                boxShadow: t().isLight
+                                  ? "0 0 12px rgba(184, 60, 11, 0.45)"
+                                  : "0 0 14px rgba(255, 107, 61, 0.9)",
+                              }}
+                            />
+                          </View>
+                        </If>
+                      </View>
+                    );
+                  }}
+                </Each>
+                <View style={{ width: 1, height: spacerHeight(), flexShrink: 0 }} />
+              </Scroll>
+            </If>
+
+            <View
+              style={{
+                flexShrink: 0,
+                paddingLeft: 24,
+                paddingRight: 24,
+                paddingBottom: Math.max(safeArea().bottom, 14),
+              }}
+            >
+              <WaveBar
+                testID="lyrics-wave"
+                progress={progress()}
+                bars={60}
+                seed={6}
+                slim
+                label="播放进度"
+                onSeek={seekRatio}
+                style={{ paddingLeft: 6, paddingRight: 6 }}
+              />
+              <View
+                style={{
+                  marginTop: 8,
+                  paddingLeft: 4,
+                  paddingRight: 4,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <CtrlBtn
+                  testID="lyrics-shuffle"
+                  icon="shuffle"
+                  size={18}
+                  label="随机播放"
+                  active={shuffle()}
+                  sm
+                  onPress={toggleShuffle}
+                />
+                <CtrlBtn testID="lyrics-prev" icon="prev" size={26} label="上一首" onPress={prev} />
+                <View
+                  testID="lyrics-play"
+                  role="button"
+                  accessibilityLabel={isPlaying() ? "暂停" : "播放"}
+                  accessibilityState={{ pressed: isPlaying() }}
+                  onPress={togglePlay}
+                  activeStyle={{ opacity: 0.9, scale: 0.95 }}
+                  style={{
+                    width: 56,
+                    height: 56,
+                    flexShrink: 0,
+                    borderRadius: 28,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: t().accent,
+                    boxShadow: t().playMidShadow,
+                  }}
+                >
+                  <Icon name={isPlaying() ? "pause" : "play"} size={22} color={t().accentInk} />
+                </View>
+                <CtrlBtn testID="lyrics-next" icon="next" size={26} label="下一首" onPress={next} />
+                <CtrlBtn
+                  testID="lyrics-timer"
+                  icon="timer"
+                  size={18}
+                  label="定时关闭"
+                  sm
+                  onPress={() => showToast("示例数据：定时关闭暂未开放")}
+                />
+              </View>
+            </View>
           </View>
-        </View>
+        </If>
       </View>
     </NavPage>
   );

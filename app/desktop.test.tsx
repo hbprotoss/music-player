@@ -1,0 +1,294 @@
+import { expect, open, test, type App } from "nsh/test";
+import { TOKEN, fakeServer, type FakeServer } from "./testFixtures";
+
+const CLOCK_TIME = new Date("2026-12-29T09:00:00Z");
+
+interface TreeNode {
+  testID?: string | null;
+  frame: { x: number; y: number; width: number; height: number };
+  hidden: boolean;
+  children: TreeNode[];
+}
+
+function findNode(nodes: TreeNode[], testID: string): TreeNode | undefined {
+  for (const node of nodes) {
+    if (node.testID === testID) return node;
+    const inner = findNode(node.children, testID);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
+function nodeOf(app: App, testID: string): TreeNode | undefined {
+  return findNode(app.layoutTree() as TreeNode[], testID);
+}
+
+/** 以桌面窗口（1280 × 900，macOS 平台）打开已登录的应用 */
+async function openDesktop(options: { storage?: Record<string, string> | null } = {}): Promise<{
+  app: App;
+  server: FakeServer;
+}> {
+  const server = fakeServer();
+  const app = await open("./App.tsx", {
+    clock: { time: CLOCK_TIME },
+    storage: options.storage === undefined ? { "shiyin-token": TOKEN } : options.storage,
+    network: server.routes,
+    width: 1280,
+    height: 900,
+    platform: "macos",
+  });
+  return { app, server };
+}
+
+async function startPlayingT1(app: App): Promise<void> {
+  await app.waitFor("id:side-nav-library");
+  await app.press("id:side-nav-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:dp-open");
+}
+
+/* ==========================================================================
+   桌面外壳：侧栏 + 底部播放条 + 1024px 断点响应
+   ========================================================================== */
+test("desktop shell: sidebar and player bar layout, responsive switch at the 1024px breakpoint", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  await app.waitFor("id:mood-foryou");
+
+  // 侧栏 252px 宽、铺满窗口高；底部播放条高 88px，位于内容区下方
+  const sidebar = nodeOf(app, "desktop-sidebar");
+  expect(sidebar?.frame.width).toBe(252);
+  expect(sidebar?.frame.height).toBe(900);
+  const bar = nodeOf(app, "desktop-player");
+  expect(bar?.frame.width).toBe(1028);
+  expect(bar?.frame.height).toBe(88);
+  expect(bar?.frame.y).toBe(812);
+  // 桌面端不显示手机底部页签栏
+  expect(app.shows("id:tab-home")).toBe(false);
+
+  // 侧栏歌单列表来自曲库
+  await app.waitFor("id:side-playlist-pl1");
+  expect(app.texts("id:side-playlist-pl1").join("")).toContain("深夜电台 Vol.12");
+
+  // 缩到手机宽度：切回手机底栏布局
+  await app.setViewport(390, 844);
+  await app.waitFor("id:tab-home");
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  expect(app.shows("id:desktop-player")).toBe(false);
+
+  // 回到桌面宽度：恢复侧栏与播放条
+  await app.setViewport(1280, 900);
+  await app.waitFor("id:side-nav-home");
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  expect(app.shows("id:desktop-player")).toBe(true);
+});
+
+/* ==========================================================================
+   首页：编辑精选 + 正在流行 + 搜索入口
+   ========================================================================== */
+test("desktop home: editor's pick plays an album, trending opens an album, search pill opens search", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:mood-foryou");
+
+  // 编辑精选大卡：当前心情的第一张专辑
+  await app.waitFor("id:hero-card");
+  expect(app.texts("id:hero-card").join("")).toContain("夜色温柔");
+  expect(app.texts("id:hero-card").join("")).toContain("本周编辑精选");
+
+  // 立即播放：加载专辑并开始播放，底部播放条显示当前曲目
+  await app.press("id:hero-play");
+  await app.waitFor("id:dp-open");
+  await app.waitUntil(() => app.audio().some((c) => c.command === "open" && c.src.includes("/t1/audio")));
+  expect(app.texts("id:desktop-player").join("")).toContain("夜行列车");
+
+  // 正在流行：点击打开专辑详情
+  await app.waitFor("id:trend-al2");
+  await app.press("id:trend-al2");
+  await app.waitFor("text:海边的房间");
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  await app.press("id:collection-back");
+  await app.waitFor("id:hero-card");
+
+  // 首页搜索框：进入搜索页并聚焦输入框
+  await app.press("id:home-search");
+  await app.waitFor("id:search-input");
+  expect(app.shows("id:search-cancel")).toBe(false);
+  await app.type("id:search-input", "夜");
+  await app.submit("id:search-input");
+  await app.waitFor("id:track-t1");
+});
+
+/* ==========================================================================
+   侧栏：导航、歌单、资料与主题切换
+   ========================================================================== */
+test("desktop sidebar: navigation, playlist, profile and theme toggle", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  expect(app.texts("id:desktop-sidebar").join("")).toContain("阿林");
+
+  // 主导航
+  await app.press("id:side-nav-library");
+  await app.waitFor("id:lib-tab-all");
+  expect(app.accessibility("id:side-nav-library")?.selected).toBe(true);
+  expect(app.accessibility("id:side-nav-home")?.selected).toBe(false);
+
+  // 桌面端专辑网格为四列：每张专辑卡片宽度约为内容区四分之一
+  await app.press("id:lib-tab-albums");
+  await app.waitFor("id:album-al1");
+  const card = nodeOf(app, "album-al1");
+  expect(card !== undefined && card.frame.width > 180 && card.frame.width < 260).toBe(true);
+
+  // 侧栏歌单打开详情
+  await app.waitFor("id:side-playlist-pl1");
+  await app.press("id:side-playlist-pl1");
+  await app.waitFor("text:给失眠的人");
+  await app.press("id:collection-back");
+  await app.waitFor("id:lib-tab-all");
+
+  // 资料页
+  await app.press("id:side-profile");
+  await app.waitFor("id:profile-username");
+  await app.press("id:profile-back");
+  await app.waitFor("id:lib-tab-all");
+
+  // 主题切换：标签在「切换到浅色主题 / 切换到深色主题」之间翻转
+  const themeLabel = (): string | null | undefined => app.accessibility("id:side-theme")?.label;
+  const themeBefore = themeLabel();
+  expect(themeBefore === "切换到浅色主题" || themeBefore === "切换到深色主题").toBe(true);
+  await app.press("id:side-theme");
+  await app.waitUntil(() => themeLabel() !== themeBefore);
+  expect(themeLabel() === "切换到浅色主题" || themeLabel() === "切换到深色主题").toBe(true);
+});
+
+/* ==========================================================================
+   底部播放条：控制、喜欢、音量、队列右侧抽屉与沉浸式正在播放
+   ========================================================================== */
+test("desktop player bar: controls, like, volume, queue drawer and immersive now playing", async () => {
+  const { app } = await openDesktop();
+  await startPlayingT1(app);
+  expect(app.texts("id:dp-info").join("")).toContain("夜行列车");
+  expect(app.accessibility("id:dp-play")?.label).toBe("暂停");
+
+  // 播放 / 暂停
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "播放");
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "暂停");
+
+  // 喜欢
+  expect(app.accessibility("id:dp-like")?.pressed).toBe("false");
+  await app.press("id:dp-like");
+  await app.waitUntil(() => app.accessibility("id:dp-like")?.pressed === "true");
+
+  // 音量滑块：点击 25% 处
+  const volume = nodeOf(app, "dp-volume");
+  expect(volume !== undefined).toBe(true);
+  await app.press("id:dp-volume", { position: { x: 24, y: 7 } });
+  await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "25%");
+
+  // 队列：桌面端为右侧抽屉（宽 404，贴右满高）
+  await app.press("id:dp-queue");
+  await app.waitFor("id:queue-sheet");
+  const sheet = nodeOf(app, "queue-sheet");
+  expect(sheet?.frame.width).toBe(404);
+  expect(sheet?.frame.height).toBe(900);
+  expect(sheet?.frame.x).toBe(876);
+  await app.press("id:queue-close");
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+
+  // 打开正在播放：沉浸全幅，侧栏与播放条让出整窗
+  await app.press("id:dp-open");
+  await app.waitFor("id:np-play");
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  expect(app.shows("id:desktop-player")).toBe(false);
+  expect(nodeOf(app, "np-play")?.frame.width).toBeGreaterThan(0);
+
+  // 正在播放页内打开队列，同样是右侧抽屉
+  await app.press("id:np-queue");
+  await app.waitFor("id:queue-sheet");
+  await app.press("id:queue-close");
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+
+  // 收起正在播放：回到音乐库，侧栏与播放条恢复
+  await app.press("id:np-close");
+  await app.waitFor("id:lib-tab-all");
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  expect(app.shows("id:desktop-player")).toBe(true);
+});
+
+/* ==========================================================================
+   桌面端沉浸歌词：左侧播放区 + 右侧毛玻璃歌词面板
+   ========================================================================== */
+test("desktop lyrics: immersive two-column page, translation toggle and tap-to-seek", async () => {
+  const { app } = await openDesktop();
+  await startPlayingT1(app);
+  await app.press("id:dp-lyrics");
+  await app.waitFor("id:lyrics-translation");
+  await app.waitFor("id:lyric-line-0");
+
+  // 沉浸全幅
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  expect(app.shows("id:desktop-player")).toBe(false);
+  expect(app.shows("text:夜色漫过站台")).toBe(true);
+  expect(app.shows("text:Night spills over the platform")).toBe(true);
+  // 左侧播放控制与工具
+  expect(app.shows("id:lyrics-like")).toBe(true);
+  expect(app.accessibility("id:lyrics-play")?.label).toBe("暂停");
+  // 当前句高亮
+  expect(app.accessibility("id:lyric-line-0")?.selected).toBe(true);
+  expect(app.accessibility("id:lyric-line-1")?.selected).toBe(false);
+
+  // 译文开关
+  expect(app.accessibility("id:lyrics-translation")?.pressed).toBe("true");
+  await app.press("id:lyrics-translation");
+  expect(app.shows("text:Night spills over the platform")).toBe(false);
+  expect(app.accessibility("id:lyrics-translation")?.pressed).toBe("false");
+  await app.press("id:lyrics-translation");
+  expect(app.shows("text:Night spills over the platform")).toBe(true);
+
+  // 点击第三句 → 跳到 10s 并高亮
+  await app.press("id:lyric-line-2");
+  await app.waitUntil(() => app.accessibility("id:lyric-line-2")?.selected === true);
+  expect(app.accessibility("id:lyric-line-0")?.selected).toBe(false);
+  const seek = app.audio().filter((c) => c.command === "seek");
+  expect(seek[seek.length - 1]?.position).toBe(10);
+
+  // 返回按钮：回到正在播放（全幅），再收起回音乐库
+  await app.press("id:lyrics-close");
+  await app.waitFor("id:np-play");
+  await app.press("id:np-close");
+  await app.waitFor("id:lib-tab-all");
+});
+
+/* ==========================================================================
+   搜索快捷键：Mod + K
+   ========================================================================== */
+test("desktop search shortcut: mod+k opens the search page from home", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:mood-foryou");
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:search-input");
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  await app.type("id:search-input", "潮汐");
+  await app.submit("id:search-input");
+  await app.waitFor("id:track-t2");
+});
+
+/* ==========================================================================
+   桌面端登录页：独立全幅（无侧栏与播放条），登录后进入桌面外壳
+   ========================================================================== */
+test("desktop login: standalone full-window page, then the desktop shell after sign-in", async () => {
+  const { app } = await openDesktop({ storage: null });
+  await app.waitFor("id:login-submit");
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  expect(app.shows("id:desktop-player")).toBe(false);
+
+  await app.type("id:login-username", "lin");
+  await app.type("id:login-password", "secret");
+  await app.press("id:login-remember");
+  await app.press("id:login-submit");
+  await app.waitFor("id:side-nav-home");
+  expect(app.shows("id:desktop-sidebar")).toBe(true);
+  expect(app.shows("id:desktop-player")).toBe(true);
+});

@@ -51,6 +51,8 @@ export interface Palette {
   glow: string;
   surface: string;
   surfaceStrong: string;
+  /** 桌面端悬停态底色（列表行 / 侧栏项 / 图标按钮） */
+  hover: string;
   cardGrad: string;
   chipBg: string;
   miniBg: string;
@@ -121,6 +123,7 @@ const DARK: Palette = {
     "radial-gradient(circle at top left, rgba(255, 107, 61, 0.11), transparent 70%), radial-gradient(circle at top right, rgba(124, 92, 252, 0.09), transparent 70%)",
   surface: "rgba(245, 239, 228, 0.06)",
   surfaceStrong: "rgba(245, 239, 228, 0.07)",
+  hover: "rgba(245, 239, 228, 0.05)",
   cardGrad: "linear-gradient(150deg, rgba(245, 239, 228, 0.08), rgba(245, 239, 228, 0.035))",
   chipBg: "#131318",
   miniBg: "rgba(25, 25, 32, 0.84)",
@@ -201,6 +204,7 @@ const LIGHT: Palette = {
     "radial-gradient(circle at top left, rgba(255, 146, 96, 0.26), transparent 70%), radial-gradient(circle at top right, rgba(76, 152, 142, 0.16), transparent 70%)",
   surface: "rgba(21, 33, 30, 0.045)",
   surfaceStrong: "rgba(21, 33, 30, 0.05)",
+  hover: "rgba(21, 33, 30, 0.045)",
   cardGrad: "linear-gradient(150deg, #FFFFFF, rgba(255, 255, 255, 0.74))",
   chipBg: "rgba(255, 255, 255, 0.8)",
   miniBg: "rgba(255, 255, 255, 0.9)",

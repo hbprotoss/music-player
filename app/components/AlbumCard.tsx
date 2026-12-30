@@ -2,6 +2,7 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import type { Album } from "../api/types";
 import { openAlbum } from "../nav";
+import { isDesktop } from "../state/layout";
 import { FONT_SERIF, t } from "../theme";
 import { Cover } from "./Cover";
 import { Highlight } from "./Highlight";
@@ -20,15 +21,21 @@ export function AlbumCard(props: { album: Album; query?: string; testID?: string
       activeStyle={{ opacity: 0.85 }}
       style={{ flexDirection: "column", minWidth: 0 }}
     >
-      <Cover coverArt={props.album.coverArt} art="night" fluid style={{ boxShadow: t().cardShadow }} />
+      <Cover
+        coverArt={props.album.coverArt}
+        art="night"
+        fluid
+        radius={isDesktop() ? 22 : 20}
+        style={{ boxShadow: t().cardShadow }}
+      />
       <Text
         style={{ numberOfLines: 1,
-          marginTop: 10,
+          marginTop: isDesktop() ? 11 : 10,
           fontFamily: FONT_SERIF,
-          fontSize: 15.5,
+          fontSize: isDesktop() ? 16 : 15.5,
           fontWeight: 600,
           letterSpacing: 0.31,
-          lineHeight: 21,
+          lineHeight: isDesktop() ? 22 : 21,
           color: t().text,
         }}
       >
@@ -37,7 +44,7 @@ export function AlbumCard(props: { album: Album; query?: string; testID?: string
       <Text
         style={{ numberOfLines: 1,
           marginTop: 3,
-          fontSize: 12,
+          fontSize: isDesktop() ? 12.5 : 12,
           letterSpacing: 0.12,
           lineHeight: 16,
           color: t().text3,
@@ -52,17 +59,17 @@ export function AlbumCard(props: { album: Album; query?: string; testID?: string
   );
 }
 
-/** 两列专辑网格 */
+/** 专辑网格：手机两列，桌面端四列 */
 export function AlbumGrid(props: { children?: JSX.Element; style?: StyleProp<ViewStyle> }) {
   return (
     <View
       style={[
         {
           display: "grid",
-          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          columnGap: 14,
-          rowGap: 16,
-          marginTop: 12,
+          gridTemplateColumns: isDesktop() ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))",
+          columnGap: isDesktop() ? 18 : 14,
+          rowGap: isDesktop() ? 20 : 16,
+          marginTop: isDesktop() ? 14 : 12,
         },
         props.style,
       ]}

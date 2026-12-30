@@ -3,6 +3,7 @@
    ========================================================================== */
 import type { JSX, StyleProp, TextStyle, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
+import { isDesktop } from "../state/layout";
 import { EASE, FONT_SERIF, t } from "../theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -183,16 +184,18 @@ export function PrimaryButton(props: {
 
 /* ---------- 区块标题 ---------- */
 export function SectionTitle(props: { title: string; en?: string; small?: boolean }) {
+  const titleSize = (): number => (props.small ? 16 : isDesktop() ? 21 : 19);
+  const enSize = (): number => (props.small ? 13.5 : isDesktop() ? 16 : 15);
   return (
     <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexShrink: 1 }}>
       <Text
         style={{ numberOfLines: 1,
           fontFamily: FONT_SERIF,
           fontWeight: 700,
-          fontSize: props.small ? 16 : 19,
+          fontSize: titleSize(),
           letterSpacing: props.small ? 0.48 : 0.57,
           color: t().text,
-          lineHeight: props.small ? 22 : 26,
+          lineHeight: Math.round(titleSize() * 1.37),
           flexShrink: 1,
         }}
       >
@@ -204,10 +207,10 @@ export function SectionTitle(props: { title: string; en?: string; small?: boolea
             fontFamily: FONT_SERIF,
             fontStyle: "italic",
             fontWeight: 400,
-            fontSize: props.small ? 13.5 : 15,
+            fontSize: enSize(),
             letterSpacing: 0.15,
             color: t().text3,
-            lineHeight: props.small ? 19 : 21,
+            lineHeight: Math.round(enSize() * 1.4),
           }}
         >
           {props.en}
