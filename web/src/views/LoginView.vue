@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
-import { login } from '@/stores/auth'
+import { authState, login, logout } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,11 +26,16 @@ async function onSubmit(): Promise<void> {
   loading.value = true
   try {
     await login(username.value, password.value, remember.value)
+    if (authState.user?.role !== 'admin') {
+      await logout().catch(() => {})
+      error.value = '仅管理员账号可以登录管理后台'
+      return
+    }
     const target = redirectTarget()
     if (target) {
       await router.replace(target)
     } else {
-      await router.replace({ name: 'home' })
+      await router.replace({ name: 'admin-users' })
     }
   } catch (err) {
     if (err instanceof ApiError) {
@@ -55,14 +60,14 @@ async function onSubmit(): Promise<void> {
         </span>
         <h1>拾音</h1>
         <p class="auth-en">S H I Y I N</p>
-        <p class="auth-slogan">把喜欢的声音，捡回来。</p>
+        <p class="auth-slogan">账号管理控制台</p>
       </header>
 
       <form class="auth-card" @submit.prevent="onSubmit">
         <div class="auth-head">
-          <p class="eyebrow accent">WELCOME BACK</p>
-          <h2>登录</h2>
-          <p class="auth-sub">使用你的拾音账号继续收听。</p>
+          <p class="eyebrow accent">ADMIN CONSOLE</p>
+          <h2>管理员登录</h2>
+          <p class="auth-sub">使用拾音管理员账号登录账号管理后台。</p>
         </div>
 
         <label class="auth-field">
@@ -105,7 +110,7 @@ async function onSubmit(): Promise<void> {
         </button>
       </form>
 
-      <p class="auth-foot">SHIYIN · 本地优先的音乐播放器</p>
+      <p class="auth-foot">SHIYIN · 账号管理后台</p>
     </div>
   </div>
 </template>

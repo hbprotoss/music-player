@@ -3,15 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>拾音 SHIYIN · 把喜欢的声音，捡回来</title>
-<meta name="description" content="拾音 SHIYIN 是一款移动端优先的音乐播放器，把喜欢的声音，捡回来。">
+<title>拾音 SHIYIN · 账号管理后台</title>
+<meta name="description" content="拾音 SHIYIN 账号管理后台：创建家庭成员账号、重置密码、启用或停用账号并绑定 Navidrome。">
 <meta name="theme-color" content="#0C0C10" id="themeColor">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="拾音">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>
 /* 首屏绘制前确定主题：本地存储优先；否则跟随系统 prefers-color-scheme；?theme= 仅供预览覆盖 */
 (function () {
@@ -26,21 +21,13 @@
   document.documentElement.dataset.theme = t;
   var meta = document.getElementById('themeColor');
   if (meta) meta.setAttribute('content', t === 'light' ? '#F2F5F3' : '#0C0C10');
-  /* iOS 主屏幕独立应用（display-mode: standalone 在部分 iOS 版本不匹配，以 navigator.standalone 为准） */
-  try {
-    if (navigator.standalone === true ||
-        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
-          window.matchMedia('(display-mode: fullscreen)').matches))) {
-      document.documentElement.classList.add('is-standalone-app');
-    }
-  } catch (err) { /* 忽略 */ }
 })();
 </script>
 </head>
 <body>
 
 <!-- ============================================================
-     SVG SPRITE · 图标 / 品牌标 / 专辑封面（与设计稿共用）
+     SVG SPRITE · 品牌标与图标（与设计稿共用）
      ============================================================ -->
 <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
   <!-- 品牌标：四根声波柱 -->
@@ -51,209 +38,12 @@
     <rect x="28.5" y="16.5" width="4" height="7" rx="2" fill="currentColor"/>
   </symbol>
 
-  <!-- 状态栏图标组 -->
-  <symbol id="sb-status" viewBox="0 0 72 14">
-    <rect x="0" y="9" width="2.8" height="5" rx="1" fill="currentColor"/>
-    <rect x="4" y="6.6" width="2.8" height="7.4" rx="1" fill="currentColor"/>
-    <rect x="8" y="4.2" width="2.8" height="9.8" rx="1" fill="currentColor"/>
-    <rect x="12" y="1.6" width="2.8" height="12.4" rx="1" fill="currentColor"/>
-    <path d="M22.8 6.4a12.6 12.6 0 0 1 18.4 0M25.8 9a8.4 8.4 0 0 1 12.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    <circle cx="32" cy="11.6" r="1.7" fill="currentColor"/>
-    <rect x="47" y="1.3" width="22" height="11.6" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".45"/>
-    <rect x="49" y="3.3" width="15.5" height="7.6" rx="1.8" fill="currentColor"/>
-    <rect x="70.3" y="4.9" width="1.8" height="4.4" rx=".9" fill="currentColor" opacity=".45"/>
-  </symbol>
-
   <!-- 线性图标 24×24 -->
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.4 12 4l8 6.4V19a1.6 1.6 0 0 1-1.6 1.6h-3.9v-5.7H9.5v5.7H5.6A1.6 1.6 0 0 1 4 19z"/></symbol>
-  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.4"/><path d="M6.3 9.3a6.2 6.2 0 0 1 3.1-3"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="m16 16 4.4 4.4"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.86l10.8-6.4a1 1 0 0 0 0-1.72L9.52 4.74A1 1 0 0 0 8 5.6z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.6" y="4.8" width="3.9" height="14.4" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.5" y="4.8" width="3.9" height="14.4" rx="1.3" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-prev" viewBox="0 0 24 24"><rect x="4.6" y="5" width="2.4" height="14" rx="1.2" fill="currentColor" stroke="none"/><path d="M16.89 6.53Q18.6 5.4 18.6 7.44v9.12q0 2.04-1.71.91l-6.9-4.55q-1.39-.92 0-1.84z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.4 7.44q0-2.04 1.71-.91l6.9 4.55q1.39.92 0 1.84l-6.9 4.55q-1.71 1.13-1.71-.91z" fill="currentColor" stroke="none"/><rect x="17" y="5" width="2.4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h2.8c1.7 0 2.8.7 3.8 2.1l3.8 5.8c1 1.4 2.1 2.1 3.8 2.1h2.8"/><path d="M3.5 17h2.8c1.7 0 2.8-.7 3.8-2.1l3.8-5.8c1-1.4 2.1-2.1 3.8-2.1h2.8"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/></symbol>
-  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17.2 3.6 20 6.4l-2.8 2.8"/><path d="M4 11.2V9.8a3.4 3.4 0 0 1 3.4-3.4H20"/><path d="M6.8 20.4 4 17.6l2.8-2.8"/><path d="M20 12.8v1.4a3.4 3.4 0 0 1-3.4 3.4H4"/></symbol>
-  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 7.8 3.1c0 5.9-7.8 10.5-7.8 10.5z"/></symbol>
-  <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20.2S4.2 15.6 4.2 9.7A4.5 4.5 0 0 1 12 6.6a4.5 4.5 0 0 1 7.8 3.1c0 5.9-7.8 10.5-7.8 10.5z" fill="currentColor"/></symbol>
-  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="m6 9.2 6 6 6-6"/></symbol>
-  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m14.6 5.4-6.6 6.6 6.6 6.6"/></symbol>
-  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9.4 5.4 6.6 6.6-6.6 6.6"/></symbol>
-  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8h-6.8l-4.4 3.4v-3.4H4.5a1.8 1.8 0 0 1-1.8-1.8V7.3a1.8 1.8 0 0 1 1.8-1.8z"/><path d="M7.4 9.6h9.2M7.4 12.8h5.6"/></symbol>
-  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h11.5M4 11.5h11.5M4 16.5h6.5"/><path d="M16.2 13.4v6.4a.6.6 0 0 0 .93.5l4.4-3.2a.6.6 0 0 0 0-1l-4.4-3.2a.6.6 0 0 0-.93.5z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.6"/><path d="M12 9.2V13l2.6 1.8M9.6 2.8h4.8"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.8V3.8m0 0L8.2 7.6M12 3.8l3.8 3.8"/><path d="M5.2 12.6v5.6a2 2 0 0 0 2 2h9.6a2 2 0 0 0 2-2v-5.6"/></symbol>
-  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4.6 15.2V12a7.4 7.4 0 0 1 14.8 0v3.2"/><rect x="3.6" y="13.4" width="4.2" height="6.4" rx="2"/><rect x="16.2" y="13.4" width="4.2" height="6.4" rx="2"/></symbol>
-  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.6h2.9L11.4 6v12l-4.5-3.6H4a1.4 1.4 0 0 1-1.4-1.4v-2A1.4 1.4 0 0 1 4 9.6z"/><path d="M15.2 9.4a4 4 0 0 1 0 5.2M18 6.8a7.8 7.8 0 0 1 0 10.4"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.2 6.2 11.6 11.6M17.8 6.2 6.2 17.8"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19.6h14"/></symbol>
-  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15m0 0-5.4-5.4M19.5 12l-5.4 5.4"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.2 16.6h11.6l-1.3-2.2V10a4.5 4.5 0 1 0-9 0v4.4z"/><path d="M10 19.6a2.1 2.1 0 0 0 4 0"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
-  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M8 9.5h8M8 14.5h8" stroke-width="2.2"/></symbol>
-  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.6c.55 4.4 2.4 6.25 6.8 6.8-4.4.55-6.25 2.4-6.8 6.8-.55-4.4-2.4-6.25-6.8-6.8 4.4-.55 6.25-2.4 6.8-6.8z" fill="currentColor" stroke="none"/><path d="M18.4 14.6c.28 2.2 1.2 3.12 3.4 3.4-2.2.28-3.12 1.2-3.4 3.4-.28-2.2-1.2-3.12-3.4-3.4 2.2-.28 3.12-1.2 3.4-3.4z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.3L4.5 8.8"/><path d="M4.5 4.6v4.2h4.2M12 8.4V12l2.6 1.7"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.2" width="6" height="10.6" rx="3"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.2M8.8 20.8h6.4"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><circle cx="4.2" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="17.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.7M6.5 6.5l.9 12.6a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12.6"/></symbol>
-  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5"/></symbol>
-
-  <!-- ================= 专辑封面（300×300 矢量插画） ================= -->
-  <!-- 月相 / 凌晨两点的海 -->
-  <symbol id="art-night" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-night-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1030"/><stop offset=".55" stop-color="#24265C"/><stop offset="1" stop-color="#5C3B7E"/></linearGradient>
-      <linearGradient id="g-night-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161C4A"/><stop offset="1" stop-color="#060918"/></linearGradient>
-      <radialGradient id="g-night-moon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#FFF8E6"/><stop offset="1" stop-color="#FFD592"/></radialGradient>
-      <mask id="m-night-moon"><rect width="300" height="300" fill="#fff"/><circle cx="222" cy="94" r="54" fill="#000"/></mask>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-night-sky)"/>
-    <g fill="#F5EFE4">
-      <circle cx="40" cy="46" r="1.5" opacity=".8"/><circle cx="78" cy="74" r="1.1" opacity=".6"/><circle cx="122" cy="36" r="1.3" opacity=".75"/>
-      <circle cx="266" cy="40" r="1.4" opacity=".8"/><circle cx="248" cy="150" r="1.1" opacity=".55"/><circle cx="28" cy="112" r="1.1" opacity=".6"/>
-      <circle cx="152" cy="92" r="1" opacity=".55"/><circle cx="96" cy="132" r="1.2" opacity=".65"/><circle cx="66" cy="164" r="1" opacity=".5"/>
-    </g>
-    <circle cx="192" cy="112" r="92" fill="#FFE2B0" opacity=".08"/>
-    <circle cx="192" cy="112" r="58" fill="url(#g-night-moon)" mask="url(#m-night-moon)"/>
-    <rect y="186" width="300" height="114" fill="url(#g-night-sea)"/>
-    <rect y="185" width="300" height="2.5" fill="#FFD79A" opacity=".4"/>
-    <g fill="#FFD79A">
-      <rect x="162" y="197" width="64" height="4" rx="2" opacity=".6"/>
-      <rect x="172" y="209" width="44" height="4" rx="2" opacity=".48"/>
-      <rect x="180" y="221" width="28" height="4" rx="2" opacity=".36"/>
-      <rect x="186" y="233" width="16" height="3.5" rx="1.75" opacity=".26"/>
-    </g>
-    <path d="M-10 216c30-10 50 10 80 0s50 10 80 0 50 10 80 0 50 10 80 0 40 6 60 0" fill="none" stroke="#8FA0FF" stroke-width="1.6" opacity=".34"/>
-    <path d="M-10 246c30-10 50 10 80 0s50 10 80 0 50 10 80 0 50 10 80 0 40 6 60 0" fill="none" stroke="#8FA0FF" stroke-width="1.6" opacity=".2"/>
-    <path d="M0 264c40-14 70 10 110 0s70 10 110 0 60 6 80 0v36H0z" fill="#050714" opacity=".85"/>
-  </symbol>
-
-  <!-- 落日大道 -->
-  <symbol id="art-dusk" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFA152"/><stop offset=".42" stop-color="#FF6161"/><stop offset="1" stop-color="#6A1D68"/></linearGradient>
-      <linearGradient id="g-dusk-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF2BC"/><stop offset="1" stop-color="#FF7E45"/></linearGradient>
-      <mask id="m-dusk-sun"><rect width="300" height="300" fill="#fff"/><rect x="40" y="158" width="220" height="6" fill="#000"/><rect x="40" y="172" width="220" height="9" fill="#000"/><rect x="40" y="188" width="220" height="12" fill="#000"/></mask>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-dusk)"/>
-    <circle cx="150" cy="150" r="86" fill="url(#g-dusk-sun)" mask="url(#m-dusk-sun)"/>
-    <path d="M0 236c40-24 76-30 118-10 34 16 64 8 98-10 30-16 60-10 84 8v76H0z" fill="#3C0F40"/>
-    <path d="M0 268c50-18 90-4 140-8s110-24 160-6v46H0z" fill="#1E0824"/>
-    <g fill="none" stroke="#2B0B30" stroke-width="2.2" stroke-linecap="round">
-      <path d="M64 86c4-5 9-5 12 0 3-5 8-5 12 0"/><path d="M214 62c3-4 7-4 9.5 0 2.5-4 6.5-4 9.5 0"/>
-    </g>
-  </symbol>
-
-  <!-- 潮汐来信 -->
-  <symbol id="art-tide" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-tide" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06313B"/><stop offset=".55" stop-color="#0D5259"/><stop offset="1" stop-color="#18978B"/></linearGradient>
-      <clipPath id="c-tide"><rect width="300" height="300"/></clipPath>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-tide)"/>
-    <g clip-path="url(#c-tide)" fill="none" stroke="#A7F3E4">
-      <circle cx="196" cy="104" r="34" stroke-width="2.6" opacity=".9"/>
-      <circle cx="196" cy="104" r="58" stroke-width="2.2" opacity=".62"/>
-      <circle cx="196" cy="104" r="82" stroke-width="1.9" opacity=".44"/>
-      <circle cx="196" cy="104" r="106" stroke-width="1.7" opacity=".3"/>
-      <circle cx="196" cy="104" r="130" stroke-width="1.5" opacity=".18"/>
-    </g>
-    <circle cx="196" cy="104" r="12" fill="#F5EFE4"/>
-    <circle cx="54" cy="56" r="7" fill="#FFB84D"/>
-    <g fill="none" stroke="#F5EFE4" stroke-linecap="round">
-      <path d="M-10 214c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="3" opacity=".85"/>
-      <path d="M-10 244c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="2.4" opacity=".5"/>
-      <path d="M-10 274c34-26 66-26 100 0s66 26 100 0 66-26 100 0 66 26 100 0" stroke-width="2" opacity=".28"/>
-    </g>
-    <path d="M0 256c36-22 72-22 108 0s72 22 108 0 60-18 84-6v50H0z" fill="#04222A" opacity=".55"/>
-  </symbol>
-
-  <!-- 青柠 -->
-  <symbol id="art-lime" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-lime" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DBF772"/><stop offset="1" stop-color="#9FDD3F"/></linearGradient>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-lime)"/>
-    <path d="M0 32h98M0 48h58" stroke="#11150B" stroke-width="6"/>
-    <circle cx="224" cy="84" r="46" fill="none" stroke="#11150B" stroke-width="10"/>
-    <circle cx="224" cy="84" r="15" fill="#11150B"/>
-    <text x="24" y="256" font-family="'Noto Serif SC','Songti SC','SimSun',serif" font-weight="900" font-size="196" fill="#11150B">青</text>
-  </symbol>
-
-  <!-- 玫瑰色噪音 -->
-  <symbol id="art-rose" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-rose" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD9D0"/><stop offset=".5" stop-color="#F38E95"/><stop offset="1" stop-color="#B63E5E"/></linearGradient>
-      <clipPath id="c-rose"><rect width="300" height="300"/></clipPath>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-rose)"/>
-    <g clip-path="url(#c-rose)">
-      <circle cx="222" cy="230" r="132" fill="#7C1D3E" opacity=".9"/>
-      <ellipse cx="126" cy="116" rx="84" ry="112" fill="#FFE9E2" opacity=".58" transform="rotate(-28 126 116)"/>
-      <ellipse cx="152" cy="140" rx="62" ry="96" fill="#FFF6F1" opacity=".5" transform="rotate(24 152 140)"/>
-      <ellipse cx="112" cy="152" rx="38" ry="72" fill="#8E2445" opacity=".72" transform="rotate(-58 112 152)"/>
-      <g stroke="#FFF3EE" stroke-width="1" opacity=".32">
-        <path d="M-20 250 210 -10M-20 282 250 -10M-20 314 290 -10M-20 218 170 -10"/>
-      </g>
-      <circle cx="56" cy="60" r="10" fill="#FFF3EE"/>
-    </g>
-  </symbol>
-
-  <!-- 雾中风景 -->
-  <symbol id="art-mist" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-mist-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBD8DF"/><stop offset=".5" stop-color="#90A4B4"/><stop offset="1" stop-color="#3D5266"/></linearGradient>
-      <linearGradient id="g-mist-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5EFE4" stop-opacity="0"/><stop offset=".5" stop-color="#F5EFE4" stop-opacity=".42"/><stop offset="1" stop-color="#F5EFE4" stop-opacity="0"/></linearGradient>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-mist-sky)"/>
-    <circle cx="212" cy="84" r="30" fill="#FFF6E8" opacity=".92"/>
-    <path d="M64 98c4-5 9-5 12 0 3-5 8-5 12 0" fill="none" stroke="#33485C" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M0 196 62 132l38 36 54-70 64 74 36-30 46 40v88H0z" fill="#6E8699" opacity=".78"/>
-    <rect y="184" width="300" height="44" fill="url(#g-mist-fog)"/>
-    <path d="M0 232 70 172l44 40 50-52 62 66 40-26 34 28v72H0z" fill="#4A6379"/>
-    <rect y="216" width="300" height="36" fill="url(#g-mist-fog)" opacity=".7"/>
-    <path d="M0 264c50-26 90-20 140-6s100 6 160-10v52H0z" fill="#22364A"/>
-  </symbol>
-
-  <!-- 琥珀 -->
-  <symbol id="art-amber" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-amber-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3C1E10"/><stop offset="1" stop-color="#120805"/></linearGradient>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-amber-bg)"/>
-    <circle cx="56" cy="56" r="9" fill="#F2B45A"/>
-    <circle cx="246" cy="42" r="3" fill="#F2B45A" opacity=".7"/>
-    <path d="M26 300V176a124 124 0 0 1 248 0v124z" fill="#8A4A1E"/>
-    <path d="M66 300V184a84 84 0 0 1 168 0v116z" fill="#C77A2E"/>
-    <path d="M104 300V192a46 46 0 0 1 92 0v108z" fill="#F2B45A"/>
-    <circle cx="150" cy="204" r="20" fill="#FFE9C4"/>
-  </symbol>
-
-  <!-- 霓虹动物园 -->
-  <symbol id="art-neon" viewBox="0 0 300 300">
-    <defs>
-      <linearGradient id="g-neon-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#140A3A"/><stop offset=".55" stop-color="#3B1B86"/><stop offset=".72" stop-color="#A128B8"/><stop offset="1" stop-color="#1B0B3F"/></linearGradient>
-      <linearGradient id="g-neon-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE07A"/><stop offset=".5" stop-color="#FF7AB8"/><stop offset="1" stop-color="#C13BFF"/></linearGradient>
-      <mask id="m-neon-sun"><rect width="300" height="300" fill="#fff"/><rect x="60" y="142" width="180" height="4" fill="#000"/><rect x="60" y="152" width="180" height="6" fill="#000"/><rect x="60" y="164" width="180" height="8" fill="#000"/><rect x="60" y="178" width="180" height="10" fill="#000"/><rect x="60" y="194" width="180" height="12" fill="#000"/></mask>
-    </defs>
-    <rect width="300" height="300" fill="url(#g-neon-bg)"/>
-    <circle cx="150" cy="138" r="66" fill="url(#g-neon-sun)" mask="url(#m-neon-sun)"/>
-    <circle cx="64" cy="76" r="24" fill="none" stroke="#6EF3FF" stroke-width="3" opacity=".9"/>
-    <path d="M244 60h12M250 54v12" stroke="#6EF3FF" stroke-width="3" stroke-linecap="round"/>
-    <rect y="212" width="300" height="88" fill="#0E0730"/>
-    <g stroke="#FF5FD2" stroke-width="1.6" opacity=".55">
-      <path d="M150 212 0 300M150 212 40 300M150 212 80 300M150 212 120 300M150 212 180 300M150 212 220 300M150 212 260 300M150 212 300 300"/>
-    </g>
-    <g stroke="#FF5FD2" stroke-width="1.6" opacity=".5">
-      <path d="M0 224h300M0 238h300M0 254h300M0 272h300M0 291h300"/>
-    </g>
-    <path d="M0 212h300" stroke="#7DF9FF" stroke-width="2"/>
-  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4.6 15.2V12a7.4 7.4 0 0 1 14.8 0v3.2"/><rect x="3.6" y="13.4" width="4.2" height="6.4" rx="2"/><rect x="16.2" y="13.4" width="4.2" height="6.4" rx="2"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4.5H6.6a1.8 1.8 0 0 0-1.8 1.8v11.4a1.8 1.8 0 0 0 1.8 1.8H14"/><path d="M10.2 12h10.3m0 0-3.4-3.4M20.5 12l-3.4 3.4"/></symbol>
 </svg>
 
 <div id="app"></div>

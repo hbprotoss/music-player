@@ -10,6 +10,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["env.d.ts", "src/**/*.ts", "src/**/*.vue"],
-  "exclude": ["src/sw.ts"]
+  "include": ["env.d.ts", "src/**/*.ts", "src/**/*.vue"]
 }

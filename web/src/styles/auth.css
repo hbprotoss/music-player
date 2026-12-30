@@ -1,5 +1,5 @@
 /* ==========================================================================
-   拾音 SHIYIN · 登录 / 资料 / 管理页共用样式
+   拾音 SHIYIN · 登录 / 管理页共用样式
    输入框 / 表单行 / 卡片 / 危险按钮 / 小标签，适配深色与浅色令牌
    ========================================================================== */
 
@@ -133,19 +133,8 @@ html[data-theme="light"] .form-input { background: var(--ink-1); }
 }
 
 /* ==========================================================================
-   共用按钮 / 标签
+   共用标签
    ========================================================================== */
-.btn-danger {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 42px; padding: 0 18px; border-radius: 999px; flex: none;
-  background: var(--danger-soft); color: var(--danger);
-  border: 1px solid var(--danger-line);
-  font-size: 13px; font-weight: 600; letter-spacing: .02em; line-height: 1; white-space: nowrap;
-  transition: transform .2s var(--ease), filter .2s var(--ease);
-}
-.btn-danger:active { transform: scale(.97); filter: brightness(.96); }
-.btn-danger:disabled { opacity: .55; cursor: not-allowed; }
-
 .meta-tag {
   display: inline-flex; align-items: center; height: 20px; padding: 0 8px; flex: none;
   border-radius: 999px; background: var(--ink-3); border: 1px solid var(--line-2);
@@ -176,57 +165,6 @@ html[data-theme="light"] .form-input { background: var(--ink-1); }
 }
 
 /* ==========================================================================
-   资料页
-   ========================================================================== */
-.profile-content { padding-bottom: max(env(safe-area-inset-bottom), 60px); }
-.profile-top { flex: none; display: flex; align-items: center; gap: 8px; padding-top: 16px; }
-.profile-title {
-  font-family: var(--font-serif); font-weight: 800; font-size: 23px;
-  letter-spacing: .03em; line-height: 1.25; color: var(--cream);
-}
-.profile-content .auth-card { margin-top: 16px; }
-
-.profile-info { display: flex; flex-direction: column; }
-.profile-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
-.profile-row:first-child { padding-top: 0; }
-.profile-row:last-child { padding-bottom: 0; }
-.profile-row + .profile-row { border-top: 1px solid var(--line); }
-.profile-key { flex: none; font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--cream-3); }
-.profile-val {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  font-size: 13.5px; font-weight: 600; color: var(--cream);
-  text-align: right; overflow-wrap: anywhere;
-}
-.profile-val small { font-size: 11.5px; font-weight: 400; color: var(--cream-3); overflow-wrap: anywhere; }
-
-.avatar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.avatar-opt {
-  position: relative; display: block; width: 100%; aspect-ratio: 1 / 1;
-  padding: 3px; border-radius: 17px; border: 2px solid transparent;
-  transition: border-color .2s var(--ease), box-shadow .2s var(--ease), transform .2s var(--ease);
-}
-.avatar-opt .cover { width: 100%; height: 100%; border-radius: 12px; }
-.avatar-opt:active { transform: scale(.96); }
-.avatar-opt.is-active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.avatar-opt:disabled { opacity: .6; cursor: progress; }
-.avatar-opt-check {
-  position: absolute; right: 5px; bottom: 5px; width: 19px; height: 19px;
-  display: grid; place-items: center; border-radius: 50%;
-  background: var(--accent); color: var(--accent-ink);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
-}
-.avatar-opt-check .ic { fill: none; stroke: currentColor; stroke-width: 2.4; }
-
-.profile-logout { width: 100%; height: 46px; margin-top: 16px; }
-
-/* 首页头像：用预设封面填满圆形 */
-.avatar.avatar-art { padding: 0; overflow: hidden; background: none; }
-.avatar.avatar-art > .cover { width: 100%; height: 100%; border-radius: 50%; }
-
-/* ==========================================================================
    管理页（家人账号）
    ========================================================================== */
 .admin-content { padding-bottom: max(env(safe-area-inset-bottom), 70px); }
@@ -238,26 +176,6 @@ html[data-theme="light"] .form-input { background: var(--ink-1); }
 }
 .admin-card { margin-top: 16px; }
 .admin-card .auth-submit { height: 44px; font-size: 14px; }
-
-.profile-admin-link {
-  flex: none; display: flex; align-items: center; gap: 12px;
-  margin-top: 16px; padding: 14px 16px; border-radius: 20px;
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-  color: var(--cream);
-  transition: transform .2s var(--ease), filter .2s var(--ease);
-}
-.profile-admin-link:active { transform: scale(.98); filter: brightness(.97); }
-.profile-admin-icon {
-  display: grid; place-items: center; width: 38px; height: 38px; flex: none;
-  border-radius: 12px; background: var(--accent); color: var(--accent-ink);
-}
-.profile-admin-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.profile-admin-text strong {
-  font-size: 14px; font-weight: 700; letter-spacing: .02em; line-height: 1.3;
-}
-.profile-admin-text small { font-size: 11.5px; line-height: 1.4; color: var(--cream-3); }
-.profile-admin-link > .ic:last-child { color: var(--accent); }
 
 .admin-list { flex: none; margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
 .admin-list-head {
@@ -336,35 +254,15 @@ html[data-theme="light"] .admin-self-note { background: var(--ink-1); }
   background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line);
 }
 
-/* 外观主题选择 */
-.theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.theme-opt {
-  display: flex; flex-direction: column; align-items: center; gap: 5px;
-  padding: 12px 6px 10px; border-radius: 14px; border: 1.5px solid var(--line);
-  background: rgba(245, 239, 228, .04); color: var(--cream);
-  text-align: center; transition: border-color .2s var(--ease), background .2s var(--ease), transform .2s var(--ease);
+/* 非 PC 端提示：账号管理功能仅在 PC 端开放 */
+.admin-desktop-only {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 40px 28px; text-align: center; color: var(--cream-3);
 }
-.theme-opt:active { transform: scale(.97); }
-.theme-opt.is-active {
-  border-color: var(--accent); background: var(--accent-soft);
+.admin-desktop-only .ic { color: var(--accent); }
+.admin-desktop-only b {
+  font-family: var(--font-serif); font-weight: 700; font-size: 18px;
+  letter-spacing: .03em; color: var(--cream);
 }
-.theme-opt-icon {
-  width: 34px; height: 34px; display: grid; place-items: center;
-  border-radius: 50%; background: rgba(245, 239, 228, .07); color: var(--cream);
-}
-.theme-opt.is-active .theme-opt-icon { background: var(--accent); color: var(--accent-ink); }
-.theme-opt strong { font-size: 13px; font-weight: 700; }
-.theme-opt small { font-size: 10.5px; line-height: 1.35; color: var(--cream-3); }
-html[data-theme="light"] .theme-opt { background: rgba(255, 255, 255, .72); }
-html[data-theme="light"] .theme-opt.is-active { background: var(--accent-soft); }
-html[data-theme="light"] .theme-opt-icon { background: rgba(21, 33, 30, .06); }
-html[data-theme="light"] .theme-opt.is-active .theme-opt-icon { background: var(--accent); color: var(--accent-ink); }
-
-/* 管理员入口在移动端的提示 */
-.profile-admin-hint {
-  display: flex; align-items: flex-start; gap: 8px;
-  margin-top: 16px; padding: 12px 16px; border-radius: 16px;
-  background: var(--ink-2); border: 1px solid var(--line);
-  font-size: 12.5px; color: var(--cream-3); line-height: 1.5;
-}
-.profile-admin-hint .ic { flex: none; margin-top: 2px; color: var(--cream-3); }
+.admin-desktop-only p { font-size: 12.5px; line-height: 1.7; }
+.admin-desktop-only .admin-btn { margin-top: 10px; }

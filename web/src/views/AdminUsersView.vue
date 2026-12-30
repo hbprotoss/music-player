@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import {
   bindNavidrome,
@@ -9,14 +10,31 @@ import {
   updateUser,
   type ApiUser,
 } from '@/api/auth'
-import { authState, setUser } from '@/stores/auth'
+import { authState, logout, setUser } from '@/stores/auth'
 import { showToast } from '@/stores/ui'
-import { useOverlay } from '@/composables/useOverlay'
+import { useDesktop } from '@/composables/useDesktop'
 import AppIcon from '@/components/AppIcon.vue'
 
 defineOptions({ name: 'AdminUsersView' })
 
-const { close } = useOverlay('/profile')
+const router = useRouter()
+const isDesktop = useDesktop()
+const loggingOut = ref(false)
+
+async function onLogout(): Promise<void> {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  let failed = false
+  try {
+    await logout()
+  } catch {
+    failed = true
+  } finally {
+    loggingOut.value = false
+  }
+  showToast(failed ? '退出请求失败，已清除本地登录状态' : '已退出登录')
+  await router.replace({ name: 'login' })
+}
 
 const users = ref<ApiUser[]>([])
 const loading = ref(false)
@@ -76,7 +94,11 @@ async function loadUsers(): Promise<void> {
 }
 
 onMounted(() => {
-  void loadUsers()
+  if (isDesktop.value) void loadUsers()
+})
+
+watch(isDesktop, (desktop) => {
+  if (desktop && users.value.length === 0 && !loading.value) void loadUsers()
 })
 
 function replaceUser(updated: ApiUser): void {
@@ -260,7 +282,7 @@ const boundCount = computed(() => users.value.filter((u) => u.hasNavidromeBindin
   <div class="screen auth-screen admin-screen">
     <div class="ambient" aria-hidden="true"></div>
 
-    <main class="content admin-content d-admin-content">
+    <main v-if="isDesktop" class="content admin-content d-admin-content">
       <header class="d-admin-top">
         <div>
           <p class="eyebrow accent">ADMIN CONSOLE · PC ONLY</p>
@@ -272,9 +294,9 @@ const boundCount = computed(() => users.value.filter((u) => u.hasNavidromeBindin
             <AppIcon name="i-sort" :size="16" />
             {{ loading ? '刷新中…' : '刷新列表' }}
           </button>
-          <button type="button" class="admin-btn" @click="close">
-            <AppIcon name="i-chev-left" :size="16" />
-            返回账号资料
+          <button type="button" class="admin-btn" :disabled="loggingOut" @click="onLogout">
+            <AppIcon name="i-logout" :size="16" />
+            {{ loggingOut ? '退出中…' : '退出登录' }}
           </button>
         </div>
       </header>
@@ -294,7 +316,7 @@ const boundCount = computed(() => users.value.filter((u) => u.hasNavidromeBindin
         </div>
       </div>
 
-      <p class="admin-note d-admin-note">管理员账号同时可以正常听歌；这里可以创建和管理家人的账号。账号管理功能仅在 PC 端开放。</p>
+      <p class="admin-note d-admin-note">这里可以创建和管理家人的账号，并为成员绑定 Navidrome。账号管理功能仅在 PC 端开放。</p>
 
       <div class="d-admin-grid">
         <aside class="d-admin-aside">
@@ -523,5 +545,14 @@ const boundCount = computed(() => users.value.filter((u) => u.hasNavidromeBindin
         </section>
       </div>
     </main>
+
+    <div v-else class="admin-desktop-only">
+      <AppIcon name="i-headphones" :size="28" />
+      <b>账号管理功能请在电脑端使用</b>
+      <p>请使用宽度不小于 1024px 的电脑浏览器打开本页面。</p>
+      <button type="button" class="admin-btn" :disabled="loggingOut" @click="onLogout">
+        {{ loggingOut ? '退出中…' : '退出登录' }}
+      </button>
+    </div>
   </div>
 </template>
