@@ -12,6 +12,7 @@ import {
 } from "./lib/layout";
 import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
 import { formatLabel } from "./lib/media";
+import { morphTransition } from "./lib/motion";
 import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
 import type { LyricsLine } from "./api/types";
 
@@ -199,4 +200,11 @@ test("album grid columns with max card width: add columns once cards hit the cap
   expect(albumGridColumnCount(1471, 18, 4)).toBe(4);
   expect(albumGridColumnCount(1472, 18, 4)).toBe(5);
   expect(albumGridColumnCount(1596, 18, 4)).toBe(5);
+});
+
+test("morphTransition: bezier curve and duration for shared element moves", () => {
+  const t = morphTransition(560);
+  expect(t.type).toBe("bezier");
+  expect(t.duration).toBe(560);
+  expect(t.bezier).toEqual([0.22, 1, 0.36, 1]);
 });

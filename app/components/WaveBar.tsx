@@ -1,4 +1,4 @@
-import type { ViewStyle } from "nsh";
+import type { LayoutAnimationAnimation, SharedResize, ViewStyle } from "nsh";
 import { signal, View } from "nsh";
 import { t } from "../theme";
 
@@ -32,6 +32,9 @@ export function WaveBar(props: {
   onSeek?: (ratio: number) => void;
   testID?: string;
   style?: ViewStyle;
+  sharedElement?: string;
+  sharedTransition?: LayoutAnimationAnimation | null;
+  sharedResize?: SharedResize;
 }) {
   const width = signal(0);
   const barCount = (): number => props.bars ?? 48;
@@ -58,6 +61,9 @@ export function WaveBar(props: {
   return (
     <View
       testID={props.testID}
+      sharedElement={props.sharedElement}
+      sharedTransition={props.sharedTransition}
+      sharedResize={props.sharedResize}
       role="adjustable"
       accessibilityLabel={props.label ?? "播放进度"}
       accessibilityValue={{ min: 0, max: 100, now: percent(), text: `${percent()}%` }}

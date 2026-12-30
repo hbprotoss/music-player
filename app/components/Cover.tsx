@@ -1,4 +1,4 @@
-import type { ImageStyle, JSX, StyleProp, ViewStyle } from "nsh";
+import type { ImageStyle, JSX, LayoutAnimationAnimation, SharedResize, StyleProp, ViewStyle } from "nsh";
 import { Image, signal, View } from "nsh";
 import { coverUrl } from "../api/client";
 import { ART } from "../assets";
@@ -22,6 +22,9 @@ export function Cover(props: {
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
   testID?: string;
+  sharedElement?: string;
+  sharedTransition?: LayoutAnimationAnimation | null;
+  sharedResize?: SharedResize;
 }) {
   const failedUrl = signal("");
 
@@ -44,6 +47,9 @@ export function Cover(props: {
   return (
     <View
       testID={props.testID}
+      sharedElement={props.sharedElement}
+      sharedTransition={props.sharedTransition}
+      sharedResize={props.sharedResize}
       style={[
         {
           position: "relative",
