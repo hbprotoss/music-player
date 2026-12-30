@@ -1,7 +1,7 @@
 /* ==========================================================================
    拾音 SHIYIN · 桌面端侧栏状态：宽度、折叠与拖拽预览，写入 NSH Storage
    ========================================================================== */
-import { signal } from "nsh";
+import { LayoutAnimation, signal, type LayoutAnimationConfig } from "nsh";
 import { getItem, parseJSON, writeJSON } from "../lib/storage";
 import {
   clampExpandedWidth,
@@ -16,6 +16,14 @@ import {
 } from "../lib/sidebar";
 
 const SIDEBAR_KEY = "shiyin-sidebar";
+
+/** 折叠 / 展开时侧栏宽度、内边距与文字显隐的过渡：布局帧滑向新位置，文字淡出淡入 */
+const COLLAPSE_ANIMATION: LayoutAnimationConfig = {
+  duration: 220,
+  create: { type: "easeOut", property: "opacity", duration: 160 },
+  update: { type: "bezier", bezier: [0.22, 0.8, 0.24, 1], duration: 220 },
+  delete: { type: "easeIn", property: "opacity", duration: 140 },
+};
 
 /** 展开态宽度（折叠后仍保留，展开时恢复） */
 export const sidebarWidth = signal(SIDEBAR_DEFAULT_WIDTH);
@@ -55,6 +63,7 @@ export function setSidebarWidth(width: number): void {
 }
 
 export function setSidebarCollapsed(collapsed: boolean): void {
+  if (collapsed !== sidebarCollapsed()) LayoutAnimation.configureNext(COLLAPSE_ANIMATION);
   sidebarCollapsed.set(collapsed);
   persist();
 }
@@ -69,6 +78,8 @@ export function beginSidebarDrag(): void {
 
 export function previewSidebarDrag(width: number): void {
   if (width < SIDEBAR_SNAP_THRESHOLD) {
+    // 拖动越过折叠阈值时，给宽度与图标栏切换补一段过渡，而不是瞬间跳变
+    if (!sidebarEffectiveCollapsed()) LayoutAnimation.configureNext(COLLAPSE_ANIMATION);
     sidebarDragPreview.set(SIDEBAR_COLLAPSED_WIDTH);
     return;
   }
@@ -82,6 +93,13 @@ export function cancelSidebarDrag(): void {
 
 export function finishSidebarDrag(startWidth: number, dx: number, collapsed: boolean): void {
   const next = resolveSidebarDrag(startWidth, dx, collapsed);
+  // 松手后宽度 / 折叠态与拖动预览不同（吸附折叠、夹紧回最小宽度、折叠态拖开）时补一段过渡
+  if (
+    sidebarEffectiveWidth() !== sidebarActualWidth(next.width, next.collapsed) ||
+    sidebarEffectiveCollapsed() !== next.collapsed
+  ) {
+    LayoutAnimation.configureNext(COLLAPSE_ANIMATION);
+  }
   sidebarWidth.set(next.width);
   sidebarCollapsed.set(next.collapsed);
   sidebarDragging.set(false);

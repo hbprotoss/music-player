@@ -42,6 +42,7 @@ function sidebarStyle(): ViewStyle {
     alignSelf: "stretch",
     minHeight: 0,
     position: "relative",
+    overflow: "hidden",
     paddingTop: 0,
     paddingBottom: 18,
     paddingHorizontal: sidebarEffectiveCollapsed() ? 8 : 16,
