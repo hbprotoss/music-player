@@ -3,7 +3,11 @@ import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
 
+// web/ 即 Vite 项目根目录（index.html、public/、src/ 都相对于它）
+const webRoot = fileURLToPath(new URL('.', import.meta.url))
+
 export default defineConfig({
+  root: webRoot,
   // 相对路径 + hash 路由：构建产物可放在任意静态目录 / 子路径下直接托管
   base: './',
   plugins: [
@@ -13,10 +17,10 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
-      // 在 main.ts 里用 virtual:pwa-register 手动注册（见 src/main.ts）
+      // 在 main.ts 里用 virtual:pwa-register 手动注册（见 web/src/main.ts）
       injectRegister: false,
       injectManifest: {
-        // 预缓存应用外壳；字体分片与 /api 音频改为运行时缓存，见 src/sw.ts
+        // 预缓存应用外壳；字体分片与 /api 音频改为运行时缓存，见 web/src/sw.ts
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         globIgnores: ['**/*.woff2', '**/*.mp3'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

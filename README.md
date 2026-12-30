@@ -4,9 +4,9 @@
 
 | 阶段 | 位置 |
 | --- | --- |
-| 前端应用（Vue 3 + Vite + TypeScript + vite-plugin-pwa，移动端优先） | 仓库根目录 `src/` |
+| 前端应用 Web 端（Vue 3 + Vite + TypeScript + vite-plugin-pwa，移动端优先） | `web/` |
 | 后端 BFF（Hono + `node:sqlite`，登录会话、账号管理与 Navidrome 凭据绑定） | `server/` |
-| NSH 跨平台原生客户端（Native Shell + TSX，只含音乐播放器；复用同一个 BFF） | `app/`、`nsh.json`，见下文「NSH 原生客户端」 |
+| NSH 跨平台原生客户端（Native Shell + TSX，只含音乐播放器；复用同一个 BFF） | `app/`（清单为根目录 `nsh.json`），见下文「NSH 原生客户端」 |
 | 界面设计稿 v0.2（静态展板：移动端 8 屏 / 桌面端 2 屏 / 设计规范） | [`design/index.html`](design/index.html)，浏览器直接打开 |
 
 ## 运行
@@ -16,7 +16,7 @@ npm install
 cp .env.example .env              # 填写 SESSION_SECRET、NAVIDROME_URL、ADMIN_USERNAME、ADMIN_PASSWORD_HASH
 npm run hash-password -- '你的密码' # 生成 ADMIN_PASSWORD_HASH（密码长度 8–128）
 npm run dev       # 同时启动前端（http://localhost:5173）与 BFF（http://localhost:8787）；已开 host，手机可连同一局域网访问
-npm run build     # 类型检查（应用 + Service Worker + BFF）+ 构建到 dist/（含 manifest 与 sw.js）
+npm run build     # 类型检查（应用 + Service Worker + BFF）+ 构建到 web/dist/（含 manifest 与 sw.js）
 npm run preview   # 预览构建产物：http://localhost:4173（PWA / 离线能力在这里验证；需同时运行 BFF）
 npm run typecheck # 只做类型检查
 npm test          # 运行前端与 BFF 测试
@@ -24,7 +24,7 @@ npm test          # 运行前端与 BFF 测试
 
 其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF，热重载）、`npm run start:server`（仅 BFF，不监听改动）。
 
-登录与账号由 `server/` 下的 BFF 提供；Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
+登录与账号由 `server/` 下的 BFF 提供；`web/` 是 Vite 项目根目录（`index.html`、`public/`、`src/` 与构建产物 `web/dist/` 都在其中）。Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
 
 **使用前提**：必须先由管理员在「管理家人账号」（`/#/admin/users`）为每个成员绑定其 Navidrome 用户名与 API key；未绑定或绑定失效时，音乐接口返回 `409 navidrome_not_bound`。前端曲库、封面、音频、歌词、收藏与播放上报都通过 BFF 访问 Navidrome，见「Navidrome 曲库与播放接口（BFF）」。
 
@@ -102,7 +102,7 @@ npm test          # 运行前端与 BFF 测试
 - 曲库元数据按用户短时缓存（约 60 秒，`search3` 全量分页 + `getPlaylists`），因此搜索支持对全库的「包含」匹配；`star` 后会刷新当前用户的缓存。
 - 封面与音频地址为稳定的同源 URL（`/api/cover/{coverArtId}?size=`、`/api/tracks/{id}/audio`），不含会轮换的 token 或时间戳，鉴权使用同源会话 Cookie，可直接用于 `<audio>`、Media Session 与 Service Worker 离线缓存（`shiyin-media-v1` 匹配 `/api/tracks/*/audio`）。
 - **尚未实现**：显式转码（音频代理目前始终取原文件）、歌单写操作（新建 / 修改 / 删除）、播放队列跨设备同步（`playqueue`）、相似歌曲。
-- **前端接入**：前端通过 `src/api/music.ts` 与 `src/stores/catalog.ts` 调用上述接口；曲库元数据来自当前登录用户绑定的 Navidrome，封面统一走 `/api/cover/{coverArtId}?size=`，音频统一走 `/api/tracks/:id/audio`。
+- **前端接入**：前端通过 `web/src/api/music.ts` 与 `web/src/stores/catalog.ts` 调用上述接口；曲库元数据来自当前登录用户绑定的 Navidrome，封面统一走 `/api/cover/{coverArtId}?size=`，音频统一走 `/api/tracks/:id/audio`。
 
 ## 已实现的页面
 
@@ -126,7 +126,7 @@ npm test          # 运行前端与 BFF 测试
 ## PWA 能力
 
 - **Web App Manifest**（`vite-plugin-pwa` 生成 `manifest.webmanifest`）：名称「拾音 SHIYIN / 拾音」，`display: standalone`，`start_url` 与 `scope` 为相对路径 `./`（可挂在任意子路径下），`theme_color` / `background_color` `#0C0C10`，图标 192 / 512 / 512 maskable，两个快捷方式（搜索、音乐库 → `./#/search`、`./#/library`）。另在 `index.html` 头部提供 iOS 的 `apple-touch-icon` 与 `apple-mobile-web-app-*` meta。
-- **Service Worker**（`src/sw.ts`，`injectManifest` 策略）：
+- **Service Worker**（`web/src/sw.ts`，`injectManifest` 策略）：
   - **预缓存应用外壳**：`index.html`、入口 JS / CSS、manifest、图标、favicon。首次访问后完全离线可打开（曲库数据与封面由网络接口提供，播放过的音频与下载内容离线可用）。
   - **字体分片走运行时缓存**（`shiyin-fonts-v1`，CacheFirst）：思源宋体 / 思源黑体按 `unicode-range` 拆成很多小片，只缓存实际用到的字；不把它们放进预缓存，避免首次安装下载 20 MB 字体。
   - **音源走运行时缓存**（`shiyin-media-v1`）：音频 URL 为 `/api/tracks/:id/audio`；`<audio>` 会带 `Range` 请求，Service Worker 匹配该路径，首次遇到某首歌时不带 Range 拉完整文件存进缓存，之后包括离线在内都从整首响应里切出 `206 Partial Content` 返回。离线下载（整张歌单 / 专辑）复用同一缓存。
@@ -151,32 +151,80 @@ npm test          # 运行前端与 BFF 测试
 - **路由**：hash 路由 + 相对资源路径（`base: './'`），构建产物放在任意静态目录 / 子路径下都能用；Service Worker、manifest、图标路径同样相对。深链如 `/#/now-playing`、`/#/lyrics`、`/#/artist/:id` 关闭时若无应用内历史会回退到首页（歌词回退到播放页）。
 - **PC 端布局**（宽度 ≥ 1024px）：按设计稿 D1 / D2 展开为完整桌面应用——左侧固定导航与歌单侧栏、主内容区、底部三段式播放条（曲目信息 / 波形与播放控制 / 歌词、队列、音量）；正在播放为全幅双栏布局，歌词为全幅沉浸双栏布局；播放队列改为右侧抽屉；账号管理控制台仅在 PC 端开放。登录与启动页为独立全幅页面。
 - **平板 / 窄屏**（760px–1023px）：应用收进与设计稿一致的手机外框（406px 宽，高度 `min(860px, 视口高 - 48px)`）居中展示；手机（< 760px）全屏铺满，适配 `env(safe-area-inset-*)`。
-- **字体**：思源宋体 / 思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Instrument Serif、Manrope（`src/assets/fonts`）。
+- **字体**：思源宋体 / 思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Instrument Serif、Manrope（`web/src/assets/fonts`）。
 - **占位交互**（点了只弹轻提示）：新建歌单（＋）、定时关闭、分享、更多菜单；队列抽屉的「自动播放相似歌曲」开关目前只是界面状态（没有相似歌曲推荐）。
 
 ## 占位素材与生成脚本
 
-运行时已不再使用占位曲库、占位音源与占位封面，`src/data/catalog.ts` / `src/data/media.ts` 已移除；构建产物中不会包含占位 MP3 / 封面 PNG。
+运行时已不再使用占位曲库、占位音源与占位封面，`web/src/data/catalog.ts` / `web/src/data/media.ts` 已移除；构建产物中不会包含占位 MP3 / 封面 PNG。
 
 | 内容 | 位置 | 说明 |
 | --- | --- | --- |
-| 封面插画（矢量，内联在 `index.html` 的 SVG 精灵里） | `index.html` | 无封面时的兜底（首页头像、缺封面的专辑 / 歌手等） |
-| 旧占位音源（25 首 MP3，约 31 MB） | `src/assets/audio/<track-id>.mp3` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物；脚本 `scripts/make_audio.py` 依赖已删除的占位曲库，不再用于生成运行素材 |
-| 旧占位锁屏封面（512 px PNG） | `src/assets/artwork/<art>.png` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物 |
-| PWA 图标（192 / 512 / maskable 512 / apple-touch 180） | `public/icons/`、`public/apple-touch-icon.png` | `uv run --quiet --with pillow python scripts/make_icons.py` |
+| 封面插画（矢量，内联在 `web/index.html` 的 SVG 精灵里） | `web/index.html` | 无封面时的兜底（首页头像、缺封面的专辑 / 歌手等） |
+| 旧占位音源（25 首 MP3，约 31 MB） | `web/src/assets/audio/<track-id>.mp3` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物；脚本 `web/scripts/make_audio.py` 依赖已删除的占位曲库，不再用于生成运行素材 |
+| 旧占位锁屏封面（512 px PNG） | `web/src/assets/artwork/<art>.png` | 仅保留在仓库中作为历史素材，不再被代码引用，不进入构建产物 |
+| PWA 图标（192 / 512 / maskable 512 / apple-touch 180） | `web/public/icons/`、`web/public/apple-touch-icon.png` | `uv run --quiet --with pillow python web/scripts/make_icons.py` |
 
 真实曲库、封面与音频均由 BFF 从 Navidrome 代理提供，无仓库内静态素材。
 
 ## 目录结构
 
 ```
-index.html                # 入口：SVG 精灵（图标 / 品牌标 / 8 张专辑封面）+ 首屏主题同步脚本
-vite.config.ts            # base './'、Vue、VitePWA（injectManifest + manifest + 图标 / 快捷方式）、/api 开发与预览代理
-tsconfig.json             # 应用类型配置（不含 sw.ts）
-tsconfig.sw.json          # Service Worker 类型配置（WebWorker lib）
-tsconfig.server.json      # BFF 类型配置
-.env.example              # 环境变量样例（端口、数据库、会话密钥、Navidrome、初始管理员、Origin 等）
-server/
+app/                      # NSH 跨平台原生客户端（Native Shell + TSX）；清单为根目录 nsh.json
+├── App.tsx               # 启动、登录门、NavStack 路由与全局轻提示
+├── theme.ts              # 双主题调色板与字体
+├── nav.ts                # 页面路由定义
+├── api/                  # 原生端 API 客户端与接口封装
+├── state/                # 会话、曲库、播放器、界面状态
+├── lib/                  # 纯逻辑（格式化、歌词、播放上报、存储等）
+├── components/ screens/  # 组件与页面
+├── assets/               # 图标、字体、内置封面与头像插画、应用图标
+├── unit.test.ts          # 单元测试（nsh test）
+└── flows.test.tsx        # 端到端界面流程测试（nsh test）
+web/                      # Web 前端（Vue 3 + Vite；Vite 项目根目录）
+├── index.html            # 入口：SVG 精灵（图标 / 品牌标 / 8 张专辑封面）+ 首屏主题同步脚本
+├── vite.config.ts        # root 指向 web/；base './'、Vue、VitePWA（injectManifest + manifest + 图标 / 快捷方式）、/api 开发与预览代理
+├── tsconfig.json         # 应用类型配置（不含 sw.ts）
+├── tsconfig.sw.json      # Service Worker 类型配置（WebWorker lib）
+├── env.d.ts              # Vite / vite-plugin-pwa 类型引用
+├── public/
+│   ├── favicon.svg
+│   ├── icons/            # PWA 图标（192 / 512 / maskable 512）
+│   └── apple-touch-icon.png
+├── scripts/
+│   ├── make_audio.py     # 旧占位音源生成脚本（不再用于运行素材）
+│   ├── make_artwork.mjs  # 旧锁屏封面导出脚本（不再用于运行素材）
+│   └── make_icons.py     # 生成 PWA 图标
+└── src/
+    ├── main.ts           # 创建应用、引入字体与样式、初始化播放器与 Media Session、注册 Service Worker
+    ├── sw.ts             # Service Worker：预缓存外壳；字体 / 音源运行时缓存；音源 Range 切片
+    ├── App.vue           # 手机外框 + 页面切换过渡（升起 / 退场 / 淡入淡出）+ 轻提示
+    ├── router.ts         # 路由、登录守卫（未登录跳登录页、管理页要求管理员）与冷启动启动页守卫
+    ├── api/              # API 客户端（统一错误处理、401 回登录）与认证 / 用户管理 / 音乐接口封装（music.ts）
+    ├── views/            # HomeView / LibraryView / SearchView / CollectionView / ArtistView / NowPlayingView / LyricsView / SplashView / LoginView / ProfileView / AdminUsersView
+    ├── components/       # AppIcon、AlbumArt、Cover、EqBars、WaveBar、TrackRow、MiniPlayer、TabBar、AppDock、QueueSheet、Highlight
+    ├── stores/
+    │   ├── catalog.ts    # 曲库仓库：曲库 / 心情 / 发现 / 详情加载、搜索与曲目 / 专辑 / 歌手 / 歌单缓存
+    │   ├── player.ts     # 真实 <audio> 播放（/api/tracks/:id/audio）、队列 / 循环 / 随机、服务端收藏与本地缓存、持久化、Media Session 同步
+    │   ├── auth.ts       # 登录态仓库：会话检查、登录 / 退出、用户资料更新
+    │   ├── ui.ts         # 主题切换、轻提示
+    │   └── search.ts     # 搜索历史
+    ├── lib/              # 时间格式化、本地存储、Media Session 封装、音乐媒体 URL（musicMedia）、设计稿矢量封面（art）、离线音频缓存（下载 / 取消下载）、预设头像
+    ├── assets/
+    │   ├── audio/        # 旧占位音源 MP3（仅保留，不再引用 / 不打包）
+    │   ├── artwork/      # 旧占位封面 PNG（仅保留，不再引用 / 不打包）
+    │   └── fonts/        # Instrument Serif / Manrope（woff2）
+    ├── styles/
+    │   ├── tokens.css    # 深色「夜幕」设计令牌（字体栈、颜色、缓动）
+    │   ├── base.css      # 重置、应用外框、屏幕通用组件（与设计稿类名一致）
+    │   ├── screens.css   # 各界面样式
+    │   ├── light.css     # 浅色「晨雾」令牌与组件覆写
+    │   ├── app.css       # 页面过渡、队列抽屉过渡、音乐库列表、搜索结果、轻提示
+    │   ├── auth.css      # 登录 / 资料 / 用户管理页样式
+    │   └── fonts.css     # 内置拉丁字体 @font-face
+    └── composables/      # useOverlay（关闭叠加层 / 二级页）
+server/                   # 后端 BFF
+├── tsconfig.json         # BFF 类型配置
 ├── index.ts              # BFF 入口：读取 .env、加载配置、打开 SQLite 并监听 8787
 ├── app.ts                # Hono 应用：健康检查、Origin 校验、鉴权与各路由挂载
 ├── config.ts             # 环境变量解析与校验
@@ -187,45 +235,15 @@ server/
 ├── routes/               # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）、/api 音乐接口（曲库、搜索、封面、音频、收藏、播放上报）
 ├── navidrome/            # Subsonic 客户端、曲库缓存、DTO 映射、绑定校验与错误映射
 ├── security/             # API key 加密
+├── scripts/
+│   └── hash-password.ts  # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希
 └── test/                 # 测试辅助
-src/
-├── main.ts               # 创建应用、引入字体与样式、初始化播放器与 Media Session、注册 Service Worker
-├── sw.ts                 # Service Worker：预缓存外壳；字体 / 音源运行时缓存；音源 Range 切片
-├── App.vue               # 手机外框 + 页面切换过渡（升起 / 退场 / 淡入淡出）+ 轻提示
-├── router.ts             # 路由、登录守卫（未登录跳登录页、管理页要求管理员）与冷启动启动页守卫
-├── api/                  # API 客户端（统一错误处理、401 回登录）与认证 / 用户管理 / 音乐接口封装（music.ts）
-├── views/                # HomeView / LibraryView / SearchView / CollectionView / ArtistView / NowPlayingView / LyricsView / SplashView / LoginView / ProfileView / AdminUsersView
-├── components/           # AppIcon、AlbumArt、Cover、EqBars、WaveBar、TrackRow、MiniPlayer、TabBar、AppDock、QueueSheet、Highlight
-├── stores/
-│   ├── catalog.ts        # 曲库仓库：曲库 / 心情 / 发现 / 详情加载、搜索与曲目 / 专辑 / 歌手 / 歌单缓存
-│   ├── player.ts         # 真实 <audio> 播放（/api/tracks/:id/audio）、队列 / 循环 / 随机、服务端收藏与本地缓存、持久化、Media Session 同步
-│   ├── auth.ts           # 登录态仓库：会话检查、登录 / 退出、用户资料更新
-│   ├── ui.ts             # 主题切换、轻提示
-│   └── search.ts         # 搜索历史
-├── lib/                  # 时间格式化、本地存储、Media Session 封装、音乐媒体 URL（musicMedia）、设计稿矢量封面（art）、离线音频缓存（下载 / 取消下载）、预设头像
-├── assets/
-│   ├── audio/            # 旧占位音源 MP3（仅保留，不再引用 / 不打包）
-│   ├── artwork/          # 旧占位封面 PNG（仅保留，不再引用 / 不打包）
-│   └── fonts/            # Instrument Serif / Manrope（woff2）
-├── styles/
-│   ├── tokens.css        # 深色「夜幕」设计令牌（字体栈、颜色、缓动）
-│   ├── base.css          # 重置、应用外框、屏幕通用组件（与设计稿类名一致）
-│   ├── screens.css       # 各界面样式
-│   ├── light.css         # 浅色「晨雾」令牌与组件覆写
-│   ├── app.css           # 页面过渡、队列抽屉过渡、音乐库列表、搜索结果、轻提示
-│   ├── auth.css          # 登录 / 资料 / 用户管理页样式
-│   └── fonts.css         # 内置拉丁字体 @font-face
-└── composables/          # useOverlay（关闭叠加层 / 二级页）
-public/
-├── favicon.svg
-├── icons/                # PWA 图标（192 / 512 / maskable 512）
-└── apple-touch-icon.png
-scripts/
-├── hash-password.ts      # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希
-├── make_audio.py         # 旧占位音源生成脚本（不再用于运行素材）
-├── make_artwork.mjs      # 旧锁屏封面导出脚本（不再用于运行素材）
-└── make_icons.py         # 生成 PWA 图标
 design/                   # 界面设计稿 v0.2（静态展板，保留作设计参考）
+docs/                     # 设计与实现文档（历史计划）
+vitest.config.ts          # 测试配置：server/**/*.test.ts 与 web/src/**/*.test.ts
+nsh.json                  # NSH 客户端清单（NSH CLI 要求位于仓库根目录，指向 app/）
+package.json              # 单一 npm 包：脚本同时驱动 web/、server/ 与 nsh 命令
+.env.example              # 环境变量样例（端口、数据库、会话密钥、Navidrome、初始管理员、Origin 等）
 ```
 
 ## 尚未实现 / 下一步

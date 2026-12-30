@@ -4,10 +4,10 @@
 海浪 / 雨声 / 黑胶底噪），每首时长与曲库 `duration` 一致，输出为单声道 MP3（48 kbps）。
 
 用法：
-    uv run --quiet --with numpy python scripts/make_audio.py            # 全部 25 首
-    uv run --quiet --with numpy python scripts/make_audio.py night-sea  # 只生成指定曲目
+    uv run --quiet --with numpy python web/scripts/make_audio.py            # 全部 25 首
+    uv run --quiet --with numpy python web/scripts/make_audio.py night-sea  # 只生成指定曲目
 
-依赖：ffmpeg（libmp3lame）在 PATH 中。产物：src/assets/audio/<track-id>.mp3
+依赖：ffmpeg（libmp3lame）在 PATH 中。产物：web/src/assets/audio/<track-id>.mp3
 """
 from __future__ import annotations
 

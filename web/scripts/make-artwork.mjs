@@ -1,7 +1,7 @@
-// 把 index.html 里的 8 张矢量专辑封面（<symbol id="art-*">）渲染成 512×512 PNG，
+// 把 web/index.html 里的 8 张矢量专辑封面（<symbol id="art-*">）渲染成 512×512 PNG，
 // 供 Media Session 锁屏 / 通知栏封面使用（需要位图 URL）。
 //
-// 用法：node scripts/make-artwork.mjs
+// 用法：node web/scripts/make-artwork.mjs
 // 需要本机有 Chrome / Edge（可用环境变量 CHROME_PATH 指定）。
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'

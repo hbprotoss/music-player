@@ -1,15 +1,15 @@
 """生成 PWA 图标（拾音 SHIYIN）。
 
 用法：
-    uv run --quiet --with pillow python scripts/make_icons.py
+    uv run --quiet --with pillow python web/scripts/make_icons.py
 
-产物（public/）：
+产物（web/public/）：
     icons/icon-192.png           用途 any（圆角方块）
     icons/icon-512.png           用途 any（圆角方块）
     icons/icon-maskable-512.png  用途 maskable（满版背景，图案留出安全区）
     apple-touch-icon.png         iOS 主屏图标（180×180，满版，由系统切圆角）
 
-图形与 public/favicon.svg 一致：落日橘圆角方块 + 四根声波柱。
+图形与 web/public/favicon.svg 一致：落日橘圆角方块 + 四根声波柱。
 """
 from pathlib import Path
 

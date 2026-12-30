@@ -1,4 +1,4 @@
-import { hashPassword, validatePassword } from '../server/auth/password'
+import { hashPassword, validatePassword } from '../auth/password'
 
 const password = process.argv[2]
 const usage = '用法: npm run hash-password -- <密码>（长度 8–128）'

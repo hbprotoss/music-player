@@ -5,15 +5,15 @@
   "type": "module",
   "description": "拾音 SHIYIN · 移动端优先的 PWA 音乐播放器",
   "scripts": {
-    "dev": "concurrently -k -n web,api -c cyan,magenta \"vite\" \"tsx watch server/index.ts\"",
-    "dev:web": "vite",
+    "dev": "concurrently -k -n web,api -c cyan,magenta \"vite web\" \"tsx watch server/index.ts\"",
+    "dev:web": "vite web",
     "dev:server": "tsx watch server/index.ts",
     "start:server": "tsx server/index.ts",
-    "hash-password": "tsx scripts/hash-password.ts",
+    "hash-password": "tsx server/scripts/hash-password.ts",
     "test": "vitest run",
-    "preview": "vite preview",
-    "build": "vue-tsc --noEmit && tsc -p tsconfig.sw.json && tsc -p tsconfig.server.json --noEmit && vite build",
-    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.sw.json && tsc -p tsconfig.server.json --noEmit"
+    "preview": "vite preview web",
+    "build": "vue-tsc --noEmit -p web/tsconfig.json && tsc -p web/tsconfig.sw.json && tsc -p server/tsconfig.json --noEmit && vite build web",
+    "typecheck": "vue-tsc --noEmit -p web/tsconfig.json && tsc -p web/tsconfig.sw.json && tsc -p server/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "^6.0.0",
