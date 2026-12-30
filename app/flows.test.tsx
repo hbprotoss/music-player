@@ -173,6 +173,31 @@ test("session: a 401 mid-session clears the session and returns to login", async
   expect(app.shows("id:tab-home")).toBe(false);
 });
 
+test("session: a saved server address is restored on the next launch", async () => {
+  // 登录时填写自定义服务器地址（缺少协议、带末尾斜杠）：规范化后保存并用于请求
+  const first = await openApp();
+  await first.app.waitFor("id:login-submit");
+  await first.app.clear("id:login-server");
+  await first.app.type("id:login-server", "192.168.1.20:8787/");
+  await first.app.type("id:login-username", "lin");
+  await first.app.type("id:login-password", "secret");
+  await first.app.press("id:login-remember");
+  await first.app.press("id:login-submit");
+  await first.app.waitFor("id:tab-home");
+  expect(first.app.requests().some((r) => r.url === "http://192.168.1.20:8787/api/auth/login")).toBe(true);
+
+  // 重启后：记住的令牌请求发往保存的服务器地址
+  const restarted = await openApp({ storage: first.app.storage() });
+  await restarted.app.waitFor("id:tab-home");
+  const sessionReq = restarted.app.requests().find((r) => r.url.endsWith("/api/auth/session"));
+  expect(sessionReq?.url).toBe("http://192.168.1.20:8787/api/auth/session");
+
+  // 未登录时登录页回填保存的服务器地址
+  const loggedOut = await openApp({ storage: { "shiyin-server": "http://192.168.1.20:8787" } });
+  await loggedOut.app.waitFor("id:login-submit");
+  expect(loggedOut.app.value("id:login-server")).toBe("http://192.168.1.20:8787");
+});
+
 /* ==========================================================================
    首页 / 资料 / 主题
    ========================================================================== */

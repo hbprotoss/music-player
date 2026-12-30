@@ -72,9 +72,9 @@ export async function bootstrapApp(): Promise<void> {
     getItem(LAST_USER_KEY),
   ]);
 
-  const savedServer = parseJSON(serverRaw);
-  if (typeof savedServer === "string") {
-    serverBase.set(normalizeServerBase(savedServer));
+  // 与 theme / token 一样按原始字符串保存（applyServerInput 用 setItem 写入），不要 parseJSON
+  if (typeof serverRaw === "string" && serverRaw.length > 0) {
+    serverBase.set(normalizeServerBase(serverRaw));
   }
   applyThemePreference(parseThemePreference(themeRaw));
 
