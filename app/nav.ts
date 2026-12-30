@@ -90,6 +90,10 @@ export const nowPlayingClosing = signal(false);
 /** 沉浸叠加层下方主界面的变暗遮罩（进入后点亮，收起时淡出） */
 export const immersiveScrim = signal(false);
 
+/** 正在播放页拖动封面下滑：当前位移（0 为未拖动）与是否正在拖动 */
+export const nowPlayingDragY = signal(0);
+export const nowPlayingDragging = signal(false);
+
 /** 收起当前沉浸页：正在播放先播放下滑动画再出栈，歌词直接返回正在播放 */
 export function requestCloseImmersive(): void {
   const name = topRoute()?.name;

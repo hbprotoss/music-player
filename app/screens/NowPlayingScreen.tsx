@@ -1,4 +1,4 @@
-import type { ImageStyle, ViewStyle } from "nsh";
+import type { GestureResponderEvent, ImageStyle, ViewStyle } from "nsh";
 import { Image, reduceMotion, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
 import { coverUrl } from "../api/client";
 import { Art, Cover } from "../components/Cover";
@@ -8,7 +8,15 @@ import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
 import { morphTransition } from "../lib/motion";
-import { goHome, immersiveEnterSlide, nowPlayingClosing, openLyrics, requestCloseImmersive } from "../nav";
+import {
+  goHome,
+  immersiveEnterSlide,
+  nowPlayingClosing,
+  nowPlayingDragY,
+  nowPlayingDragging,
+  openLyrics,
+  requestCloseImmersive,
+} from "../nav";
 import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
   currentTrack,
@@ -138,13 +146,60 @@ export function NowPlayingScreen() {
   const slideStyle = (): ViewStyle => {
     if (reduceMotion()) return {};
     const closing = nowPlayingClosing();
-    const offset = closing ? windowSize().height : entered() ? 0 : windowSize().height;
+    const dragging = nowPlayingDragging();
+    const snapBack = !closing && !dragging && entered() && nowPlayingDragY() > 0;
+    const offset = closing
+      ? windowSize().height
+      : dragging
+        ? nowPlayingDragY()
+        : entered()
+          ? 0
+          : windowSize().height;
     return {
       translate: [0, offset],
       transitionProperty: "transform",
-      transitionDuration: closing ? 320 : 420,
+      transitionDuration: closing ? 320 : dragging ? 0 : snapBack ? 260 : 420,
       transitionTimingFunction: closing ? "cubic-bezier(0.4, 0, 0.7, 1)" : EASE,
     };
+  };
+
+  /** 拖动封面下滑返回：超过窗口高度 16%（至少 110px）松手收起，否则回弹 */
+  const closeDragThreshold = (): number => Math.max(110, Math.round(windowSize().height * 0.16));
+  const dragStartY = signal(0);
+
+  const onDragGrant = (e: GestureResponderEvent): boolean => {
+    if (nowPlayingClosing() || reduceMotion()) return false;
+    dragStartY.set(e.pageY);
+    nowPlayingDragging.set(true);
+    nowPlayingDragY.set(0);
+    return true;
+  };
+
+  const onDragMove = (e: GestureResponderEvent): void => {
+    if (!nowPlayingDragging()) return;
+    nowPlayingDragY.set(Math.max(0, e.pageY - dragStartY()));
+  };
+
+  const onDragRelease = (): void => {
+    if (!nowPlayingDragging()) return;
+    nowPlayingDragging.set(false);
+    const dy = nowPlayingDragY();
+    nowPlayingDragY.set(0);
+    if (dy > closeDragThreshold()) {
+      requestCloseImmersive();
+      return;
+    }
+    // 未到阈值：保留位移作为回弹起点，过渡结束后清零
+    if (dy > 0) {
+      nowPlayingDragY.set(dy);
+      setTimeout(() => nowPlayingDragY.set(0), 280);
+    }
+  };
+
+  const onDragTerminate = (): void => {
+    if (!nowPlayingDragging()) return;
+    nowPlayingDragging.set(false);
+    nowPlayingDragY.set(0);
   };
 
   const ambientCover = (): string => (hasCurrentTrack() ? currentTrack().coverArt ?? "" : "");
@@ -336,7 +391,15 @@ export function NowPlayingScreen() {
                     justifyContent: "center",
                   }}
                 >
-                  <View style={{ position: "relative", width: coverSize(), height: coverSize() }}>
+                  <View
+                    testID="np-cover-drag"
+                    onStartShouldSetResponder={() => !nowPlayingClosing() && !reduceMotion()}
+                    onResponderGrant={onDragGrant}
+                    onResponderMove={onDragMove}
+                    onResponderRelease={onDragRelease}
+                    onResponderTerminate={onDragTerminate}
+                    style={{ position: "relative", width: coverSize(), height: coverSize() }}
+                  >
                     <View
                       sharedElement={isDesktop() ? "now-disc" : undefined}
                       sharedTransition={morphTransition(580)}

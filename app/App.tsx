@@ -1,5 +1,5 @@
 import type { ViewStyle } from "nsh";
-import { effect, keymap, lifecycle, mount, reduceMotion, safeArea, Text, View } from "nsh";
+import { effect, keymap, lifecycle, mount, reduceMotion, safeArea, Text, View, windowSize } from "nsh";
 import { createNavStack, Dialog, NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { DesktopPlayer } from "./components/DesktopPlayer";
@@ -13,6 +13,8 @@ import {
   immersiveScrim,
   nav,
   nowPlayingClosing,
+  nowPlayingDragY,
+  nowPlayingDragging,
   requestCloseImmersive,
   switchTab,
   topRoute,
@@ -233,11 +235,17 @@ function ImmersiveLayer() {
       pointerEvents: "none",
     };
     if (reduceMotion()) return base;
+    const dragging = nowPlayingDragging();
+    const progress = dragging
+      ? Math.max(0, 1 - nowPlayingDragY() / windowSize().height)
+      : immersiveScrim()
+        ? 1
+        : 0;
     return {
       ...base,
-      opacity: immersiveScrim() ? 1 : 0,
+      opacity: progress,
       transitionProperty: "opacity",
-      transitionDuration: nowPlayingClosing() ? 320 : 420,
+      transitionDuration: dragging ? 0 : nowPlayingClosing() ? 320 : 420,
       transitionTimingFunction: EASE,
     };
   };

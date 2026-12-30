@@ -639,6 +639,27 @@ test("now playing: overlay slides over the main page which stays visible behind 
   expect(app.shows("id:immersive-scrim")).toBe(false);
 });
 
+test("now playing: dragging the cover down past the threshold closes it, otherwise it snaps back", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+
+  // 小幅拖动：松手后回弹，仍停留在正在播放页
+  await app.drag("id:np-cover-drag", { x: 0, y: 40 });
+  expect(app.shows("id:np-play")).toBe(true);
+
+  // 拖动超过阈值：松手后收起返回主界面
+  await app.drag("id:np-cover-drag", { x: 0, y: 300 });
+  await app.waitUntil(() => !app.shows("id:np-play"));
+  expect(app.shows("id:lib-tab-all")).toBe(true);
+  expect(app.shows("id:mini-player")).toBe(true);
+});
+
 /* ==========================================================================
    歌词
    ========================================================================== */
