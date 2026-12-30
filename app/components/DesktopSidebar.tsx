@@ -3,7 +3,7 @@
    品牌标 / 主导航 / 我的歌单 / 账号与主题切换；桌面端不显示底部页签栏。
    ========================================================================== */
 import type { ViewStyle } from "nsh";
-import { colorScheme, Scroll, signal, Text, View } from "nsh";
+import { colorScheme, effect, Scroll, signal, Text, View } from "nsh";
 import { TitleBar, Tooltip } from "nsh/base";
 import { isAvatarId, type ArtId } from "../lib/avatars";
 import { kick } from "../lib/async";
@@ -117,6 +117,9 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
   const dragStartX = signal(0);
   const dragStartWidth = signal(sidebarWidth());
   const dragStartCollapsed = signal(false);
+  // 拖拽中侧栏被卸载（缩到移动端宽度 / 退出登录）时清掉临时预览宽度；
+  // 用不读任何信号的 effect，只在组件卸载时执行清理，不随重渲染触发
+  effect(() => () => cancelSidebarDrag());
 
   return (
     <If when={!props.hidden}>

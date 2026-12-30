@@ -465,3 +465,18 @@ test("desktop sidebar: malformed stored state falls back to defaults", async () 
   await app.waitFor("id:side-nav-home");
   expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
 });
+
+test("desktop sidebar: unmounting mid-drag does not leave a preview width", async () => {
+  const { app } = await openDesktop();
+  await app.waitFor("id:side-nav-home");
+  // 按住拖拽条向左拖 100px，预览 152px 时不松手
+  await app.dragAndHold("id:sidebar-resize", { x: -100, y: 0 });
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(152);
+  // 拖拽中缩到移动端宽度：侧栏卸载
+  await app.setViewport(800, 900);
+  await app.waitFor("id:tab-home");
+  // 回到桌面宽度：恢复保存的 252px，而不是停在临时预览宽度
+  await app.setViewport(1280, 900);
+  await app.waitFor("id:side-nav-home");
+  expect(nodeOf(app, "desktop-sidebar")?.frame.width).toBe(252);
+});

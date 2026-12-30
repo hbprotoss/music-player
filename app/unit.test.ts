@@ -20,6 +20,12 @@ import {
   resolveSidebarDrag,
   sidebarActualWidth,
 } from "./lib/sidebar";
+import {
+  cancelSidebarDrag,
+  sidebarDragPreview,
+  sidebarDragging,
+  sidebarEffectiveWidth,
+} from "./state/sidebar";
 import type { LyricsLine } from "./api/types";
 
 test("formatTime: m:ss with floor and guards", () => {
@@ -240,4 +246,13 @@ test("sidebar width: clamp, actual width and drag resolution", () => {
   expect(parseSidebarState({ width: 320, collapsed: true })).toEqual({ width: 320, collapsed: true });
   expect(parseSidebarState({ width: 9999, collapsed: "yes" })).toEqual({ width: 400, collapsed: false });
   expect(parseSidebarState({ width: 50 })).toEqual({ width: 200, collapsed: false });
+});
+
+test("sidebar effective width: drag preview only applies while dragging", () => {
+  sidebarDragPreview.set(150);
+  expect(sidebarEffectiveWidth()).toBe(252);
+  sidebarDragging.set(true);
+  expect(sidebarEffectiveWidth()).toBe(150);
+  cancelSidebarDrag();
+  expect(sidebarEffectiveWidth()).toBe(252);
 });

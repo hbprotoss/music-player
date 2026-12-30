@@ -24,7 +24,7 @@ export const sidebarDragPreview = signal<number | null>(null);
 
 export function sidebarEffectiveWidth(): number {
   const preview = sidebarDragPreview();
-  if (preview !== null) return preview;
+  if (sidebarDragging() && preview !== null) return preview;
   return sidebarActualWidth(sidebarWidth(), sidebarCollapsed());
 }
 

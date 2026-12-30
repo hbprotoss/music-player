@@ -17,7 +17,7 @@
 
 - `sidebarWidth` 信号：展开态宽度，默认 252，范围 `SIDEBAR_MIN_WIDTH = 200` 到 `SIDEBAR_MAX_WIDTH = 400`。
 - `sidebarCollapsed` 信号：是否收缩为图标栏，默认 `false`。
-- `SIDEBAR_COLLAPSED_WIDTH = 72`、`SIDEBAR_SNAP_THRESHOLD = 140`（拖动松手时低于此值吸附为折叠，折叠态向右拖过此值恢复展开）。
+- `SIDEBAR_COLLAPSED_WIDTH = 72`、`SIDEBAR_SNAP_THRESHOLD = 140`（拖动松手时低于此值吸附为折叠）；`SIDEBAR_EXPAND_DRAG = 60`（折叠态向右拖过此位移恢复展开）。
 - `sidebarActualWidth()`：折叠时 72，否则为 `sidebarWidth`。
 - 持久化：NSH Storage 键 `shiyin-sidebar`，JSON `{ width, collapsed }`；在 `bootstrapApp` 中与播放器、搜索历史一起初始化（`initSidebarFromStorage`），读取时校验并夹紧到合法范围；每次宽度/折叠变化写入。
 
