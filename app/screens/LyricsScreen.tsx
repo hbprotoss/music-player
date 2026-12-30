@@ -190,6 +190,22 @@ function emptyNoteStyle(): TextStyle {
   };
 }
 
+function enterStyle(
+  entered: boolean,
+  opts: { x?: number; y?: number; delay?: number; duration?: number },
+): ViewStyle {
+  if (reduceMotion()) return {};
+  const { x = 0, y = 0, delay = 0, duration = 440 } = opts;
+  return {
+    opacity: entered ? 1 : 0,
+    translate: entered ? [0, 0] : [x, y],
+    transitionProperty: "opacity, transform",
+    transitionDuration: duration,
+    transitionDelay: delay,
+    transitionTimingFunction: EASE,
+  };
+}
+
 function CtrlBtn(props: {
   testID?: string;
   icon: IconName;
@@ -230,6 +246,14 @@ export function LyricsScreen() {
   const scroller = signal<ScrollRef | undefined>(undefined);
   const boxH = signal(0);
   const layouts = signal<Record<number, { y: number; height: number }>>({});
+  const entered = signal(false);
+  const markEntered = (): void => {
+    if (entered() || reduceMotion()) {
+      entered.set(true);
+      return;
+    }
+    requestAnimationFrame(() => entered.set(true));
+  };
 
   const lyricsRes = resource(
     () => (hasCurrentTrack() ? currentTrack().id : null),
@@ -301,6 +325,7 @@ export function LyricsScreen() {
         }}
       >
         <View
+          onLayout={markEntered}
           style={{
             position: "absolute",
             left: 0,
@@ -309,6 +334,7 @@ export function LyricsScreen() {
             bottom: 0,
             overflow: "hidden",
             pointerEvents: "none",
+            ...enterStyle(entered(), { duration: 460 }),
           }}
         >
           <If
@@ -628,6 +654,7 @@ export function LyricsScreen() {
                 </View>
 
                 <View
+                  onLayout={markEntered}
                   style={{
                     marginTop: 24,
                     flexDirection: "row",
@@ -635,6 +662,7 @@ export function LyricsScreen() {
                     justifyContent: "center",
                     gap: 8,
                     flexWrap: "wrap",
+                    ...enterStyle(entered(), { y: 10, delay: 80, duration: 420 }),
                   }}
                 >
                   <View
@@ -696,10 +724,12 @@ export function LyricsScreen() {
 
               {/* 右侧：毛玻璃歌词面板 */}
               <View
+                onLayout={markEntered}
                 style={{
                   width: 504,
                   maxWidth: "46%",
                   alignSelf: "stretch",
+                  ...enterStyle(entered(), { x: 26, delay: 100, duration: 480 }),
                   minHeight: 0,
                   paddingTop: 28,
                   paddingBottom: 20,
@@ -1145,12 +1175,16 @@ export function LyricsScreen() {
               <Scroll
                 ref={scroller}
                 scrollbar={false}
-                onLayout={(e) => boxH.set(e.bounds.size.height)}
+                onLayout={(e) => {
+                  boxH.set(e.bounds.size.height);
+                  markEntered();
+                }}
                 style={{
                   flex: 1,
                   minHeight: 0,
                   marginTop: 6,
                   maskImage: "linear-gradient(180deg, transparent 0%, #000 14%, #000 87%, transparent 100%)",
+                  ...enterStyle(entered(), { y: 18, delay: 110, duration: 460 }),
                 }}
                 contentStyle={{
                   alignItems: "center",
