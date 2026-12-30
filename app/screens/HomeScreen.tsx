@@ -584,10 +584,10 @@ export function HomeScreen() {
                     <View style={{ position: "relative", zIndex: 1, maxWidth: 420 }}>
                       <Text
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 9.5,
                           fontWeight: 700,
-                          letterSpacing: 1.7,
-                          lineHeight: 14,
+                          letterSpacing: 1.5,
+                          lineHeight: 13,
                           color: "rgba(245, 239, 228, 0.8)",
                         }}
                       >
