@@ -11,6 +11,7 @@ import { WaveBar } from "../components/WaveBar";
 import { activeLyricIndex, lyricSeekTime } from "../lib/lyrics";
 import { formatTime } from "../lib/format";
 import { closeLyrics } from "../nav";
+import { morphTransition } from "../lib/motion";
 import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
   currentTrack,
@@ -290,7 +291,7 @@ export function LyricsScreen() {
   const bodyGap = (): number => Math.min(52, Math.max(28, Math.round(windowSize().width * 0.04)));
 
   return (
-    <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
+    <NavPage headerVisible={false} animation="shared" style={{ flex: 1, backgroundColor: t().bg1 }}>
       <View
         style={{
           flex: 1,
@@ -338,6 +339,8 @@ export function LyricsScreen() {
         <If when={isDesktop()}>
           <View style={{ flex: 1, minHeight: 0, paddingTop: titleBarInset() }}>
             <View
+              sharedElement="now-head"
+              sharedTransition={morphTransition(380)}
               style={{
                 height: 74,
                 flexShrink: 0,
@@ -436,6 +439,8 @@ export function LyricsScreen() {
               <View style={{ flex: 1, minWidth: 0, alignItems: "center" }}>
                 <View style={{ position: "relative", width: 340, height: 340, alignItems: "center", justifyContent: "center" }}>
                   <View
+                    sharedElement="now-disc"
+                    sharedTransition={morphTransition(580)}
                     style={{
                       position: "absolute",
                       left: 340 * 0.139,
@@ -481,11 +486,17 @@ export function LyricsScreen() {
                     art="night"
                     size={340}
                     radius={30}
+                    sharedElement="now-cover"
+                    sharedTransition={morphTransition(580)}
                     style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
                   />
                 </View>
 
-                <View style={{ marginTop: 30, alignItems: "center", maxWidth: 520 }}>
+                <View
+                  sharedElement="now-info"
+                  sharedTransition={morphTransition(520)}
+                  style={{ marginTop: 30, alignItems: "center", maxWidth: 520 }}
+                >
                   <Text
                     style={{
                       numberOfLines: 1,
@@ -518,6 +529,8 @@ export function LyricsScreen() {
                 <View style={{ marginTop: 26, width: 452, maxWidth: "100%" }}>
                   <WaveBar
                     testID="lyrics-wave"
+                    sharedElement="now-wave"
+                    sharedTransition={morphTransition(480)}
                     progress={hasCurrentTrack() ? progress() : 0}
                     bars={56}
                     seed={3}
@@ -562,6 +575,8 @@ export function LyricsScreen() {
                 </View>
 
                 <View
+                  sharedElement="now-controls"
+                  sharedTransition={morphTransition(480)}
                   style={{
                     marginTop: 14,
                     width: 452,
@@ -949,6 +964,8 @@ export function LyricsScreen() {
             }}
           >
             <View
+              sharedElement="now-head"
+              sharedTransition={morphTransition(360)}
               style={{
                 height: 46,
                 paddingLeft: 12,
@@ -994,8 +1011,19 @@ export function LyricsScreen() {
             </View>
 
             <View style={chipStyle()}>
-              <Cover coverArt={currentTrack().coverArt} art="night" size={46} radius={13} />
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <Cover
+                coverArt={currentTrack().coverArt}
+                art="night"
+                size={46}
+                radius={13}
+                sharedElement="now-cover"
+                sharedTransition={morphTransition(560)}
+              />
+              <View
+                sharedElement="now-info"
+                sharedTransition={morphTransition(500)}
+                style={{ flex: 1, minWidth: 0 }}
+              >
                 <Text
                   style={{ numberOfLines: 1,
                     fontFamily: FONT_SERIF,
@@ -1201,6 +1229,8 @@ export function LyricsScreen() {
             >
               <WaveBar
                 testID="lyrics-wave"
+                sharedElement="now-wave"
+                sharedTransition={morphTransition(460)}
                 progress={progress()}
                 bars={60}
                 seed={6}
@@ -1210,6 +1240,8 @@ export function LyricsScreen() {
                 style={{ paddingLeft: 6, paddingRight: 6 }}
               />
               <View
+                sharedElement="now-controls"
+                sharedTransition={morphTransition(460)}
                 style={{
                   marginTop: 8,
                   paddingLeft: 4,
