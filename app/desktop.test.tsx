@@ -71,9 +71,21 @@ test("desktop shell: sidebar and player bar layout, responsive switch at the 102
   await app.waitFor("id:side-playlist-pl1");
   expect(app.texts("id:side-playlist-pl1").join("")).toContain("深夜电台 Vol.12");
 
-  // 缩到手机宽度：切回手机底栏布局
+  // 缩到 800 宽（760–1023px）：移动端布局收进居中的手机外框，两侧不再留黑边
+  await app.setViewport(800, 900);
+  await app.waitFor("id:tab-home");
+  expect(app.shows("id:desktop-sidebar")).toBe(false);
+  expect(app.shows("id:desktop-player")).toBe(false);
+  const frame = nodeOf(app, "phone-frame");
+  expect(frame?.frame.width).toBe(406);
+  expect(frame?.frame.height).toBe(852);
+  expect(frame?.frame.x).toBe(197);
+  expect(frame?.frame.y).toBe(24);
+
+  // 缩到手机宽度：全屏铺满，不显示手机外框
   await app.setViewport(390, 844);
   await app.waitFor("id:tab-home");
+  expect(app.shows("id:phone-frame")).toBe(false);
   expect(app.shows("id:desktop-sidebar")).toBe(false);
   expect(app.shows("id:desktop-player")).toBe(false);
 

@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
 import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
+import { isDesktopWidth, isNarrowDesktopWidth, isPhoneFrameWidth } from "./lib/layout";
 import { activeLyricIndex, lyricSeekTime } from "./lib/lyrics";
 import { formatLabel } from "./lib/media";
 import { createScrobbleTracker, shouldScrobble } from "./lib/scrobble";
@@ -137,4 +138,18 @@ test("isAvatarId: only known presets", () => {
   expect(isAvatarId("unknown")).toBe(false);
   expect(isAvatarId(null)).toBe(false);
   expect(isAvatarId(3)).toBe(false);
+});
+
+test("layout breakpoints: mobile / phone frame / narrow desktop / desktop", () => {
+  expect(isPhoneFrameWidth(390)).toBe(false);
+  expect(isDesktopWidth(390)).toBe(false);
+  expect(isPhoneFrameWidth(759)).toBe(false);
+  expect(isPhoneFrameWidth(760)).toBe(true);
+  expect(isPhoneFrameWidth(1023)).toBe(true);
+  expect(isDesktopWidth(1023)).toBe(false);
+  expect(isPhoneFrameWidth(1024)).toBe(false);
+  expect(isDesktopWidth(1024)).toBe(true);
+  expect(isNarrowDesktopWidth(1024)).toBe(true);
+  expect(isNarrowDesktopWidth(1240)).toBe(false);
+  expect(isDesktopWidth(1280)).toBe(true);
 });
