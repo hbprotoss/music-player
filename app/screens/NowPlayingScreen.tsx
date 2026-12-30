@@ -9,6 +9,7 @@ import { QueueSheet } from "../components/QueueSheet";
 import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
+import { morphTransition } from "../lib/motion";
 import { collapseNowPlaying, goHome, openLyrics } from "../nav";
 import { isDesktop, isWideMobile, titleBarInset } from "../state/layout";
 import {
@@ -220,6 +221,8 @@ export function NowPlayingScreen() {
             }}
           >
             <View
+              sharedElement="now-head"
+              sharedTransition={morphTransition(isDesktop() ? 380 : 360)}
               style={{
                 height: isDesktop() ? 72 : 46,
                 paddingLeft: isDesktop() ? 32 : 12,
@@ -312,7 +315,11 @@ export function NowPlayingScreen() {
                   }}
                 >
                   <View style={{ position: "relative", width: coverSize(), height: coverSize() }}>
-                    <View style={discStyle()}>
+                    <View
+                      sharedElement={isDesktop() ? "now-disc" : undefined}
+                      sharedTransition={morphTransition(580)}
+                      style={discStyle()}
+                    >
                       <View style={discLabelStyle()}>
                         <View
                           style={{
@@ -330,6 +337,8 @@ export function NowPlayingScreen() {
                       art="night"
                       size={coverSize()}
                       radius={28}
+                      sharedElement="now-cover"
+                      sharedTransition={morphTransition(isDesktop() ? 580 : 560)}
                       style={{ zIndex: 2, boxShadow: t().coverShadowNp }}
                     >
                       <View
@@ -386,7 +395,11 @@ export function NowPlayingScreen() {
                       gap: isDesktop() ? 16 : 12,
                     }}
                   >
-                    <View style={{ flex: 1, minWidth: 0 }}>
+                    <View
+                      sharedElement="now-info"
+                      sharedTransition={morphTransition(isDesktop() ? 520 : 500)}
+                      style={{ flex: 1, minWidth: 0 }}
+                    >
                       <Text
                         style={{ numberOfLines: 1,
                           fontFamily: FONT_SERIF,
@@ -432,6 +445,8 @@ export function NowPlayingScreen() {
                   >
                     <WaveBar
                       testID="np-wave"
+                      sharedElement="now-wave"
+                      sharedTransition={morphTransition(isDesktop() ? 480 : 460)}
                       progress={progress()}
                       bars={54}
                       seed={3}
@@ -474,6 +489,8 @@ export function NowPlayingScreen() {
                   </View>
 
                   <View
+                    sharedElement="now-controls"
+                    sharedTransition={morphTransition(isDesktop() ? 480 : 460)}
                     style={{
                       marginTop: isDesktop() ? 18 : compactLayout() ? 8 : 20,
                       paddingLeft: isDesktop() ? 8 : 26,
