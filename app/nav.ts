@@ -87,6 +87,9 @@ export function immersiveEnterSlide(): boolean {
 /** 正在播放页下滑收起动画进行中 */
 export const nowPlayingClosing = signal(false);
 
+/** 沉浸叠加层下方主界面的变暗遮罩（进入后点亮，收起时淡出） */
+export const immersiveScrim = signal(false);
+
 /** 收起当前沉浸页：正在播放先播放下滑动画再出栈，歌词直接返回正在播放 */
 export function requestCloseImmersive(): void {
   const name = topRoute()?.name;
@@ -96,9 +99,11 @@ export function requestCloseImmersive(): void {
   }
   if (name !== "now-playing" || nowPlayingClosing()) return;
   if (reduceMotion()) {
+    immersiveScrim.set(false);
     collapseNowPlaying();
     return;
   }
+  immersiveScrim.set(false);
   nowPlayingClosing.set(true);
   setTimeout(() => {
     nowPlayingClosing.set(false);

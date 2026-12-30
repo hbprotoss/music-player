@@ -622,12 +622,13 @@ test("now playing: overlay slides over the main page which stays visible behind 
   await app.press("id:track-t1");
   await app.waitFor("id:mini-player");
 
-  // 入场动画过程中底层主界面保持可见（整窗叠加层，主界面不变黑）
+  // 入场动画过程中底层主界面保持可见（整窗叠加层，主界面不变黑），并由遮罩变暗
   app.clock?.pause();
   await app.press("id:mini-open");
   await app.waitFor("id:np-play");
   expect(app.shows("id:lib-tab-all")).toBe(true);
   expect(app.shows("id:mini-player")).toBe(true);
+  expect(app.shows("id:immersive-scrim")).toBe(true);
   app.clock?.resume();
 
   // 收起动画结束后仍在原主界面
@@ -635,6 +636,7 @@ test("now playing: overlay slides over the main page which stays visible behind 
   await app.waitUntil(() => !app.shows("id:np-play"));
   expect(app.shows("id:lib-tab-all")).toBe(true);
   expect(app.shows("id:mini-player")).toBe(true);
+  expect(app.shows("id:immersive-scrim")).toBe(false);
 });
 
 /* ==========================================================================

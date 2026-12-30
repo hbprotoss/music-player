@@ -1,4 +1,5 @@
-import { effect, keymap, lifecycle, mount, safeArea, Text, View } from "nsh";
+import type { ViewStyle } from "nsh";
+import { effect, keymap, lifecycle, mount, reduceMotion, safeArea, Text, View } from "nsh";
 import { createNavStack, Dialog, NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { DesktopPlayer } from "./components/DesktopPlayer";
@@ -7,7 +8,16 @@ import { Icon } from "./components/Icon";
 import { AppTitleBar } from "./components/WindowTitleBar";
 import { QueueSheet } from "./components/QueueSheet";
 import { kick } from "./lib/async";
-import { HOME_ROUTE, nav, requestCloseImmersive, switchTab, topRoute, type Route } from "./nav";
+import {
+  HOME_ROUTE,
+  immersiveScrim,
+  nav,
+  nowPlayingClosing,
+  requestCloseImmersive,
+  switchTab,
+  topRoute,
+  type Route,
+} from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { HomeScreen } from "./screens/HomeScreen";
@@ -21,7 +31,7 @@ import { isDesktop, showTitleBar } from "./state/layout";
 import { hasCurrentTrack, persistForBackground } from "./state/player";
 import { authReady, bootstrapApp, user } from "./state/session";
 import { requestSearchFocus, toastMessage } from "./state/ui";
-import { FONT_SANS, FONT_SERIF, t } from "./theme";
+import { EASE, FONT_SANS, FONT_SERIF, t } from "./theme";
 
 /** 启动页：校验会话、读取本地缓存时显示 */
 function BootScreen() {
@@ -198,6 +208,40 @@ function AuthGate() {
 
 /** 沉浸叠加层：正在播放 / 歌词整窗覆盖在主界面之上，底层页面与侧栏 / 播放条保持可见 */
 function ImmersiveLayer() {
+  // 叠加层出现后下一帧点亮遮罩：底层主界面变暗，页面自底部上滑覆盖其上
+  effect(() => {
+    if (!isImmersive()) {
+      immersiveScrim.set(false);
+      return;
+    }
+    if (reduceMotion()) {
+      immersiveScrim.set(true);
+      return;
+    }
+    const id = requestAnimationFrame(() => immersiveScrim.set(true));
+    return () => cancelAnimationFrame(id);
+  });
+
+  const scrimStyle = (): ViewStyle => {
+    const base: ViewStyle = {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      backgroundColor: t().backdrop,
+      pointerEvents: "none",
+    };
+    if (reduceMotion()) return base;
+    return {
+      ...base,
+      opacity: immersiveScrim() ? 1 : 0,
+      transitionProperty: "opacity",
+      transitionDuration: nowPlayingClosing() ? 320 : 420,
+      transitionTimingFunction: EASE,
+    };
+  };
+
   return (
     <If when={isImmersive()}>
       <Dialog
@@ -206,7 +250,8 @@ function ImmersiveLayer() {
         onCancel={requestCloseImmersive}
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
       >
-        <View style={{ flex: 1, backgroundColor: t().bg1 }}>
+        <View style={{ flex: 1 }}>
+          <View testID="immersive-scrim" style={scrimStyle()} />
           <If when={topRoute()?.name === "now-playing"}>
             <NowPlayingScreen />
           </If>
