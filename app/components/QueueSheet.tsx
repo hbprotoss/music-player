@@ -1,5 +1,5 @@
 import type { ViewStyle } from "nsh";
-import { safeArea, Scroll, signal, Text, View } from "nsh";
+import { cleanup, effect, platform, reduceMotion, safeArea, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import { Dialog } from "nsh/base";
 import { formatTime } from "../lib/format";
 import {
@@ -26,8 +26,46 @@ function asDrawer(): boolean {
   return isDesktop() || isWideMobile();
 }
 
-function sheetStyle(): ViewStyle {
+/** 由应用自绘入场 / 退场动画的平台：Web 与桌面端（Web 的 Dialog 关闭时直接移除节点；Windows 等桌面端的原生退场是记录图像淡出，和入场的方向对不上）；手机原生端保留系统 Dialog 的 slide 动画 */
+function ownMotion(): boolean {
+  return platform.os !== "ios" && platform.os !== "android";
+}
+
+const SHEET_MS = 320;
+const BACKDROP_MS = 200;
+/** 与 Web 运行时 Dialog 的 slide 入场一致（自窗口底部上滑） */
+const SHEET_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+
+/** 弹层入场 / 退场：自窗口底部上滑进入，收起时反向滑出并淡出 */
+function sheetMotion(entered: boolean, closing: boolean): ViewStyle {
+  if (!ownMotion() || reduceMotion()) return {};
+  const away = closing || !entered;
+  return {
+    translate: [0, away ? Math.max(1, windowSize().height) : 0],
+    opacity: away ? 0 : 1,
+    transitionProperty: "transform, opacity",
+    transitionDuration: SHEET_MS,
+    transitionTimingFunction: SHEET_EASE,
+  };
+}
+
+/** 遮罩随弹层淡入 / 淡出 */
+function backdropStyle(entered: boolean, closing: boolean): ViewStyle {
+  const base: ViewStyle = { backgroundColor: t().backdrop };
+  if (!ownMotion() || reduceMotion()) return base;
+  const away = closing || !entered;
+  return {
+    ...base,
+    opacity: away ? 0 : 1,
+    transitionProperty: "opacity",
+    transitionDuration: BACKDROP_MS,
+    transitionTimingFunction: "ease",
+  };
+}
+
+function sheetStyle(entered: boolean, closing: boolean): ViewStyle {
   const p = t();
+  const motion = sheetMotion(entered, closing);
   if (asDrawer()) {
     // 宽窗口：贴右侧满高抽屉（宽 404）
     return {
@@ -43,6 +81,7 @@ function sheetStyle(): ViewStyle {
       backgroundColor: p.bg3,
       backgroundImage: p.sheetBg,
       boxShadow: "-30px 0 80px rgba(0, 0, 0, 0.5)",
+      ...motion,
     };
   }
   return {
@@ -58,6 +97,7 @@ function sheetStyle(): ViewStyle {
     borderTopWidth: 1,
     borderTopColor: p.line2,
     boxShadow: p.sheetShadow,
+    ...motion,
   };
 }
 
@@ -85,6 +125,60 @@ function sheetBodyStyle(): ViewStyle {
 /** 播放队列底部抽屉（正在播放页内弹出） */
 export function QueueSheet() {
   const editing = signal(false);
+  // 自绘动画的平台：收起时先保持 Dialog 打开并播放反向动画，播完再真正关闭（手机原生端由 Dialog 自带的 slide 动画负责）
+  const visible = signal(false);
+  const closing = signal(false);
+  const entered = signal(false);
+  let exitTimer: number | undefined;
+
+  const cancelExit = (): void => {
+    if (exitTimer !== undefined) {
+      clearTimeout(exitTimer);
+      exitTimer = undefined;
+    }
+  };
+
+  effect(() => {
+    const open = queueSheetOpen();
+    untracked(() => {
+      if (open) {
+        cancelExit();
+        closing.set(false);
+        if (!visible()) {
+          entered.set(false);
+          visible.set(true);
+        }
+        return;
+      }
+      if (!visible()) return;
+      if (!ownMotion() || reduceMotion()) {
+        cancelExit();
+        closing.set(false);
+        entered.set(false);
+        visible.set(false);
+        editing.set(false);
+        return;
+      }
+      if (closing()) return;
+      closing.set(true);
+      exitTimer = setTimeout(() => {
+        exitTimer = undefined;
+        closing.set(false);
+        entered.set(false);
+        visible.set(false);
+        editing.set(false);
+      }, SHEET_MS);
+    });
+  });
+
+  cleanup(cancelExit);
+
+  /** 入场动画等布局完成后再启动，先画出初始位移再过渡到终点 */
+  const markEntered = (): void => {
+    if (entered() || !ownMotion() || reduceMotion()) return;
+    requestAnimationFrame(() => entered.set(true));
+  };
+
   const close = (): void => {
     queueSheetOpen.set(false);
   };
@@ -96,19 +190,24 @@ export function QueueSheet() {
 
   return (
     <Dialog
-      open={queueSheetOpen()}
-      animation="slide"
+      open={visible()}
+      animation={ownMotion() ? "none" : "slide"}
+      closeOnBackdropPress={!ownMotion()}
+      closeOnEscape={!ownMotion()}
+      closeOnSwipe={!ownMotion()}
       accessibilityLabel="播放队列"
+      onCancel={ownMotion() ? close : undefined}
       onOpenChange={(e) => {
         if (!e.open) {
           queueSheetOpen.set(false);
           editing.set(false);
         }
       }}
-      backdropStyle={{ backgroundColor: t().backdrop }}
-      style={sheetStyle()}
+      backdropStyle={backdropStyle(entered(), closing())}
+      backdropTestID="queue-backdrop"
+      style={sheetStyle(entered(), closing())}
     >
-      <View testID="queue-sheet" style={sheetBodyStyle()}>
+      <View testID="queue-sheet" onLayout={markEntered} style={sheetBodyStyle()}>
         <If when={!asDrawer()}>
           <View
             style={{

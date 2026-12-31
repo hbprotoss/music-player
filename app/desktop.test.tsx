@@ -259,7 +259,10 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   expect(sheet?.frame.width).toBe(404);
   expect(sheet?.frame.height).toBe(900);
   expect(sheet?.frame.x).toBe(876);
+  // 收起时先播放与入场相反的下滑退场，动画期间抽屉仍在，播完才移除
   await app.press("id:queue-close");
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  expect(app.viewStyle("id:queue-sheet")?.effectiveOpacity).toBe(0);
   await app.waitUntil(() => !app.shows("id:queue-sheet"));
 
   // 打开正在播放：整窗覆盖在主界面之上，侧栏与播放条保留在底层（动画过程中主界面不变黑）

@@ -92,16 +92,33 @@ function chipStyle(): ViewStyle {
   };
 }
 
+const LINE_SHIFT = 6;
+
 /** 用户手动浏览后恢复自动跟随的等待时间（毫秒） */
 const FOLLOW_RESUME_DELAY = 3000;
 
+/** 歌词切换过渡：减少动态效果时直接跳到目标样式 */
+function switchTransition(property: string, duration: number): ViewStyle {
+  if (reduceMotion()) return {};
+  return {
+    transitionProperty: property,
+    transitionDuration: duration,
+    transitionTimingFunction: EASE,
+  };
+}
+
 function lineRowStyle(state: LineState, desktop: boolean): ViewStyle {
+  const offset = state === "active" ? 0 : state === "next" ? LINE_SHIFT : -LINE_SHIFT;
   return {
     position: "relative",
     flexShrink: 0,
     maxWidth: "100%",
     alignItems: desktop ? "flex-start" : "center",
     paddingBottom: state === "active" ? 13 : 0,
+    translate: [0, offset],
+    scale: state === "active" ? 1 : 0.96,
+    transformOrigin: desktop ? "left center" : "center",
+    ...switchTransition("transform", 420),
   };
 }
 
@@ -118,9 +135,7 @@ function lineTextStyle(state: LineState, desktop: boolean): TextStyle {
         color: p.text,
         textAlign: "left",
         opacity: 1,
-        transitionProperty: "opacity, colors",
-        transitionDuration: 350,
-        transitionTimingFunction: EASE,
+        ...switchTransition("opacity, colors", 420),
       };
     }
     return {
@@ -132,9 +147,7 @@ function lineTextStyle(state: LineState, desktop: boolean): TextStyle {
       color: p.text,
       textAlign: "left",
       opacity: state === "past" ? 0.22 : 0.44,
-      transitionProperty: "opacity, colors",
-      transitionDuration: 350,
-      transitionTimingFunction: EASE,
+      ...switchTransition("opacity, colors", 420),
     };
   }
   if (state === "active") {
@@ -148,9 +161,7 @@ function lineTextStyle(state: LineState, desktop: boolean): TextStyle {
       textAlign: "center",
       opacity: 1,
       textShadow: p.isLight ? "0 0 26px rgba(255, 255, 255, 0.95)" : "0 0 30px rgba(255, 222, 186, 0.4)",
-      transitionProperty: "opacity, colors",
-      transitionDuration: 350,
-      transitionTimingFunction: EASE,
+      ...switchTransition("opacity, colors", 420),
     };
   }
   return {
@@ -1013,23 +1024,25 @@ export function LyricsScreen() {
                             <If when={showTranslation() && !!line().translation}>
                               <Text style={translationStyle(true)}>{line().translation}</Text>
                             </If>
-                            <If when={state() === "active"}>
-                              <View
-                                style={{
-                                  position: "absolute",
-                                  left: -22,
-                                  top: 5,
-                                  width: 4,
-                                  height: 30,
-                                  borderRadius: 99,
-                                  backgroundColor: t().accent,
-                                  boxShadow: t().isLight
-                                    ? "0 0 12px rgba(184, 60, 11, 0.45)"
-                                    : "0 0 16px rgba(255, 107, 61, 0.9)",
-                                  pointerEvents: "none",
-                                }}
-                              />
-                            </If>
+                            <View
+                              style={{
+                                position: "absolute",
+                                left: -22,
+                                top: 5,
+                                width: 4,
+                                height: 30,
+                                borderRadius: 99,
+                                backgroundColor: t().accent,
+                                boxShadow: t().isLight
+                                  ? "0 0 12px rgba(184, 60, 11, 0.45)"
+                                  : "0 0 16px rgba(255, 107, 61, 0.9)",
+                                pointerEvents: "none",
+                                opacity: state() === "active" ? 1 : 0,
+                                translate: state() === "active" ? [0, 0] : [-6, 0],
+                                scale: state() === "active" ? 1 : 0.5,
+                                ...switchTransition("opacity, transform", 360),
+                              }}
+                            />
                           </View>
                         );
                       }}
@@ -1280,17 +1293,17 @@ export function LyricsScreen() {
                   markListEntered();
                 }}
                 onScroll={(e) => scrollY.set(e.offset.y)}
-                    onScrollDragStart={holdFollow}
-                    onScrollDragEnd={pauseFollow}
-                    onMomentumStart={holdFollow}
-                    onMomentumEnd={pauseFollow}
-                    onWheel={pauseFollow}
-                    onMoveShouldSetResponder={onMouseDragStart}
-                    onResponderGrant={onMouseDragGrant}
-                    onResponderMove={onMouseDragMove}
-                    onResponderRelease={onMouseDragEnd}
-                    onResponderTerminate={onMouseDragEnd}
-                    style={{
+                onScrollDragStart={holdFollow}
+                onScrollDragEnd={pauseFollow}
+                onMomentumStart={holdFollow}
+                onMomentumEnd={pauseFollow}
+                onWheel={pauseFollow}
+                onMoveShouldSetResponder={onMouseDragStart}
+                onResponderGrant={onMouseDragGrant}
+                onResponderMove={onMouseDragMove}
+                onResponderRelease={onMouseDragEnd}
+                onResponderTerminate={onMouseDragEnd}
+                style={{
                   flex: 1,
                   minHeight: 0,
                   marginTop: 6,
@@ -1332,30 +1345,31 @@ export function LyricsScreen() {
                         <If when={showTranslation() && !!line().translation}>
                           <Text style={translationStyle(false)}>{line().translation}</Text>
                         </If>
-                        <If when={state() === "active"}>
+                        <View
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            alignItems: "center",
+                            pointerEvents: "none",
+                          }}
+                        >
                           <View
                             style={{
-                              position: "absolute",
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              alignItems: "center",
-                              pointerEvents: "none",
+                              width: 22,
+                              height: 3,
+                              borderRadius: 99,
+                              backgroundColor: t().accent,
+                              boxShadow: t().isLight
+                                ? "0 0 12px rgba(184, 60, 11, 0.45)"
+                                : "0 0 14px rgba(255, 107, 61, 0.9)",
+                              opacity: state() === "active" ? 1 : 0,
+                              scale: state() === "active" ? 1 : 0.3,
+                              ...switchTransition("opacity, transform", 360),
                             }}
-                          >
-                            <View
-                              style={{
-                                width: 22,
-                                height: 3,
-                                borderRadius: 99,
-                                backgroundColor: t().accent,
-                                boxShadow: t().isLight
-                                  ? "0 0 12px rgba(184, 60, 11, 0.45)"
-                                  : "0 0 14px rgba(255, 107, 61, 0.9)",
-                              }}
-                            />
-                          </View>
-                        </If>
+                          />
+                        </View>
                       </View>
                     );
                   }}

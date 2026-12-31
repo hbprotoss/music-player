@@ -1,4 +1,4 @@
-import { expect, open, test, type App, type LayoutTreeNode, type StubRequest, type StubResponse } from "nsh/test";
+import { expect, open, test, type App, type LayoutTreeNode, type Platform, type StubRequest, type StubResponse } from "nsh/test";
 import { BASE, fakeServer, makeUser, TOKEN, type FakeServer, type FakeServerOptions } from "./testFixtures";
 
 const CLOCK_TIME = new Date("2026-12-29T09:00:00Z");
@@ -11,7 +11,7 @@ function headerOf(headers: Record<string, string> | undefined, name: string): st
   return undefined;
 }
 
-async function openApp(options: { server?: FakeServerOptions; storage?: Record<string, string> } = {}): Promise<{
+async function openApp(options: { server?: FakeServerOptions; storage?: Record<string, string>; platform?: Platform } = {}): Promise<{
   app: App;
   server: FakeServer;
 }> {
@@ -20,6 +20,7 @@ async function openApp(options: { server?: FakeServerOptions; storage?: Record<s
     clock: { time: CLOCK_TIME },
     storage: options.storage ?? null,
     network: server.routes,
+    platform: options.platform ?? null,
   });
   return { app, server };
 }
@@ -652,6 +653,30 @@ test("now playing: overlay slides over the main page which stays visible behind 
   expect(app.shows("id:immersive-scrim")).toBe(false);
 });
 
+test("queue sheet: on the web build the sheet plays its slide-out before it is removed", async () => {
+  const { app } = await openApp({ platform: "web" });
+  await app.waitFor("id:login-submit");
+  // 网页版默认与站点同源：无头环境里没有站点地址，显式填写测试服务器
+  await app.type("id:login-server", BASE);
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+  await app.press("id:np-queue");
+  await app.waitFor("id:queue-sheet");
+  // 入场滑入结束后弹层完全可见
+  await app.waitUntil(() => app.viewStyle("id:queue-sheet")?.effectiveOpacity === 1);
+
+  // 点击弹层外（遮罩左上角）收起：先播放与入场相反的下滑动画，动画期间抽屉仍在，播完才移除
+  await app.press("id:queue-backdrop", { position: { x: 10, y: 10 } });
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  expect(app.viewStyle("id:queue-sheet")?.effectiveOpacity).toBe(0);
+  await app.waitFor("id:queue-sheet", { state: "gone" });
+});
+
 test("now playing: dragging the cover down past the threshold closes it, otherwise it snaps back", async () => {
   const { app } = await openApp();
   await signIn(app);
@@ -913,6 +938,41 @@ test("profile: save display name and avatar; logout clears session and returns t
 /* ==========================================================================
    曲终行为
    ========================================================================== */
+test("playback: a restored position is not seeked before playback starts", async () => {
+  const saved = {
+    queue: ["t1"],
+    index: 0,
+    position: 24,
+    shuffle: false,
+    repeat: "list",
+    sourceLabel: "来自音乐库",
+    tracks: {
+      t1: {
+        id: "t1",
+        title: "夜行列车",
+        artist: "林深处",
+        album: "夜色温柔",
+        duration: 214,
+        starred: false,
+      },
+    },
+  };
+  const { app } = await openApp({
+    storage: { "shiyin-token": TOKEN, "shiyin-player": JSON.stringify(saved) },
+  });
+  await app.waitFor("id:mini-player");
+  expect(app.texts()).toContain("夜行列车");
+
+  await app.press("id:mini-toggle");
+  await app.waitUntil(() => app.audio().some((c) => c.command === "resume"));
+  // 续播位置要等真正开始播放（progress）后再跳转：加载完成时 seek 会中止 Windows 上的初始解码
+  expect(app.audio().some((c) => c.command === "seek")).toBe(false);
+  expect(app.audio().some((c) => c.command === "open" && c.src.includes("/t1/audio"))).toBe(true);
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+  expect(app.texts()).toContain("0:24");
+});
+
 test("playback: track end follows repeat mode (one / off / list)", async () => {
   const { app } = await openApp();
   await signIn(app);

@@ -200,7 +200,7 @@ export const upcoming = computed<{ track: Track; index: number }[]>(() => {
 let audio: AudioPlayer | null = null;
 /** 当前 AudioPlayer 对应的曲目 id，用于判断是否需要换歌 */
 let audioTrackId = "";
-/** 元数据尚未就绪时挂起的跳转位置（秒） */
+/** 尚未执行的跳转位置（秒）：等到真正开始播放（首个 progress）后再 seek */
 let pendingSeek: number | null = null;
 let playSeq = 0;
 let lastSaveAt = 0;
@@ -274,21 +274,28 @@ function ensureAudio(track: Track): AudioPlayer | null {
   player.on("load", (e) => {
     if (!isCurrent()) return;
     if (Number.isFinite(e.duration) && e.duration > 0) audioDuration.set(e.duration);
-    if (pendingSeek != null) {
-      const target = pendingSeek;
-      pendingSeek = null;
-      const max = e.duration > 0 ? e.duration : duration();
-      try {
-        player.seek(clampPosition(target, max));
-      } catch {
-        /* 忽略非法 seek */
-      }
-    }
   });
 
   player.on("progress", (e) => {
     if (!isCurrent()) return;
     if (Number.isFinite(e.duration) && e.duration > 0) audioDuration.set(e.duration);
+    // 挂起的跳转等到真正开始播放（首个 progress）后再执行：
+    // Windows Media Foundation 在刚加载完元数据时 SetCurrentTime 会中止初始解码，
+    // 报「The audio cannot be decoded (0x80004004)」。
+    if (pendingSeek != null) {
+      const target = pendingSeek;
+      pendingSeek = null;
+      if (target > 0.05) {
+        const pos = clampPosition(target, e.duration > 0 ? e.duration : duration());
+        position.set(pos);
+        try {
+          player.seek(pos);
+        } catch {
+          /* 忽略非法 seek */
+        }
+        return;
+      }
+    }
     if (Number.isFinite(e.currentTime)) {
       const pos = clampPosition(e.currentTime, e.duration > 0 ? e.duration : duration());
       position.set(pos);
@@ -309,12 +316,16 @@ function ensureAudio(track: Track): AudioPlayer | null {
     if (isCurrent()) handleTrackEnd();
   });
 
-  player.on("error", () => {
+  player.on("error", (e) => {
     if (!isCurrent()) return;
     isPlaying.set(false);
     buffering.set(false);
     syncMediaPlayback();
+    // 被浏览器自动播放策略拦下时由 play() 的 catch 给出更具体的提示，播放器保留可重试
+    if (e.code === "not-allowed") return;
     showToast("音频加载失败，请稍后重试");
+    // 释放失败的播放器，下次点击播放会按当前位置重建并重新挂起跳转
+    disposeAudio();
   });
 
   return player;
