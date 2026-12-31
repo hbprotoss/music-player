@@ -51,6 +51,7 @@ type musicHandler struct {
 	deps    MusicDeps
 	client  *navidrome.Client
 	catalog *navidrome.CatalogService
+	now     func() int64
 }
 
 func newMusicHandler(deps MusicDeps) *musicHandler {
@@ -66,10 +67,14 @@ func newMusicHandler(deps MusicDeps) *musicHandler {
 	if deps.CoverTimeout <= 0 {
 		deps.CoverTimeout = defaultCoverTO
 	}
-	return &musicHandler{deps: deps, client: client, catalog: catalog}
+	now := deps.Now
+	if now == nil {
+		now = func() int64 { return time.Now().UnixMilli() }
+	}
+	return &musicHandler{deps: deps, client: client, catalog: catalog, now: now}
 }
 
-// RegisterMusic registers the library, detail and lyrics routes.
+// RegisterMusic registers the library, detail, discovery and state routes.
 func RegisterMusic(mux *http.ServeMux, deps MusicDeps) {
 	h := newMusicHandler(deps)
 	requireAuth := auth.RequireAuth(deps.Users, deps.Sessions)
@@ -88,6 +93,13 @@ func RegisterMusic(mux *http.ServeMux, deps MusicDeps) {
 	mux.Handle("GET /api/artists/{id}", guard(h.artist))
 	mux.Handle("GET /api/playlists/{id}", guard(h.playlist))
 	mux.Handle("GET /api/tracks/{id}/lyrics", guard(h.lyrics))
+	mux.Handle("GET /api/search", guard(h.search))
+	mux.Handle("GET /api/discover", guard(h.discover))
+	mux.Handle("GET /api/moods", guard(h.moods))
+	mux.Handle("GET /api/moods/{id}", guard(h.mood))
+	mux.Handle("GET /api/starred", guard(h.starred))
+	mux.Handle("PUT /api/star", guard(h.star))
+	mux.Handle("POST /api/scrobble", guard(h.scrobble))
 }
 
 func (h *musicHandler) creds(r *http.Request) navidrome.Credentials {
