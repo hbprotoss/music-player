@@ -1,4 +1,4 @@
-import { expect, open, test, type App, type StubRequest, type StubResponse } from "nsh/test";
+import { expect, open, test, type App, type LayoutTreeNode, type StubRequest, type StubResponse } from "nsh/test";
 import { BASE, fakeServer, makeUser, TOKEN, type FakeServer, type FakeServerOptions } from "./testFixtures";
 
 const CLOCK_TIME = new Date("2026-12-29T09:00:00Z");
@@ -69,6 +69,19 @@ function audioOpens(app: App): string[] {
 function lastAudioOf(app: App, command: string) {
   const calls = app.audio().filter((c) => c.command === command);
   return calls[calls.length - 1];
+}
+
+/** 歌词行在窗口中的 y 坐标（随滚动偏移移动） */
+function lyricY(app: App, index: number): number {
+  const find = (nodes: LayoutTreeNode[]): LayoutTreeNode | undefined => {
+    for (const node of nodes) {
+      if (node.testID === `lyric-line-${index}`) return node;
+      const inner = find(node.children);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+  return find(app.layoutTree() as LayoutTreeNode[])?.frame.y ?? Number.NaN;
 }
 
 /* ==========================================================================
@@ -772,6 +785,79 @@ test("lyrics: load failure shows the message and retry", async () => {
     () => app.requests().filter((r) => r.url.includes("/api/tracks/t1/lyrics")).length >= 2,
   );
   expect(app.shows("text:歌词加载失败")).toBe(true);
+});
+
+test("lyrics: dragging the lyric list pauses auto-follow and resumes after a few seconds", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-lyrics");
+  await app.press("id:np-lyrics");
+  await app.waitFor("id:lyric-line-0");
+
+  const startY = lyricY(app, 0);
+  // 手指拖动歌词列表：内容上移约 120px
+  await app.scroll("id:lyric-line-0", 120);
+  const draggedY = lyricY(app, 0);
+  expect(draggedY).toBeLessThan(startY - 60);
+
+  // 暂停跟随期间用进度条跳到后面的歌词行：列表不应被自动拉回
+  const wave = app.layout("id:lyrics-wave");
+  expect(wave).not.toBeNull();
+  if (wave) {
+    await app.touch([
+      {
+        id: 1,
+        actions: [
+          { type: "down", target: "id:lyrics-wave", position: { x: wave.width * 0.9, y: wave.height * 0.5 } },
+          { type: "up" },
+        ],
+      },
+    ]);
+  }
+  await app.waitUntil(() => app.accessibility("id:lyric-line-3")?.selected === true);
+  await app.clock!.runFor(1000);
+  expect(Math.abs(lyricY(app, 0) - draggedY) < 2).toBe(true);
+
+  // 约 3 秒无操作后自动滚回当前行
+  await app.clock!.runFor(2500);
+  await app.waitUntil(() => Math.abs(lyricY(app, 0) - draggedY) > 20);
+  expect(app.accessibility("id:lyric-line-3")?.selected).toBe(true);
+
+  // 暂停期间点击歌词行：立即恢复跟随并滚回该句
+  await app.scroll("id:lyric-line-3", -80);
+  const browsedY = lyricY(app, 0);
+  await app.press("id:lyric-line-3");
+  await app.waitUntil(() => Math.abs(lyricY(app, 0) - browsedY) > 20);
+});
+
+test("lyrics: auto-follow resumes after the pause even when the active line did not change", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t1");
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-lyrics");
+  await app.press("id:np-lyrics");
+  await app.waitFor("id:lyric-line-0");
+
+  // 暂停播放，播放进度不再推进
+  await app.press("id:lyrics-play");
+  await app.waitUntil(() => app.accessibility("id:lyrics-play")?.label === "播放");
+  const startY = lyricY(app, 0);
+  await app.scroll("id:lyric-line-0", 120);
+  const draggedY = lyricY(app, 0);
+  expect(draggedY).toBeLessThan(startY - 60);
+
+  // 当前行没有变化，3 秒后仍要滚回当前行
+  await app.clock!.runFor(3200);
+  await app.waitUntil(() => Math.abs(lyricY(app, 0) - startY) < 2);
 });
 
 /* ==========================================================================

@@ -328,6 +328,74 @@ test("desktop lyrics: immersive two-column page, translation toggle and tap-to-s
   await app.waitFor("id:lib-tab-all");
 });
 
+test("desktop lyrics: mouse drag and wheel scroll the list and pause auto-follow", async () => {
+  const { app } = await openDesktop();
+  await startPlayingT1(app);
+  await app.press("id:dp-lyrics");
+  await app.waitFor("id:lyric-line-0");
+
+  const yOf = (index: number): number => nodeOf(app, `lyric-line-${index}`)?.frame.y ?? Number.NaN;
+
+  // 鼠标向上拖动歌词列表 → 内容上移
+  const startY = yOf(0);
+  await app.drag("id:lyric-line-0", { x: 0, y: -140 });
+  const draggedY = yOf(0);
+  expect(draggedY).toBeLessThan(startY - 60);
+
+  // 滚轮继续向下浏览
+  const beforeWheel = yOf(0);
+  await app.wheel("id:lyric-line-1", { y: 120 });
+  await app.waitUntil(() => yOf(0) < beforeWheel - 20);
+
+  // 拖动 / 滚轮后暂停跟随：跳到后面的歌词行，列表不被拉回
+  const wave = app.layout("id:lyrics-wave");
+  expect(wave).not.toBeNull();
+  if (wave) {
+    await app.touch([
+      {
+        id: 1,
+        actions: [
+          { type: "down", target: "id:lyrics-wave", position: { x: wave.width * 0.15, y: wave.height * 0.5 } },
+          { type: "up" },
+        ],
+      },
+    ]);
+  }
+  await app.waitUntil(() => app.accessibility("id:lyric-line-1")?.selected === true);
+  const browsedY = yOf(0);
+  await app.clock!.runFor(1000);
+  expect(Math.abs(yOf(0) - browsedY) < 2).toBe(true);
+
+  // 约 3 秒后自动滚回当前行
+  await app.clock!.runFor(2500);
+  await app.waitUntil(() => Math.abs(yOf(0) - browsedY) > 20);
+});
+
+test("desktop lyrics: holding a mouse drag longer than the resume delay stays paused until release", async () => {
+  const { app } = await openDesktop();
+  await startPlayingT1(app);
+  await app.press("id:dp-lyrics");
+  await app.waitFor("id:lyric-line-0");
+
+  const yOf = (index: number): number => nodeOf(app, `lyric-line-${index}`)?.frame.y ?? Number.NaN;
+  const startY = yOf(0);
+  await app.dragAndHold("id:lyric-line-0", { x: 0, y: -140 });
+  const heldY = yOf(0);
+  expect(heldY).toBeLessThan(startY - 60);
+
+  // 按住超过 3 秒：仍保持暂停，不因布局变化而抢滚动
+  await app.clock!.runFor(3500);
+  expect(yOf(0)).toBe(heldY);
+  await app.press("id:lyrics-translation");
+  await app.clock!.runFor(500);
+  expect(yOf(0)).toBe(heldY);
+
+  // 松手后约 3 秒才恢复跟随并滚回当前行
+  await app.drop();
+  await app.clock!.runFor(3200);
+  await app.waitUntil(() => Math.abs(yOf(0) - heldY) > 20);
+});
+
 /* ==========================================================================
    搜索快捷键：Mod + K
    ========================================================================== */

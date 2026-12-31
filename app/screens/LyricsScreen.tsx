@@ -1,5 +1,5 @@
-import type { ImageStyle, ScrollRef, Signal, TextStyle, ViewStyle } from "nsh";
-import { effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
+import type { GestureResponderEvent, ImageStyle, ResponderGestureState, ScrollRef, Signal, TextStyle, ViewStyle } from "nsh";
+import { cleanup, effect, Image, reduceMotion, resource, safeArea, Scroll, signal, Text, View, windowSize } from "nsh";
 import { ApiError, coverUrl } from "../api/client";
 import type { Lyrics, LyricsLine } from "../api/types";
 import { fetchLyrics } from "../api/music";
@@ -91,6 +91,9 @@ function chipStyle(): ViewStyle {
     backdropFilter: "blur(18px)",
   };
 }
+
+/** 用户手动浏览后恢复自动跟随的等待时间（毫秒） */
+const FOLLOW_RESUME_DELAY = 3000;
 
 function lineRowStyle(state: LineState, desktop: boolean): ViewStyle {
   return {
@@ -245,6 +248,63 @@ export function LyricsScreen() {
   const scroller = signal<ScrollRef | undefined>(undefined);
   const boxH = signal(0);
   const layouts = signal<Record<number, { y: number; height: number }>>({});
+  const followPaused = signal(false);
+  const scrollY = signal(0);
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastScrollKey = "";
+  let lastTrackKey = "";
+
+  const clearFollowTimer = (): void => {
+    if (resumeTimer !== undefined) {
+      clearTimeout(resumeTimer);
+      resumeTimer = undefined;
+    }
+  };
+  /** 暂停跟随但不计时：拖动进行中保持暂停，松手后才开始倒计时 */
+  const holdFollow = (): void => {
+    followPaused.set(true);
+    clearFollowTimer();
+  };
+  /** 从最后一次交互起等待 3 秒后恢复跟随 */
+  const scheduleResume = (): void => {
+    clearFollowTimer();
+    resumeTimer = setTimeout(() => {
+      resumeTimer = undefined;
+      lastScrollKey = "";
+      followPaused.set(false);
+    }, FOLLOW_RESUME_DELAY);
+  };
+  const pauseFollow = (): void => {
+    holdFollow();
+    scheduleResume();
+  };
+  const resumeFollow = (): void => {
+    clearFollowTimer();
+    lastScrollKey = "";
+    followPaused.set(false);
+  };
+  cleanup(() => clearFollowTimer());
+
+  /** 桌面鼠标拖动滚动歌词：Scroll 原生只支持触摸拖动与滚轮 */
+  let mouseDrag: { startOffset: number; startPageY: number } | null = null;
+  const onMouseDragStart = (e: GestureResponderEvent, g: ResponderGestureState): boolean =>
+    e.pointerType === "mouse" && Math.abs(g.dy) > 4 && Math.abs(g.dy) >= Math.abs(g.dx);
+  const onMouseDragGrant = (e: GestureResponderEvent): boolean => {
+    if (e.pointerType !== "mouse") return false;
+    mouseDrag = { startOffset: scrollY(), startPageY: e.pageY };
+    holdFollow();
+    return true;
+  };
+  const onMouseDragMove = (e: GestureResponderEvent): void => {
+    if (!mouseDrag) return;
+    const y = Math.max(0, mouseDrag.startOffset - (e.pageY - mouseDrag.startPageY));
+    scroller()?.scrollTo({ y, animated: false });
+  };
+  const onMouseDragEnd = (): void => {
+    if (!mouseDrag) return;
+    mouseDrag = null;
+    pauseFollow();
+  };
   const entered = signal(false);
   const listEntered = signal(false);
   const pageEntered = signal(!immersiveEnterSlide() || reduceMotion());
@@ -316,12 +376,25 @@ export function LyricsScreen() {
     const list = lines();
     const lay = layouts()[idx];
     const box = boxH();
-    if (!list[idx] || !lay || box <= 0) return;
-    scroller()?.scrollTo({ y: Math.max(0, lay.y + lay.height / 2 - box / 2), animated: !reduceMotion() });
+    const paused = followPaused();
+    if (paused || !list[idx] || !lay || box <= 0) return;
+    const y = Math.max(0, lay.y + lay.height / 2 - box / 2);
+    const key = `${idx}:${lay.y}:${lay.height}:${box}`;
+    if (key === lastScrollKey) return;
+    lastScrollKey = key;
+    scroller()?.scrollTo({ y, animated: !reduceMotion() });
+  });
+
+  effect(() => {
+    const id = hasCurrentTrack() ? currentTrack().id : "";
+    if (id === lastTrackKey) return;
+    lastTrackKey = id;
+    resumeFollow();
   });
 
   const ambientCover = (): string => (hasCurrentTrack() ? currentTrack().coverArt ?? "" : "");
   const repeatSeek = (index: number): void => {
+    resumeFollow();
     seekTo(lyricSeekTime(lines(), index, duration()));
   };
   const onToggleLike = (): void => {
@@ -888,6 +961,17 @@ export function LyricsScreen() {
                     ref={scroller}
                     scrollbar={false}
                     onLayout={(e) => boxH.set(e.bounds.size.height)}
+                    onScroll={(e) => scrollY.set(e.offset.y)}
+                    onScrollDragStart={holdFollow}
+                    onScrollDragEnd={pauseFollow}
+                    onMomentumStart={holdFollow}
+                    onMomentumEnd={pauseFollow}
+                    onWheel={pauseFollow}
+                    onMoveShouldSetResponder={onMouseDragStart}
+                    onResponderGrant={onMouseDragGrant}
+                    onResponderMove={onMouseDragMove}
+                    onResponderRelease={onMouseDragEnd}
+                    onResponderTerminate={onMouseDragEnd}
                     style={{
                       flex: 1,
                       minHeight: 0,
@@ -1195,7 +1279,18 @@ export function LyricsScreen() {
                   boxH.set(e.bounds.size.height);
                   markListEntered();
                 }}
-                style={{
+                onScroll={(e) => scrollY.set(e.offset.y)}
+                    onScrollDragStart={holdFollow}
+                    onScrollDragEnd={pauseFollow}
+                    onMomentumStart={holdFollow}
+                    onMomentumEnd={pauseFollow}
+                    onWheel={pauseFollow}
+                    onMoveShouldSetResponder={onMouseDragStart}
+                    onResponderGrant={onMouseDragGrant}
+                    onResponderMove={onMouseDragMove}
+                    onResponderRelease={onMouseDragEnd}
+                    onResponderTerminate={onMouseDragEnd}
+                    style={{
                   flex: 1,
                   minHeight: 0,
                   marginTop: 6,
