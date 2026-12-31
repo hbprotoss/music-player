@@ -128,14 +128,20 @@ function VolumeSlider() {
       accessibilityValue={{ min: 0, max: 100, now: percent(), text: `${percent()}%` }}
       onLayout={(e) => width.set(e.bounds.size.width)}
       onStartShouldSetResponder={() => true}
-      onResponderGrant={(e) => setFromX(e.locationX)}
+      onResponderGrant={(e) => {
+        setFromX(e.locationX);
+        // 返回 true 阻止外层原生手势接管，保证按住后能连续拖动
+        return true;
+      }}
       onResponderMove={(e) => setFromX(e.locationX)}
+      onResponderTerminationRequest={() => false}
       onPressDown={(e) => setFromX(e.position.x)}
       onPress={(e) => setFromX(e.position.x)}
       style={{ width: 96, height: 14, justifyContent: "center", marginLeft: 8 }}
     >
       <View
         style={{
+          pointerEvents: "none",
           height: 3,
           borderRadius: 99,
           backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.14)" : "rgba(245, 239, 228, 0.16)",
@@ -146,6 +152,7 @@ function VolumeSlider() {
       </View>
       <View
         style={{
+          pointerEvents: "none",
           position: "absolute",
           top: 1.5,
           left: `${percent()}%`,

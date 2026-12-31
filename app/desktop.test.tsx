@@ -251,6 +251,9 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   expect(volume !== undefined).toBe(true);
   await app.press("id:dp-volume", { position: { x: 24, y: 7 } });
   await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "25%");
+  // 按住拖动：连续跟随指针（从中点 48 拖到 28 → 29%），不会在旧值与 0 之间横跳
+  await app.drag("id:dp-volume", { x: -20, y: 0 });
+  await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "29%");
 
   // 队列：桌面端为右侧抽屉（宽 404，贴右满高）
   await app.press("id:dp-queue");
