@@ -275,6 +275,16 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   expect(app.shows("id:desktop-player")).toBe(true);
   expect(nodeOf(app, "np-play")?.frame.width).toBeGreaterThan(0);
 
+  // 正在播放页的音量滑块：位于播放控制与底部工具栏之间，与播放条共享音量
+  expect(app.accessibility("id:np-volume")?.value).toBe("29%");
+  const npVolume = nodeOf(app, "np-volume");
+  expect(npVolume !== undefined).toBe(true);
+  expect((npVolume?.frame.y ?? 0) > (nodeOf(app, "np-play")?.frame.y ?? 0)).toBe(true);
+  expect((npVolume?.frame.y ?? 0) < (nodeOf(app, "np-lyrics")?.frame.y ?? 0)).toBe(true);
+  await app.press("id:np-volume", { position: { x: (npVolume?.frame.width ?? 0) * 0.5, y: 16 } });
+  await app.waitUntil(() => app.accessibility("id:np-volume")?.value === "50%");
+  expect(app.accessibility("id:dp-volume")?.value).toBe("50%");
+
   // 正在播放页内打开队列，同样是右侧抽屉
   await app.press("id:np-queue");
   await app.waitFor("id:queue-sheet");

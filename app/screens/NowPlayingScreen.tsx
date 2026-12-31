@@ -4,6 +4,7 @@ import { coverUrl } from "../api/client";
 import { Art, Cover } from "../components/Cover";
 import { Icon, type IconName } from "../components/Icon";
 import { IconButton, EmptyState } from "../components/ui";
+import { VolumeSlider } from "../components/VolumeSlider";
 import { WaveBar } from "../components/WaveBar";
 import { formatTime } from "../lib/format";
 import { formatLabel } from "../lib/media";
@@ -36,6 +37,7 @@ import {
   toggleLike,
   togglePlay,
   toggleShuffle,
+  volume,
 } from "../state/player";
 import { queueSheetOpen, showToast } from "../state/ui";
 import { EASE, FONT_LATIN, FONT_SERIF, ON_COVER, t } from "../theme";
@@ -626,10 +628,40 @@ export function NowPlayingScreen() {
                     />
                   </View>
 
+                  {/* 音量：移动端贴近底部工具栏，桌面端位于播放控制与工具栏之间 */}
                   <View
                     style={{
-                      marginTop: isDesktop() ? 24 : "auto",
-                      paddingTop: isDesktop() ? 0 : compactLayout() ? 12 : 24,
+                      marginTop: isDesktop() ? 20 : "auto",
+                      paddingTop: isDesktop() ? 0 : compactLayout() ? 10 : 18,
+                      paddingLeft: isDesktop() ? 8 : 26,
+                      paddingRight: isDesktop() ? 8 : 26,
+                      flexShrink: 0,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                    }}
+                  >
+                    <Icon name="volume" size={17} color={t().text3} />
+                    <VolumeSlider testID="np-volume" style={{ flex: 1, height: 32 }} />
+                    <Text
+                      style={{
+                        width: 34,
+                        textAlign: "right",
+                        fontFamily: FONT_LATIN,
+                        fontSize: 12,
+                        letterSpacing: 0.36,
+                        lineHeight: 16,
+                        color: t().text3,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {`${Math.round(volume() * 100)}%`}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={{
+                      marginTop: isDesktop() ? 24 : compactLayout() ? 6 : 12,
                       paddingLeft: isDesktop() ? 8 : 30,
                       paddingRight: isDesktop() ? 8 : 30,
                       flexShrink: 0,

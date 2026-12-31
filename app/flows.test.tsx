@@ -580,6 +580,24 @@ test("now playing: audio commands, like, shuffle/repeat, wave seek, queue sheet 
     expect(Math.abs((seek?.position ?? 0) - 30) < 3).toBe(true);
   }
 
+  // 音量滑块：点击 50% 处 → 音频音量与本地存储同步
+  const npVolume = app.layout("id:np-volume");
+  expect(npVolume).not.toBeNull();
+  if (npVolume) {
+    await app.touch([
+      {
+        id: 1,
+        actions: [
+          { type: "down", target: "id:np-volume", position: { x: npVolume.width * 0.5, y: npVolume.height * 0.5 } },
+          { type: "up" },
+        ],
+      },
+    ]);
+    await app.waitUntil(() => app.accessibility("id:np-volume")?.value === "50%");
+    expect(lastAudioOf(app, "set")?.volume).toBe(0.5);
+    await waitStored(app, "shiyin-volume", (v) => v === 0.5);
+  }
+
   // 队列抽屉：列出接下来播放、点播、编辑移除、随机与相似开关
   await app.press("id:np-queue");
   await app.waitFor("id:queue-sheet");
