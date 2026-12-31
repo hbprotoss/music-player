@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	defaultCatalogTTLMs    = 60_000
-	defaultCatalogPageSize = 500
-	maxCatalogPages        = 1000
+	defaultCatalogTTLMs        = 60_000
+	defaultCatalogPageSize     = 500
+	defaultCatalogFetchTimeout = 10 * time.Second
+	maxCatalogPages            = 1000
 )
 
 // CatalogSnapshot holds the full library view fetched from Navidrome.
@@ -27,9 +28,10 @@ type CatalogClient interface {
 
 // CatalogOptions configures a CatalogService. Zero values use defaults.
 type CatalogOptions struct {
-	TTLMs    int64
-	PageSize int
-	Now      func() int64
+	TTLMs        int64
+	PageSize     int
+	Now          func() int64
+	FetchTimeout time.Duration
 }
 
 type catalogCacheEntry struct {
@@ -46,10 +48,11 @@ type catalogInflightEntry struct {
 // CatalogService caches each user's library snapshot with a TTL and
 // deduplicates concurrent fetches for the same user.
 type CatalogService struct {
-	client   CatalogClient
-	ttlMs    int64
-	pageSize int
-	now      func() int64
+	client       CatalogClient
+	ttlMs        int64
+	pageSize     int
+	now          func() int64
+	fetchTimeout time.Duration
 
 	mu          sync.Mutex
 	cache       map[int64]*catalogCacheEntry
@@ -71,14 +74,19 @@ func NewCatalogService(client CatalogClient, opts CatalogOptions) *CatalogServic
 	if now == nil {
 		now = func() int64 { return time.Now().UnixMilli() }
 	}
+	fetchTimeout := opts.FetchTimeout
+	if fetchTimeout <= 0 {
+		fetchTimeout = defaultCatalogFetchTimeout
+	}
 	return &CatalogService{
-		client:      client,
-		ttlMs:       ttl,
-		pageSize:    pageSize,
-		now:         now,
-		cache:       make(map[int64]*catalogCacheEntry),
-		inflight:    make(map[int64]*catalogInflightEntry),
-		generations: make(map[int64]int64),
+		client:       client,
+		ttlMs:        ttl,
+		pageSize:     pageSize,
+		now:          now,
+		fetchTimeout: fetchTimeout,
+		cache:        make(map[int64]*catalogCacheEntry),
+		inflight:     make(map[int64]*catalogInflightEntry),
+		generations:  make(map[int64]int64),
 	}
 }
 
@@ -106,7 +114,24 @@ func (c *CatalogService) GetLibrary(ctx context.Context, userID int64, creds Cre
 	c.inflight[userID] = entry
 	c.mu.Unlock()
 
-	snapshot, err := c.fetchLibrary(ctx, creds)
+	// Run the shared fetch detached from the initiator's request context so a
+	// single caller's cancellation cannot fail other concurrent waiters. The
+	// fetch is bounded by fetchTimeout and always closes entry.done.
+	go c.runFetch(userID, generation, entry, creds)
+
+	select {
+	case <-entry.done:
+		return entry.snapshot, entry.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (c *CatalogService) runFetch(userID int64, generation int64, entry *catalogInflightEntry, creds Credentials) {
+	fetchCtx, cancel := context.WithTimeout(context.Background(), c.fetchTimeout)
+	defer cancel()
+
+	snapshot, err := c.fetchLibrary(fetchCtx, creds)
 
 	c.mu.Lock()
 	if c.generations[userID] == generation && err == nil {
@@ -122,8 +147,6 @@ func (c *CatalogService) GetLibrary(ctx context.Context, userID int64, creds Cre
 	entry.err = err
 	close(entry.done)
 	c.mu.Unlock()
-
-	return snapshot, err
 }
 
 // Invalidate drops any cached or in-flight library for userID so the next call

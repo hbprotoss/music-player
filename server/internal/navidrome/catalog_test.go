@@ -449,6 +449,63 @@ func TestCatalogWaitingRespectsContextCancellation(t *testing.T) {
 	}
 }
 
+func TestCatalogFirstCallerCancelDoesNotFailWaiters(t *testing.T) {
+	c := Credentials{Username: "u", APIKey: "k"}
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	client := &fakeCatalogClient{fn: func(ctx context.Context, method string, _ map[string]any, _ Credentials) (map[string]any, error) {
+		if method == "search3" {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+			<-release
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return okSearch([]any{map[string]any{"id": "t1"}}, nil, nil), nil
+		}
+		return okPlaylists(), nil
+	}}
+	svc := NewCatalogService(client, CatalogOptions{})
+
+	firstCtx, cancelFirst := context.WithCancel(context.Background())
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := svc.GetLibrary(firstCtx, 1, c)
+		firstDone <- err
+	}()
+	<-started
+	cancelFirst()
+	if err := <-firstDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("first GetLibrary err = %v, want context.Canceled", err)
+	}
+
+	type result struct {
+		snap *CatalogSnapshot
+		err  error
+	}
+	second := make(chan result, 1)
+	go func() {
+		snap, err := svc.GetLibrary(context.Background(), 1, c)
+		second <- result{snap, err}
+	}()
+	// Give the second goroutine time to join the in-flight fetch.
+	time.Sleep(20 * time.Millisecond)
+	close(release)
+
+	res := <-second
+	if res.err != nil {
+		t.Fatalf("second GetLibrary error: %v", res.err)
+	}
+	if len(res.snap.Songs) != 1 || res.snap.Songs[0].ID != "t1" {
+		t.Fatalf("second snapshot songs = %+v", res.snap.Songs)
+	}
+	if got := len(client.callsOf("search3")); got != 1 {
+		t.Fatalf("search3 calls = %d, want 1", got)
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
