@@ -5,7 +5,7 @@
 | 阶段 | 位置 |
 | --- | --- |
 | Web 端账号管理后台（Vue 3 + Vite + TypeScript，仅保留登录与管理员账号管理） | `web/` |
-| 后端 BFF（Hono + `node:sqlite`，登录会话、账号管理与 Navidrome 凭据绑定） | `server/` |
+| 后端 BFF（Go 1.23 + `net/http` + `modernc.org/sqlite`，登录会话、账号管理与 Navidrome 凭据绑定） | `server/` |
 | NSH 跨平台原生客户端（Native Shell + TSX，音乐播放器；复用同一个 BFF） | `app/`（清单为根目录 `nsh.json`），见下文「NSH 原生客户端」 |
 | 界面设计稿 v0.2（静态展板：移动端 8 屏 / 桌面端 2 屏 / 设计规范） | [`design/index.html`](design/index.html)，浏览器直接打开 |
 
@@ -13,18 +13,20 @@
 
 ## 运行
 
+需要 Node.js 与 **Go 1.23+**（BFF 使用 Go 的 `net/http` 与 `modernc.org/sqlite`；确认 `go version` 输出至少为 `go1.23`）。
+
 ```bash
 npm install
 cp .env.example .env              # 填写 SESSION_SECRET、NAVIDROME_URL、ADMIN_USERNAME、ADMIN_PASSWORD_HASH
 npm run hash-password -- '你的密码' # 生成 ADMIN_PASSWORD_HASH（密码长度 8–128）
 npm run dev       # 同时启动前端（http://localhost:5173）与 BFF（http://localhost:8787）；已开 host，手机可连同一局域网访问
-npm run build     # 类型检查（管理后台 + BFF）+ 构建到 web/dist/
+npm run build     # 管理后台类型检查 + 构建到 web/dist/ + go build
 npm run preview   # 预览构建产物：http://localhost:4173（需同时运行 BFF）
-npm run typecheck # 只做类型检查
-npm test          # 运行前端与 BFF 测试
+npm run typecheck # 管理后台 vue-tsc 类型检查 + go vet
+npm test          # 运行前端测试（vitest）与 Go 测试（go test ./...）
 ```
 
-其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF，热重载）、`npm run start:server`（仅 BFF，不监听改动）。
+其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF）、`npm run start:server`（仅 BFF）、`npm run test:web`（仅前端测试）、`npm run test:server`（仅 Go 测试：`go -C server test ./...`）。也可以直接进入 `server/` 运行 `go test ./...`、`go vet ./...`、`go build ./...`（`CGO_ENABLED=0` 可编译）。
 
 登录与账号由 `server/` 下的 BFF 提供；`web/` 是 Vite 项目根目录（`index.html`、`public/`、`src/` 与构建产物 `web/dist/` 都在其中）。Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
 
@@ -37,7 +39,7 @@ npm test          # 运行前端与 BFF 测试
 - **范围**：只实现音乐播放器（登录、首页、音乐库、搜索、歌单 / 专辑 / 歌手详情、正在播放、播放队列、歌词、账号资料与外观主题）。**账号管理（`/admin/users`）仍然只在 Web 端操作**——原生端的资料页对管理员只显示一行提示。
 - **界面**：与设计稿一致的双主题「夜幕 / 晨雾」、字体与波形进度条。宽度 < 1024px 时使用移动端布局并铺满整个窗口，不再两侧留黑边——手机宽度（< 760px）单列全屏；760–1023px 宽屏移动端随窗口平滑放宽留白（20 → 32px）、歌手与歌单列表改为两列，播放队列改为右侧抽屉，正在播放 / 歌词内容列居中收束在 560px 内，登录与资料页居中限宽；桌面端（≥ 1024px，与 Web 版断点一致）自动切换为完整桌面布局——左侧导航与歌单侧栏（默认 252px，右缘可拖动调整 200–400px，可折叠为 72px 图标栏，宽度与折叠状态本地保存）、主内容区、底部三段式播放条（曲目信息 / 波形与播放控制 / 歌词、队列、音量），首页为编辑精选大卡 + 正在流行榜 + 四列专辑网格（专辑封面封顶 280px，窗口更宽时自动增加列数，移动端两列起、桌面端四列起），正在播放 / 歌词为全幅双栏布局，播放队列改为右侧抽屉，登录与启动页为独立全幅页面，支持 Mod+K 聚焦搜索；原生桌面端隐藏系统标题栏，改用悬浮在内容顶部的透明拖拽区与圆形窗口按钮（最小化 / 最大化 / 关闭，全屏时隐藏），侧栏顶部品牌区兼作拖拽区，与主界面融为一体。未移植 Web 端的 PWA 离线下载与启动页动画。
 - **会话**：登录时原生端在请求头带 `X-Session-Token: 1`，BFF 在响应体里额外返回 `token`（Web 端不发这个头，仍然只用 HttpOnly Cookie）。之后 `fetch` 请求带 `Authorization: Bearer <token>`；`<Image>` 与 `AudioPlayer` 无法自定义请求头的封面 / 音频地址改为附 `?st=<token>` 查询参数。勾选「记住我」时令牌写入 NSH Storage（`shiyin-token`）跨启动恢复；未勾选只留在内存里。收到 401 会清除本地会话并回到登录页；带令牌启动时若连不上服务器，则回退到上次缓存的用户信息（离线可看缓存与上次队列）。若连接的是未包含上述 BFF 改动的旧版服务端（登录响应不含 `token`），登录页会直接提示「服务端未返回登录令牌，请更新并重启后端服务」。
-- **服务器地址**：登录页「服务器地址」可填写 BFF 地址。原生端留空默认为 `http://127.0.0.1:8787`；Web 构建留空为与页面同源，也可显式填写 BFF 地址（此时需要把 Web 页面来源加入 BFF 的 `APP_ORIGINS`，跨域与预检由 `server/auth/cors.ts` 放行）。
+- **服务器地址**：登录页「服务器地址」可填写 BFF 地址。原生端留空默认为 `http://127.0.0.1:8787`；Web 构建留空为与页面同源，也可显式填写 BFF 地址（此时需要把 Web 页面来源加入 BFF 的 `APP_ORIGINS`，跨域与预检由 `server/internal/auth/cors.go` 放行）。
 - **需要 NSH CLI**（0.11 及以上，`nsh` 需在 PATH 中）：
 
   ```bash
@@ -54,10 +56,10 @@ npm test          # 运行前端与 BFF 测试
 - **测试**：`app/unit.test.ts` 覆盖格式化、歌词索引、播放上报、音质标签、头像预设等纯逻辑；`app/flows.test.tsx` 用 `nsh/test` 在无头引擎里走完整流程（登录 / 401 / 记住我与会话恢复、首页心情与主题切换、音乐库排序 / 专辑 / 歌单 / 歌手筛选、搜索防抖 / 高亮 / 历史、播放控制与 AudioPlayer 指令、队列抽屉、歌词同步与错误重试、资料保存与退出登录）；`app/desktop.test.tsx` 覆盖桌面端布局（1024px 断点响应与 760–1023px 宽屏移动端的铺满适配、侧栏与底部播放条、首页编辑精选 / 正在流行、队列右侧抽屉、沉浸歌词与 Mod+K 搜索快捷键）。假后端在 `app/testFixtures.ts`。
 - **与已移除的 Web 播放器的差异**：原生框架没有 Service Worker / 离线下载与 `HTMLAudioElement`，因此原生端不含整张歌单下载；Media Session 只接入了播放 / 暂停 / 停止（无进度与上一首 / 下一首）；「定时」「分享」「更多」「新建歌单」与队列抽屉的「自动播放相似歌曲」开关只是界面占位。
 - **BFF 为原生端做的增量改动**（均向后兼容 Web 端）：
-  - `server/auth/cookies.ts`：`readSessionToken` 依次读取 `Authorization: Bearer`、`?st=`、`shiyin_session` Cookie；
-  - `server/routes/auth.ts`：登录请求带 `X-Session-Token: 1` 时响应体返回 `{ user, token }`；
-  - `server/auth/cors.ts` + `server/app.ts`：对 `APP_ORIGINS` 白名单来源回显 CORS 头并处理 `OPTIONS` 预检（放行 `Authorization`、`X-Session-Token` 等请求头，暴露 `Content-Range` / `Accept-Ranges` / `Retry-After`）；
-  - `server/routes/nativeAuth.test.ts`：覆盖令牌登录、Bearer / `?st=` 鉴权与 CORS 预检。
+  - `server/internal/auth/cookies.go`：读取会话令牌依次尝试 `Authorization: Bearer`、`?st=`、`shiyin_session` Cookie；
+  - `server/internal/routes/auth.go`：登录请求带 `X-Session-Token: 1` 时响应体返回 `{ user, token }`；
+  - `server/internal/auth/cors.go` + `server/internal/app/app.go`：对 `APP_ORIGINS` 白名单来源回显 CORS 头并处理 `OPTIONS` 预检（放行 `Authorization`、`X-Session-Token` 等请求头，暴露 `Content-Range` / `Accept-Ranges` / `Retry-After`）；
+  - `server/internal/routes/native_auth_test.go`：覆盖令牌登录、Bearer / `?st=` 鉴权与 CORS 预检。
 - **代码结构**：`app/App.tsx`（启动、登录门、`NavStack` 路由与全局轻提示）；`app/theme.ts`（双主题调色板与字体）；`app/api/`（客户端与接口封装）；`app/state/`（会话、曲库、播放器、界面状态）；`app/lib/`（纯逻辑）；`app/components/` 与 `app/screens/`（界面）；`app/assets/`（图标、字体、内置封面与头像插画、应用图标）。`app/.nsh/` 与 `.nsh/` 是 NSH 生成的文件，已在 `.gitignore` 中忽略。
 
 ## 登录与账号
@@ -75,7 +77,7 @@ npm test          # 运行前端与 BFF 测试
 
 ## Navidrome 曲库与播放接口（BFF）
 
-`server/routes/music.ts` 在 `/api` 下提供曲库浏览与播放相关接口，均由 BFF 按当前登录用户绑定的 Navidrome 用户名与 API key 调用上游：
+`server/internal/routes/music.go`（以及 `music_library.go`、`music_detail.go`、`music_discover.go`、`music_media.go`）在 `/api` 下提供曲库浏览与播放相关接口，均由 BFF 按当前登录用户绑定的 Navidrome 用户名与 API key 调用上游：
 
 - **需要登录且已绑定 Navidrome**：未登录返回 `401 unauthenticated`；应用账号未绑定 Navidrome（或绑定已失效）返回 `409 navidrome_not_bound`。绑定由管理员在「管理家人账号」中完成。
 - **多用户隔离**：每个用户始终使用自己的 Navidrome 凭据请求上游，曲库缓存也按应用用户隔离；管理员只能访问自己的曲库与凭据，不能访问其他成员的凭据或曲库，管理权限也不会绕过数据隔离。
@@ -165,26 +167,27 @@ web/                      # Web 端账号管理后台（Vue 3 + Vite；Vite 项�
     │   ├── desktop.css   # PC 端布局与管理员控制台样式
     │   └── fonts.css     # 内置拉丁字体 @font-face
     └── composables/      # useDesktop（PC 端断点检测）
-server/                   # 后端 BFF
-├── tsconfig.json         # BFF 类型配置
-├── index.ts              # BFF 入口：读取 .env、加载配置、打开 SQLite 并监听 8787
-├── app.ts                # Hono 应用：健康检查、Origin 校验、鉴权与各路由挂载
-├── config.ts             # 环境变量解析与校验
-├── db.ts                 # node:sqlite 打开与表结构迁移
-├── types.ts              # AppEnv 等共享类型
-├── auth/                 # 密码哈希（argon2id）、会话仓库、Cookie、鉴权中间件、Origin 校验、登录限流、客户端 IP
-├── users/                # 用户仓库与初始管理员创建
-├── routes/               # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）、/api 音乐接口（曲库、搜索、封面、音频、收藏、播放上报）
-├── navidrome/            # Subsonic 客户端、曲库缓存、DTO 映射、绑定校验与错误映射
-├── security/             # API key 加密
-├── scripts/
-│   └── hash-password.ts  # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希
-└── test/                 # 测试辅助
+server/                   # 后端 BFF（Go module：github.com/hbprotoss/music-player/server）
+├── go.mod / go.sum       # Go 1.23 模块依赖（net/http、modernc.org/sqlite、golang.org/x/crypto、golang.org/x/text）
+├── cmd/
+│   ├── server/main.go    # BFF 入口：读取 .env（已有环境变量优先）、加载配置、打开 SQLite 并监听 8787
+│   └── hash-password/    # 生成 ADMIN_PASSWORD_HASH / 成员密码哈希的命令行入口
+└── internal/
+    ├── app/              # 应用装配：健康检查、中间件与各路由挂载
+    ├── config/           # 环境变量解析与校验
+    ├── db/               # modernc.org/sqlite 打开与表结构迁移
+    ├── auth/             # 密码哈希（argon2id）、会话仓库、Cookie、鉴权中间件、Origin 校验、登录限流、客户端 IP
+    ├── users/            # 用户仓库与初始管理员创建
+    ├── routes/           # /api/auth、/api/me、/api/admin（用户管理与 Navidrome 绑定）、/api 音乐接口（曲库、搜索、封面、音频、收藏、播放上报）
+    ├── navidrome/        # Subsonic 客户端、曲库缓存、DTO 映射、绑定校验与错误映射
+    ├── httpx/            # JSON 响应与错误映射适配
+    ├── security/         # API key 加密与密码校验
+    └── testutil/         # 测试辅助
 design/                   # 界面设计稿 v0.2（静态展板，保留作设计参考）
 docs/                     # 设计与实现文档（历史计划）
-vitest.config.ts          # 测试配置：server/**/*.test.ts 与 web/src/**/*.test.ts
+vitest.config.ts          # 前端测试配置：web/src/**/*.test.ts（Go 测试由 go test ./... 运行）
 nsh.json                  # NSH 客户端清单（NSH CLI 要求位于仓库根目录，指向 app/）
-package.json              # 单一 npm 包：脚本同时驱动 web/、server/ 与 nsh 命令
+package.json              # 单一 npm 包：脚本同时驱动 web/、Go 服务端（go -C server ...）与 nsh 命令
 .env.example              # 环境变量样例（端口、数据库、会话密钥、Navidrome、初始管理员、Origin 等）
 ```
 
