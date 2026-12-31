@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hbprotoss/music-player/server/internal/auth"
 	"github.com/hbprotoss/music-player/server/internal/config"
 	"github.com/hbprotoss/music-player/server/internal/db"
+	"github.com/hbprotoss/music-player/server/internal/security"
 )
 
 func newBootstrapDB(t *testing.T) *sql.DB {
@@ -46,7 +46,7 @@ func TestEnsureInitialAdminCreatesOnce(t *testing.T) {
 	if user.PasswordHash == "admin-pass-1" {
 		t.Fatal("password hash equals plaintext")
 	}
-	if !auth.VerifyPassword(user.PasswordHash, "admin-pass-1") {
+	if !security.VerifyPassword(user.PasswordHash, "admin-pass-1") {
 		t.Fatal("stored hash does not verify the configured password")
 	}
 }

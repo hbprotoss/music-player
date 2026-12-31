@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hbprotoss/music-player/server/internal/auth"
 	"github.com/hbprotoss/music-player/server/internal/config"
+	"github.com/hbprotoss/music-player/server/internal/security"
 )
 
 // EnsureInitialAdmin creates the first admin user when the users table is empty.
@@ -38,10 +38,10 @@ func EnsureInitialAdmin(db *sql.DB, cfg config.Config) error {
 		}
 		resolvedHash = passwordHash
 	} else {
-		if msg := auth.ValidatePassword(password); msg != "" {
+		if msg := security.ValidatePassword(password); msg != "" {
 			return fmt.Errorf("ADMIN_PASSWORD 不符合要求：%s", msg)
 		}
-		resolvedHash, err = auth.HashPassword(password)
+		resolvedHash, err = security.HashPassword(password)
 		if err != nil {
 			return err
 		}
