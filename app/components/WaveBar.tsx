@@ -17,9 +17,19 @@ export function buildWaveHeights(bars: number, seed: number): number[] {
   return list;
 }
 
+function clampProgress(progress: number): number {
+  return Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
+}
+
 export function waveCurIndex(progress: number, bars: number): number {
-  const clamped = Math.min(1, Math.max(0, progress));
-  return Math.min(bars - 1, Math.floor(clamped * bars));
+  return Math.min(bars - 1, Math.floor(clampProgress(progress) * bars));
+}
+
+/** 第 index 根波形条被进度覆盖的比例（0–1）：当前条按小数部分连续填充，拖动时不再按整根跳变 */
+export function waveBarFill(progress: number, bars: number, index: number): number {
+  const n = Math.max(1, Math.floor(bars));
+  const pos = clampProgress(progress) * n;
+  return Math.min(1, Math.max(0, pos - index));
 }
 
 export function WaveBar(props: {
@@ -42,7 +52,7 @@ export function WaveBar(props: {
   const interactive = (): boolean => props.interactive !== false;
   const heights = (): number[] => buildWaveHeights(barCount(), baseline());
   const curIndex = (): number => waveCurIndex(props.progress, barCount());
-  const percent = (): number => Math.round(Math.min(1, Math.max(0, props.progress)) * 100);
+  const percent = (): number => Math.round(clampProgress(props.progress) * 100);
 
   const seekAt = (x: number): void => {
     const w = width();
@@ -51,12 +61,7 @@ export function WaveBar(props: {
     props.onSeek?.(ratio);
   };
 
-  const barColor = (i: number): string => {
-    const p = t();
-    if (i < curIndex()) return p.accent;
-    if (i === curIndex()) return p.text;
-    return props.slim ? p.waveOffSlim : p.waveOff;
-  };
+  const barFill = (i: number): number => waveBarFill(props.progress, barCount(), i);
 
   return (
     <View
@@ -70,11 +75,15 @@ export function WaveBar(props: {
       onLayout={(e) => width.set(e.bounds.size.width)}
       onStartShouldSetResponder={() => interactive()}
       onResponderGrant={(e) => {
-        if (interactive()) seekAt(e.locationX);
+        if (!interactive()) return false;
+        seekAt(e.locationX);
+        // 返回 true 阻止外层 Scroll 等原生手势接管，保证按住后能连续拖动
+        return true;
       }}
       onResponderMove={(e) => {
         if (interactive()) seekAt(e.locationX);
       }}
+      onResponderTerminationRequest={() => false}
       style={[
         {
           flexDirection: "row",
@@ -94,10 +103,20 @@ export function WaveBar(props: {
               minWidth: 1.5,
               height: `${h()}%`,
               borderRadius: 999,
-              backgroundColor: barColor(i()),
+              backgroundColor: props.slim ? t().waveOffSlim : t().waveOff,
+              overflow: "hidden",
               pointerEvents: "none",
             }}
-          />
+          >
+            <View
+              style={{
+                width: `${barFill(i()) * 100}%`,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: i() === curIndex() ? t().text : t().accent,
+              }}
+            />
+          </View>
         )}
       </Each>
     </View>

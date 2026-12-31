@@ -29,6 +29,7 @@ import {
   sidebarEffectiveWidth,
 } from "./state/sidebar";
 import type { LyricsLine } from "./api/types";
+import { waveBarFill, waveCurIndex } from "./components/WaveBar";
 
 test("formatTime: m:ss with floor and guards", () => {
   expect(formatTime(0)).toBe("0:00");
@@ -272,4 +273,21 @@ test("sidebar drag preview: snaps to the icon rail below the threshold", () => {
   expect(sidebarEffectiveCollapsed()).toBe(false);
   cancelSidebarDrag();
   expect(sidebarEffectiveCollapsed()).toBe(false);
+});
+
+test("waveBarFill: continuous fill across the current bar", () => {
+  // 10 根条、进度 0.25：前 2 根填满，第 3 根填一半，之后为空
+  expect(waveBarFill(0.25, 10, 0)).toBe(1);
+  expect(waveBarFill(0.25, 10, 1)).toBe(1);
+  expect(waveBarFill(0.25, 10, 2)).toBeCloseTo(0.5);
+  expect(waveBarFill(0.25, 10, 3)).toBe(0);
+  // 同一根条内进度连续变化时填充比例随之连续变化
+  expect(waveBarFill(0.21, 10, 2)).toBeCloseTo(0.1);
+  expect(waveBarFill(0.29, 10, 2)).toBeCloseTo(0.9);
+  expect(waveCurIndex(0.29, 10)).toBe(2);
+  // 越界与非法值
+  expect(waveBarFill(-1, 10, 0)).toBe(0);
+  expect(waveBarFill(2, 10, 9)).toBe(1);
+  expect(waveBarFill(Number.NaN, 10, 0)).toBe(0);
+  expect(waveBarFill(0.5, 0, 0)).toBeCloseTo(0.5);
 });

@@ -628,6 +628,43 @@ test("now playing: audio commands, like, shuffle/repeat, wave seek, queue sheet 
   expect(app.accessibility("id:continue-play")?.label).toBe("播放 城市微光");
 });
 
+test("now playing: dragging the wave scrubs continuously between bars", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-library");
+  await app.waitFor("id:track-t2");
+  await app.press("id:track-t2");
+  await app.waitFor("id:mini-player");
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+
+  const wave = app.layout("id:np-wave");
+  expect(wave).not.toBeNull();
+  if (!wave) return;
+  const ratios = [0.137, 0.251, 0.433, 0.617];
+  const y = wave.height * 0.5;
+  await app.touch([
+    {
+      id: 1,
+      actions: [
+        { type: "down", target: "id:np-wave", position: { x: wave.width * ratios[0], y } },
+        ...ratios.slice(1).map((r) => ({ type: "move" as const, position: { x: wave.width * r, y } })),
+        { type: "up" },
+      ],
+    },
+  ]);
+  // 每次移动都按连续比例跳转，而不是吸附到波形条（54 条时每条约 1.85%）
+  const seeks = app
+    .audio()
+    .filter((c) => c.command === "seek")
+    .map((c) => c.position ?? 0);
+  expect(seeks.length).toBe(ratios.length);
+  for (let i = 0; i < ratios.length; i++) {
+    expect(Math.abs(seeks[i] - ratios[i] * 60)).toBeLessThan(0.5);
+  }
+  expect(app.accessibility("id:np-wave")?.value).toBe("62%");
+});
+
 test("now playing: overlay slides over the main page which stays visible behind it", async () => {
   const { app } = await openApp();
   await signIn(app);
