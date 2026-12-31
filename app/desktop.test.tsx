@@ -198,6 +198,16 @@ test("desktop sidebar: navigation, playlist, profile and theme toggle", async ()
   expect(app.accessibility("id:side-nav-library")?.selected).toBe(true);
   expect(app.accessibility("id:side-nav-home")?.selected).toBe(false);
 
+  // 我的收藏在侧栏中位于音乐库之后
+  const navY = (id: string): number => nodeOf(app, id)?.frame.y ?? Number.NaN;
+  expect(navY("side-nav-library") < navY("side-nav-favorites")).toBe(true);
+  expect(navY("side-nav-favorites") < navY("side-nav-search")).toBe(true);
+  await app.press("id:side-nav-favorites");
+  await app.waitFor("id:favorites-empty");
+  expect(app.accessibility("id:side-nav-favorites")?.selected).toBe(true);
+  await app.press("id:side-nav-library");
+  await app.waitFor("id:lib-tab-all");
+
   // 桌面端专辑网格为四列：每张专辑卡片宽度约为内容区四分之一
   await app.press("id:lib-tab-albums");
   await app.waitFor("id:album-al1");

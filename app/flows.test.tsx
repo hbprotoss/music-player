@@ -1066,3 +1066,82 @@ test("playback: track end follows repeat mode (one / off / list)", async () => {
   await app.waitUntil(() => audioOpens(app).some((src) => src.includes("/t1/audio")));
   expect(app.texts()).toContain("夜行列车");
 });
+
+test("favorites: tab opens the favorites page with an empty state and library navigation", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("id:favorites-empty");
+  expect(app.texts()).toContain("还没有收藏");
+  expect(app.accessibility("id:tab-favorites")?.selected).toBe(true);
+  await app.press("text:去音乐库");
+  await app.waitFor("id:lib-tab-all");
+});
+
+test("favorites: library load failure shows an error instead of the empty state", async () => {
+  const { app } = await openApp({
+    server: { failure: { match: "/api/songs", status: 500, code: "upstream_error", message: "曲库暂时不可用" } },
+  });
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("text:加载失败");
+  expect(app.texts()).toContain("曲库暂时不可用");
+  expect(app.shows("id:favorites-empty")).toBe(false);
+});
+
+test("favorites: starred album expands its songs, dedupes explicit likes and unfavoriting removes derived songs", async () => {
+  const { app, server } = await openApp();
+  server.state.starred.album = ["al1"];
+  server.state.starred.song = ["t2"];
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("id:fav-album-al1");
+
+  // 专辑区只有收藏的专辑
+  expect(app.shows("id:fav-album-al2")).toBe(false);
+
+  // 歌曲区：单独喜欢的 t2 在前，专辑带入的 t1、t3 按曲序在后；t1 只出现一次且不是单独喜欢
+  expect(app.shows("id:track-t2")).toBe(true);
+  expect(app.shows("id:track-t1")).toBe(true);
+  expect(app.shows("id:track-t3")).toBe(true);
+  expect(app.texts().filter((s) => s === "夜行列车").length).toBe(1);
+  expect(app.texts()).toContain("来自专辑《夜色温柔》");
+  expect(app.texts().filter((s) => s === "来自专辑《夜色温柔》").length).toBe(2);
+  expect(app.accessibility("id:track-like-t1")?.pressed).toBe("false");
+
+  // 播放：以收藏歌曲列表为队列
+  await app.press("id:track-t1");
+  await app.waitFor("id:mini-player");
+  expect(audioOpens(app).some((src) => src.includes("/api/tracks/t1/audio?st=" + TOKEN))).toBe(true);
+  await waitStored(app, "shiyin-player", (v) => {
+    const p = v as { sourceLabel?: string; index?: number; queue?: string[] };
+    return (
+      p.sourceLabel === "来自我的收藏" &&
+      p.index === 1 &&
+      JSON.stringify(p.queue) === JSON.stringify(["t2", "t1", "t3"])
+    );
+  });
+  await app.press("id:mini-open");
+  await app.waitFor("id:np-play");
+  expect(app.texts()).toContain("来自我的收藏");
+  await app.press("id:np-close");
+  await app.waitUntil(() => !app.shows("id:np-play"));
+  await app.waitFor("id:track-like-t1");
+
+  // 专辑带入的歌点心形变为单独喜欢
+  await app.press("id:track-like-t1");
+  await waitStored(app, "shiyin-liked", (v) => Array.isArray(v) && v.includes("t1"));
+  expect(app.texts()).toContain("林深处 · 夜色温柔");
+
+  // 进入专辑取消收藏后返回：带入的 t3 消失，单独喜欢的 t1、t2 保留
+  await app.press("id:fav-album-al1");
+  await app.waitFor("id:collection-like");
+  await app.press("id:collection-like");
+  await app.waitFor("text:已取消收藏");
+  await app.press("id:collection-back");
+  await app.waitFor("id:track-t2");
+  expect(app.shows("id:fav-album-al1")).toBe(false);
+  expect(app.shows("id:track-t3")).toBe(false);
+  expect(app.shows("id:track-t1")).toBe(true);
+  expect(app.texts()).not.toContain("来自专辑《夜色温柔》");
+});

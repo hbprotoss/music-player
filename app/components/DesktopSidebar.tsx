@@ -32,6 +32,7 @@ import { Icon, type IconName } from "./Icon";
 const NAV_ITEMS: { id: TabName; label: string; icon: IconName }[] = [
   { id: "home", label: "首页", icon: "home" },
   { id: "library", label: "音乐库", icon: "disc" },
+  { id: "favorites", label: "我的收藏", icon: "heart" },
   { id: "search", label: "搜索", icon: "search" },
 ];
 
@@ -106,6 +107,7 @@ export function DesktopSidebar(props: { hidden?: boolean }) {
     if (!r) return false;
     if (id === "home") return r.name === "home";
     if (id === "library") return r.name === "library" || r.name === "playlist" || r.name === "album";
+    if (id === "favorites") return r.name === "favorites";
     return r.name === "search";
   };
 
