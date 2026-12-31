@@ -79,6 +79,12 @@ func New(deps Deps) (*App, error) {
 		Users:    userRepo,
 		Sessions: sessionRepo,
 	})
+	routes.RegisterAdmin(mux, routes.AdminDeps{
+		Config:     cfg,
+		Users:      userRepo,
+		Sessions:   sessionRepo,
+		HTTPClient: httpClient,
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "接口不存在")
 	})
