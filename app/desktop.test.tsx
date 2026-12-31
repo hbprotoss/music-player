@@ -265,13 +265,40 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   await app.drag("id:dp-volume", { x: -20, y: 0 });
   await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "29%");
 
-  // 队列：桌面端为右侧抽屉（宽 404，贴右满高）
+  // 队列：桌面端为右侧抽屉（宽 404）；底部播放条可见时抽屉停在播放条上方，不遮挡控制条
   await app.press("id:dp-queue");
   await app.waitFor("id:queue-sheet");
   const sheet = nodeOf(app, "queue-sheet");
   expect(sheet?.frame.width).toBe(404);
-  expect(sheet?.frame.height).toBe(900);
+  expect(sheet?.frame.height).toBe(812);
   expect(sheet?.frame.x).toBe(876);
+  expect(sheet?.frame.y).toBe(0);
+  // 遮罩同样让出侧栏与播放条，只覆盖内容区
+  expect(nodeOf(app, "queue-backdrop")?.frame).toEqual({ x: 252, y: 0, width: 1028, height: 812 });
+  // 队列打开时播放条仍可操作，且不会因此收起队列
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "播放");
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "暂停");
+  // 侧栏同样不在遮罩内：队列打开时仍可收起侧栏，遮罩左边界跟随侧栏宽度
+  await app.press("id:side-collapse");
+  await app.waitUntil(() => nodeOf(app, "queue-backdrop")?.frame.x === 72);
+  await app.press("id:side-collapse");
+  await app.waitUntil(() => nodeOf(app, "queue-backdrop")?.frame.x === 252);
+  // 点遮罩收起队列，退场动画播完才移除
+  await app.press("id:queue-backdrop", { position: { x: 20, y: 20 } });
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+  // 再次打开：Esc 同样收起
+  await app.press("id:dp-queue");
+  await app.waitFor("id:queue-sheet");
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+  // 再打开一次，验证关闭按钮的退场动画
+  await app.press("id:dp-queue");
+  await app.waitFor("id:queue-sheet");
+  await app.waitUntil(() => app.viewStyle("id:queue-sheet")?.effectiveOpacity === 1);
   // 收起时先播放与入场相反的下滑退场，动画期间抽屉仍在，播完才移除
   await app.press("id:queue-close");
   expect(app.shows("id:queue-sheet")).toBe(true);
@@ -295,9 +322,13 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   await app.waitUntil(() => app.accessibility("id:np-volume")?.value === "50%");
   expect(app.accessibility("id:dp-volume")?.value).toBe("50%");
 
-  // 正在播放页内打开队列，同样是右侧抽屉
+  // 正在播放页内打开队列：沉浸页盖住了播放条，抽屉保持整窗满高
   await app.press("id:np-queue");
   await app.waitFor("id:queue-sheet");
+  const npSheet = nodeOf(app, "queue-sheet");
+  expect(npSheet?.frame.height).toBe(900);
+  expect(npSheet?.frame.y).toBe(0);
+  expect(nodeOf(app, "queue-backdrop")?.frame).toEqual({ x: 0, y: 0, width: 1280, height: 900 });
   await app.press("id:queue-close");
   await app.waitUntil(() => !app.shows("id:queue-sheet"));
 

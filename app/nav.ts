@@ -40,6 +40,12 @@ export function topRoute(): Route | undefined {
   return routes[routes.length - 1];
 }
 
+/** 沉浸页（正在播放 / 歌词）：桌面端整窗覆盖，侧栏与底部播放条让出 */
+export function isImmersive(): boolean {
+  const name = topRoute()?.name;
+  return name === "now-playing" || name === "lyrics";
+}
+
 export function back(): void {
   if (nav.routes().length > 1) nav.pop();
 }

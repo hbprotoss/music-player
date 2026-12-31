@@ -11,6 +11,7 @@ import { kick } from "./lib/async";
 import {
   HOME_ROUTE,
   immersiveScrim,
+  isImmersive,
   nav,
   nowPlayingClosing,
   nowPlayingDragY,
@@ -91,12 +92,6 @@ function BootScreen() {
       </Text>
     </View>
   );
-}
-
-/** 沉浸页（正在播放 / 歌词）：桌面端整窗覆盖，侧栏与播放条让出 */
-function isImmersive(): boolean {
-  const name = topRoute()?.name;
-  return name === "now-playing" || name === "lyrics";
 }
 
 /** 轻提示距窗口底部的高度：手机在停靠区上方，桌面在播放条上方 */

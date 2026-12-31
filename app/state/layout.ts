@@ -11,6 +11,9 @@ import {
   mobileGutterWidth,
 } from "../lib/layout";
 
+/** 桌面端底部播放条高度 */
+export const DESKTOP_PLAYER_HEIGHT = 88;
+
 /** 当前窗口是否使用桌面端布局：侧栏 + 底部播放条 + 宽屏内容区 */
 export const isDesktop = computed(() => isDesktopWidth(windowSize().width));
 

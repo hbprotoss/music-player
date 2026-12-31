@@ -6,7 +6,7 @@ import type { TextStyle, ViewStyle } from "nsh";
 import { effect, Text, View } from "nsh";
 import { formatTime } from "../lib/format";
 import { openLyrics, openNowPlaying, topRoute } from "../nav";
-import { isNarrowDesktop } from "../state/layout";
+import { DESKTOP_PLAYER_HEIGHT, isNarrowDesktop } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
@@ -35,7 +35,7 @@ import { WaveBar } from "./WaveBar";
 function barStyle(): ViewStyle {
   const p = t();
   return {
-    height: 88,
+    height: DESKTOP_PLAYER_HEIGHT,
     flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
