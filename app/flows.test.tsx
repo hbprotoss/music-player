@@ -1145,3 +1145,24 @@ test("favorites: starred album expands its songs, dedupes explicit likes and unf
   expect(app.shows("id:track-t1")).toBe(true);
   expect(app.texts()).not.toContain("来自专辑《夜色温柔》");
 });
+
+test("favorites: play all plays the favorites song list from the top", async () => {
+  const { app, server } = await openApp();
+  server.state.starred.album = ["al1"];
+  server.state.starred.song = ["t2"];
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("id:favorites-play-all");
+
+  await app.press("id:favorites-play-all");
+  await app.waitFor("id:mini-player");
+  expect(audioOpens(app)[0]).toBe(`${BASE}/api/tracks/t2/audio?st=${TOKEN}`);
+  await waitStored(app, "shiyin-player", (v) => {
+    const p = v as { sourceLabel?: string; index?: number; queue?: string[] };
+    return (
+      p.sourceLabel === "来自我的收藏" &&
+      p.index === 0 &&
+      JSON.stringify(p.queue) === JSON.stringify(["t2", "t1", "t3"])
+    );
+  });
+});

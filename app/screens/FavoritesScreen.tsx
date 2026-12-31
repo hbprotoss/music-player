@@ -5,7 +5,7 @@ import { AlbumCard, AlbumGrid } from "../components/AlbumCard";
 import { Dock } from "../components/Dock";
 import { eyebrowStyle } from "../components/forms";
 import { TrackRow } from "../components/TrackRow";
-import { EmptyState, emptyNoteStyle, SectionTitle } from "../components/ui";
+import { EmptyState, emptyNoteStyle, PrimaryButton, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { openLibrary } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
@@ -43,6 +43,12 @@ export function FavoritesScreen() {
     const list = view().tracks.map((f) => f.track);
     const idx = list.findIndex((tr) => tr.id === track.id);
     playTracks(list, Math.max(0, idx), "来自我的收藏");
+  };
+
+  const playAllSongs = (): void => {
+    const list = view().tracks.map((f) => f.track);
+    if (!list.length) return;
+    playTracks(list, 0, "来自我的收藏");
   };
 
   return (
@@ -111,8 +117,24 @@ export function FavoritesScreen() {
             </If>
 
             <If when={view().tracks.length > 0}>
-              <View style={{ marginTop: isDesktop() ? 30 : 26 }}>
+              <View
+                style={{
+                  marginTop: isDesktop() ? 30 : 26,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
                 <SectionTitle title="歌曲" en="Songs" />
+                <PrimaryButton
+                  testID="favorites-play-all"
+                  label="播放全部"
+                  icon="play"
+                  iconSize={14}
+                  onPress={playAllSongs}
+                  style={{ height: 36, paddingHorizontal: 16 }}
+                />
               </View>
               <View style={{ marginTop: 4 }}>
                 <Each of={view().tracks} key={(f) => f.track.id}>
