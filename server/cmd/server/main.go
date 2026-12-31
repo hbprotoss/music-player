@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -51,8 +52,31 @@ func loadDotEnv(path string) map[string]string {
 	return values
 }
 
-func loadEnv() map[string]string {
-	env := loadDotEnv(".env")
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// resolveBaseDir picks the directory that holds .env and anchors relative DB paths.
+// When launched from the Go module root (e.g. via `go -C server run ./cmd/server`)
+// without its own .env, the parent repository root is used so behavior matches
+// launching from the repository root.
+func resolveBaseDir(cwd string) string {
+	if fileExists(filepath.Join(cwd, "go.mod")) && !fileExists(filepath.Join(cwd, ".env")) {
+		return filepath.Dir(cwd)
+	}
+	return cwd
+}
+
+func resolveDBPath(baseDir, dbPath string) string {
+	if dbPath == ":memory:" || filepath.IsAbs(dbPath) {
+		return dbPath
+	}
+	return filepath.Join(baseDir, dbPath)
+}
+
+func loadEnv(baseDir string) map[string]string {
+	env := loadDotEnv(filepath.Join(baseDir, ".env"))
 	for _, entry := range os.Environ() {
 		key, value, ok := strings.Cut(entry, "=")
 		if !ok {
@@ -64,10 +88,16 @@ func loadEnv() map[string]string {
 }
 
 func main() {
-	cfg, err := config.Load(loadEnv())
+	cwd, err := os.Getwd()
 	if err != nil {
 		log.Fatal(err)
 	}
+	baseDir := resolveBaseDir(cwd)
+	cfg, err := config.Load(loadEnv(baseDir))
+	if err != nil {
+		log.Fatal(err)
+	}
+	cfg.DBPath = resolveDBPath(baseDir, cfg.DBPath)
 	database, err := db.Open(cfg.DBPath)
 	if err != nil {
 		log.Fatal(err)

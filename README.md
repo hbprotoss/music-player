@@ -15,6 +15,8 @@
 
 需要 Node.js 与 **Go 1.23+**（BFF 使用 Go 的 `net/http` 与 `modernc.org/sqlite`；确认 `go version` 输出至少为 `go1.23`）。
 
+> `go -C server` 会把工作目录切到 `server/`；服务入口会自动识别仓库根目录，因此 `.env` 与相对的 `DB_PATH` 始终相对仓库根目录解析（`server/` 下存在自己的 `.env` 时以 `server/` 为准）。
+
 ```bash
 npm install
 cp .env.example .env              # 填写 SESSION_SECRET、NAVIDROME_URL、ADMIN_USERNAME、ADMIN_PASSWORD_HASH
