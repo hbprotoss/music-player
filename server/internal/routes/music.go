@@ -93,6 +93,8 @@ func RegisterMusic(mux *http.ServeMux, deps MusicDeps) {
 	mux.Handle("GET /api/artists/{id}", guard(h.artist))
 	mux.Handle("GET /api/playlists/{id}", guard(h.playlist))
 	mux.Handle("GET /api/tracks/{id}/lyrics", guard(h.lyrics))
+	mux.Handle("GET /api/cover/{coverArtId}", guard(h.cover))
+	mux.Handle("GET /api/tracks/{id}/audio", guard(h.audio))
 	mux.Handle("GET /api/search", guard(h.search))
 	mux.Handle("GET /api/discover", guard(h.discover))
 	mux.Handle("GET /api/moods", guard(h.moods))
