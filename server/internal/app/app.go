@@ -10,6 +10,7 @@ import (
 	"github.com/hbprotoss/music-player/server/internal/db"
 	"github.com/hbprotoss/music-player/server/internal/httpx"
 	"github.com/hbprotoss/music-player/server/internal/navidrome"
+	"github.com/hbprotoss/music-player/server/internal/routes"
 	"github.com/hbprotoss/music-player/server/internal/users"
 )
 
@@ -66,6 +67,17 @@ func New(deps Deps) (*App, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	routes.RegisterAuth(mux, routes.AuthDeps{
+		Config:   cfg,
+		Users:    userRepo,
+		Sessions: sessionRepo,
+		Limiter:  limiter,
+		Sleep:    sleep,
+	})
+	routes.RegisterMe(mux, routes.MeDeps{
+		Users:    userRepo,
+		Sessions: sessionRepo,
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "接口不存在")
