@@ -91,3 +91,42 @@ func TestRootReturnsJSON404(t *testing.T) {
 		t.Fatalf("body = %q, want %q", got, want)
 	}
 }
+
+func TestHTTPClientDefaultsAndInjection(t *testing.T) {
+	cfg, err := config.Load(map[string]string{
+		"SESSION_SECRET": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		"NAVIDROME_URL":  "https://music.example.com",
+		"ADMIN_USERNAME": "admin",
+		"ADMIN_PASSWORD": "admin-pass-1",
+	})
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+
+	database, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { database.Close() })
+	defaulted, err := app.New(app.Deps{Config: cfg, DB: database})
+	if err != nil {
+		t.Fatalf("app.New default: %v", err)
+	}
+	if defaulted.HTTPClient != http.DefaultClient {
+		t.Fatal("nil HTTPClient was not defaulted to http.DefaultClient")
+	}
+
+	injected := &http.Client{}
+	database2, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { database2.Close() })
+	custom, err := app.New(app.Deps{Config: cfg, DB: database2, HTTPClient: injected})
+	if err != nil {
+		t.Fatalf("app.New injected: %v", err)
+	}
+	if custom.HTTPClient != injected {
+		t.Fatal("injected HTTPClient was not retained on App")
+	}
+}

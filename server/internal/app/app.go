@@ -25,14 +25,15 @@ type Deps struct {
 
 // App holds the assembled HTTP handler and supporting repositories.
 type App struct {
-	Handler  http.Handler
-	Config   config.Config
-	DB       *sql.DB
-	Users    *users.Repo
-	Sessions *auth.SessionRepo
-	Limiter  *auth.LoginRateLimiter
-	Sleep    func(time.Duration)
-	Catalog  *navidrome.CatalogService
+	Handler    http.Handler
+	Config     config.Config
+	DB         *sql.DB
+	Users      *users.Repo
+	Sessions   *auth.SessionRepo
+	Limiter    *auth.LoginRateLimiter
+	Sleep      func(time.Duration)
+	HTTPClient *http.Client
+	Catalog    *navidrome.CatalogService
 }
 
 // New migrates the database, ensures the initial admin exists and builds the app handler.
@@ -53,6 +54,10 @@ func New(deps Deps) (*App, error) {
 	if sleep == nil {
 		sleep = time.Sleep
 	}
+	httpClient := deps.HTTPClient
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
 
 	userRepo := users.NewRepo(deps.DB)
 	sessionRepo := auth.NewSessionRepo(deps.DB, cfg.SessionSecret, now)
@@ -69,13 +74,14 @@ func New(deps Deps) (*App, error) {
 	handler := auth.CORS(cfg)(auth.OriginGuard(cfg)(mux))
 
 	return &App{
-		Handler:  handler,
-		Config:   cfg,
-		DB:       deps.DB,
-		Users:    userRepo,
-		Sessions: sessionRepo,
-		Limiter:  limiter,
-		Sleep:    sleep,
-		Catalog:  deps.Catalog,
+		Handler:    handler,
+		Config:     cfg,
+		DB:         deps.DB,
+		Users:      userRepo,
+		Sessions:   sessionRepo,
+		Limiter:    limiter,
+		Sleep:      sleep,
+		HTTPClient: httpClient,
+		Catalog:    deps.Catalog,
 	}, nil
 }
