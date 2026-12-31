@@ -323,6 +323,19 @@ test("deriveFavorites: favorite albums sort by title and unknown albums are skip
   expect(view.tracks.map((f) => f.fromAlbum?.id)).toEqual(["a", "b"]);
 });
 
+test("deriveFavorites: album songs sort by disc then track ascending, missing fields as 0, stable ties", () => {
+  const albums = [{ ...ALBUMS[0], id: "al1" }];
+  const songs = [
+    { ...TRACKS[0], id: "d2t1", albumId: "al1", discNumber: 2, track: 1 },
+    { ...TRACKS[0], id: "d1t5", albumId: "al1", discNumber: 1, track: 5 },
+    { ...TRACKS[0], id: "d1t2a", albumId: "al1", discNumber: 1, track: 2 },
+    { ...TRACKS[0], id: "none", albumId: "al1", discNumber: undefined, track: undefined },
+    { ...TRACKS[0], id: "d1t2b", albumId: "al1", discNumber: 1, track: 2 },
+  ];
+  const view = deriveFavorites(songs, albums, [], ["album:al1"]);
+  expect(view.tracks.map((f) => f.track.id)).toEqual(["none", "d1t2a", "d1t2b", "d1t5", "d2t1"]);
+});
+
 test("deriveFavorites: nothing starred yields empty view", () => {
   expect(deriveFavorites(TRACKS, ALBUMS, [], [])).toEqual({ albums: [], tracks: [] });
 });

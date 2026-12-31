@@ -36,7 +36,7 @@ export function TabBar(props: { active?: TabName }) {
               accessibilityState={{ selected: active() }}
               onPress={() => switchTab(tab().id)}
               activeStyle={{ opacity: 0.7 }}
-              style={{ alignItems: "center", gap: 3, minWidth: 78 }}
+              style={{ alignItems: "center", gap: 3, minWidth: 64 }}
             >
               <View
                 style={{

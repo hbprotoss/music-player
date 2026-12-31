@@ -1078,7 +1078,7 @@ test("favorites: tab opens the favorites page with an empty state and library na
   await app.waitFor("id:lib-tab-all");
 });
 
-test("favorites: library load failure shows an error with retry instead of the empty state", async () => {
+test("favorites: library load failure shows an error instead of the empty state", async () => {
   const { app } = await openApp({
     server: { failure: { match: "/api/songs", status: 500, code: "upstream_error", message: "曲库暂时不可用" } },
   });
@@ -1106,6 +1106,7 @@ test("favorites: starred album expands its songs, dedupes explicit likes and unf
   expect(app.shows("id:track-t3")).toBe(true);
   expect(app.texts().filter((s) => s === "夜行列车").length).toBe(1);
   expect(app.texts()).toContain("来自专辑《夜色温柔》");
+  expect(app.texts().filter((s) => s === "来自专辑《夜色温柔》").length).toBe(2);
   expect(app.accessibility("id:track-like-t1")?.pressed).toBe("false");
 
   // 播放：以收藏歌曲列表为队列
@@ -1130,6 +1131,7 @@ test("favorites: starred album expands its songs, dedupes explicit likes and unf
   // 专辑带入的歌点心形变为单独喜欢
   await app.press("id:track-like-t1");
   await waitStored(app, "shiyin-liked", (v) => Array.isArray(v) && v.includes("t1"));
+  expect(app.texts()).toContain("林深处 · 夜色温柔");
 
   // 进入专辑取消收藏后返回：带入的 t3 消失，单独喜欢的 t1、t2 保留
   await app.press("id:fav-album-al1");

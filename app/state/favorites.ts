@@ -41,10 +41,18 @@ export function deriveFavorites(
     tracks.push({ track });
   }
 
+  // 按专辑分组一次遍历，避免每张收藏专辑都全量扫描曲库
+  const byAlbumId = new Map<string | undefined, Track[]>();
+  for (const song of songs) {
+    const group = byAlbumId.get(song.albumId);
+    if (group) group.push(song);
+    else byAlbumId.set(song.albumId, [song]);
+  }
+
   // 收藏专辑带入的歌曲：按专辑顺序、碟号/曲目号升序，跳过已出现的歌
   for (const album of favoriteAlbums) {
-    const albumSongs = songs
-      .filter((song) => song.albumId === album.id)
+    const albumSongs = (byAlbumId.get(album.id) ?? [])
+      .slice()
       .sort((a, b) => (a.discNumber ?? 0) - (b.discNumber ?? 0) || (a.track ?? 0) - (b.track ?? 0));
     for (const track of albumSongs) {
       if (seen.has(track.id)) continue;

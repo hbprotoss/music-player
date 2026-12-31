@@ -9,10 +9,15 @@ import { EmptyState, emptyNoteStyle, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { openLibrary } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
-import { deriveFavorites, type FavoritesView } from "../state/favorites";
+import { deriveFavorites, type FavoriteTrack, type FavoritesView } from "../state/favorites";
 import { isDesktop, isWideMobile, mobileGutter, topPadding } from "../state/layout";
 import { liked, likedCollections, playTracks } from "../state/player";
 import { FONT_SERIF, t } from "../theme";
+
+function favoriteSubtitle(f: FavoriteTrack): string | undefined {
+  if (!f.fromAlbum) return undefined;
+  return `来自专辑《${f.fromAlbum.title || f.track.album}》`;
+}
 
 /** 我的收藏：收藏的专辑与去重后的歌曲列表 */
 export function FavoritesScreen() {
@@ -87,7 +92,7 @@ export function FavoritesScreen() {
             <EmptyState
               testID="favorites-empty"
               title="还没有收藏"
-              message="在歌曲或专辑上点收藏，它们会出现在这里。"
+              message="在歌曲上点喜欢，或收藏专辑，它们会出现在这里。"
               actionLabel="去音乐库"
               onAction={openLibrary}
             />
@@ -114,7 +119,7 @@ export function FavoritesScreen() {
                   {(f, i) => (
                     <TrackRow
                       track={f().track}
-                      subtitle={f().fromAlbum ? `来自专辑《${f().fromAlbum?.title ?? ""}》` : undefined}
+                      subtitle={favoriteSubtitle(f())}
                       likeButton
                       divider={i() > 0}
                       onPlay={onPlay}
