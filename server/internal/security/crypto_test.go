@@ -1,6 +1,7 @@
 package security
 
 import (
+	"encoding/base64"
 	"regexp"
 	"strings"
 	"testing"
@@ -82,10 +83,19 @@ func TestDecryptRejectsTamperingAndMalformed(t *testing.T) {
 		t.Fatalf("EncryptSecret: %v", err)
 	}
 	parts := strings.Split(payload, ".")
+	enc := base64.RawURLEncoding
+	tamperPart := func(encoded string) string {
+		raw, err := enc.DecodeString(encoded)
+		if err != nil {
+			t.Fatalf("decode %q: %v", encoded, err)
+		}
+		raw[0] ^= 0x01
+		return enc.EncodeToString(raw)
+	}
 	cases := map[string]string{
 		"tampered ciphertext": parts[0] + "." + parts[1] + "." + parts[2] + "." + parts[3] + "x",
-		"tampered iv":         parts[0] + ".AAAA" + parts[1][4:] + "." + parts[2] + "." + parts[3],
-		"tampered tag":        parts[0] + "." + parts[1] + "." + parts[2][:len(parts[2])-1] + "A" + "." + parts[3],
+		"tampered iv":         parts[0] + "." + tamperPart(parts[1]) + "." + parts[2] + "." + parts[3],
+		"tampered tag":        parts[0] + "." + parts[1] + "." + tamperPart(parts[2]) + "." + parts[3],
 		"wrong version":       "v2." + parts[1] + "." + parts[2] + "." + parts[3],
 		"too few parts":       "v1." + parts[1] + "." + parts[2],
 		"too many parts":      payload + ".extra",
