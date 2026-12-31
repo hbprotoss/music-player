@@ -1066,3 +1066,25 @@ test("playback: track end follows repeat mode (one / off / list)", async () => {
   await app.waitUntil(() => audioOpens(app).some((src) => src.includes("/t1/audio")));
   expect(app.texts()).toContain("夜行列车");
 });
+
+test("favorites: tab opens the favorites page with an empty state and library navigation", async () => {
+  const { app } = await openApp();
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("id:favorites-empty");
+  expect(app.texts()).toContain("还没有收藏");
+  expect(app.accessibility("id:tab-favorites")?.selected).toBe(true);
+  await app.press("text:去音乐库");
+  await app.waitFor("id:lib-tab-all");
+});
+
+test("favorites: library load failure shows an error with retry instead of the empty state", async () => {
+  const { app } = await openApp({
+    server: { failure: { match: "/api/songs", status: 500, code: "upstream_error", message: "曲库暂时不可用" } },
+  });
+  await signIn(app);
+  await app.press("id:tab-favorites");
+  await app.waitFor("text:加载失败");
+  expect(app.texts()).toContain("曲库暂时不可用");
+  expect(app.shows("id:favorites-empty")).toBe(false);
+});

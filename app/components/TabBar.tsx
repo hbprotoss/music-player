@@ -7,10 +7,11 @@ import { Icon, type IconName } from "./Icon";
 const TABS: { id: TabName; label: string; icon: IconName }[] = [
   { id: "home", label: "首页", icon: "home" },
   { id: "library", label: "音乐库", icon: "disc" },
+  { id: "favorites", label: "我的收藏", icon: "heart" },
   { id: "search", label: "搜索", icon: "search" },
 ];
 
-/** 底部三页签导航 */
+/** 底部四页签导航 */
 export function TabBar(props: { active?: TabName }) {
   return (
     <View

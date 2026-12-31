@@ -22,6 +22,7 @@ import {
 } from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
 import { CollectionScreen } from "./screens/CollectionScreen";
+import { FavoritesScreen } from "./screens/FavoritesScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LibraryScreen } from "./screens/LibraryScreen";
 import { LoginScreen } from "./screens/LoginScreen";
@@ -164,6 +165,8 @@ function renderRoute(route: Route) {
       return <HomeScreen />;
     case "library":
       return <LibraryScreen />;
+    case "favorites":
+      return <FavoritesScreen />;
     case "search":
       return <SearchScreen />;
     case "playlist":
