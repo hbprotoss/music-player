@@ -1,14 +1,17 @@
 import { computed, safeArea, Scroll, Text, View } from "nsh";
 import { NavPage } from "nsh/base";
+import type { Track } from "../api/types";
+import { AlbumCard, AlbumGrid } from "../components/AlbumCard";
 import { Dock } from "../components/Dock";
 import { eyebrowStyle } from "../components/forms";
-import { EmptyState, emptyNoteStyle } from "../components/ui";
+import { TrackRow } from "../components/TrackRow";
+import { EmptyState, emptyNoteStyle, SectionTitle } from "../components/ui";
 import { kick } from "../lib/async";
 import { openLibrary } from "../nav";
 import { library, loadLibrary } from "../state/catalog";
 import { deriveFavorites, type FavoritesView } from "../state/favorites";
 import { isDesktop, isWideMobile, mobileGutter, topPadding } from "../state/layout";
-import { liked, likedCollections } from "../state/player";
+import { liked, likedCollections, playTracks } from "../state/player";
 import { FONT_SERIF, t } from "../theme";
 
 /** 我的收藏：收藏的专辑与去重后的歌曲列表 */
@@ -27,8 +30,15 @@ export function FavoritesScreen() {
   };
 
   const loading = (): boolean => library().loading && !library().loaded;
-  const showEmpty = (): boolean =>
-    !library().error && !loading() && view().albums.length === 0 && view().tracks.length === 0;
+  const hasContent = (): boolean => view().albums.length > 0 || view().tracks.length > 0;
+  const showEmpty = (): boolean => library().loaded && !library().error && !loading() && !hasContent();
+  const showContent = (): boolean => !library().error && hasContent();
+
+  const onPlay = (track: Track): void => {
+    const list = view().tracks.map((f) => f.track);
+    const idx = list.findIndex((tr) => tr.id === track.id);
+    playTracks(list, Math.max(0, idx), "来自我的收藏");
+  };
 
   return (
     <NavPage headerVisible={false} style={{ flex: 1, backgroundColor: t().bg1 }}>
@@ -81,6 +91,38 @@ export function FavoritesScreen() {
               actionLabel="去音乐库"
               onAction={openLibrary}
             />
+          </If>
+
+          <If when={showContent()}>
+            <If when={view().albums.length > 0}>
+              <View style={{ marginTop: isDesktop() ? 26 : 22 }}>
+                <SectionTitle title="收藏的专辑" en="Albums" />
+              </View>
+              <AlbumGrid>
+                <Each of={view().albums} key={(a) => a.id}>
+                  {(a) => <AlbumCard album={a()} testID={`fav-album-${a().id}`} />}
+                </Each>
+              </AlbumGrid>
+            </If>
+
+            <If when={view().tracks.length > 0}>
+              <View style={{ marginTop: isDesktop() ? 30 : 26 }}>
+                <SectionTitle title="歌曲" en="Songs" />
+              </View>
+              <View style={{ marginTop: 4 }}>
+                <Each of={view().tracks} key={(f) => f.track.id}>
+                  {(f, i) => (
+                    <TrackRow
+                      track={f().track}
+                      subtitle={f().fromAlbum ? `来自专辑《${f().fromAlbum?.title ?? ""}》` : undefined}
+                      likeButton
+                      divider={i() > 0}
+                      onPlay={onPlay}
+                    />
+                  )}
+                </Each>
+              </View>
+            </If>
           </If>
         </Scroll>
 

@@ -12,6 +12,8 @@ import { Icon } from "./Icon";
 /** 歌曲列表行（封面 / 标题·歌手·专辑 / 时长 / 喜欢） */
 export function TrackRow(props: {
   track: Track;
+  /** 提供时替代默认的「歌手 · 专辑」副标题 */
+  subtitle?: string;
   query?: string;
   likeButton?: boolean;
   divider?: boolean;
@@ -80,7 +82,10 @@ export function TrackRow(props: {
             color: t().text3,
           }}
         >
-          <Highlight text={`${props.track.artist} · ${props.track.album}`} query={props.query} />
+          <Highlight
+            text={props.subtitle ?? `${props.track.artist} · ${props.track.album}`}
+            query={props.query}
+          />
         </Text>
       </View>
       <View style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 4 }}>
