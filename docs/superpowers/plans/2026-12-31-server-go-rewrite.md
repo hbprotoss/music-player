@@ -309,7 +309,7 @@ cd server && go get modernc.org/sqlite golang.org/x/crypto golang.org/x/text
   - `auth.RequireAuth(users *users.Repo, sessions *SessionRepo) func(http.Handler) http.Handler`；`auth.RequireAdmin(next http.Handler) http.Handler`；`auth.UserFromContext(ctx context.Context) (users.UserRecord, bool)`；`auth.TokenFromContext(ctx context.Context) string`
   - `auth.CORS(cfg config.Config) func(http.Handler) http.Handler`；`auth.OriginGuard(cfg config.Config) func(http.Handler) http.Handler`
   - `auth.RequireNavidromeBinding(cfg config.Config) func(http.Handler) http.Handler`；`auth.NavidromeFromContext(ctx context.Context) (NavidromeCredentials, bool)`；`type NavidromeCredentials struct { Username, APIKey string }`
-  - `type app.Deps struct { Config config.Config; DB *sql.DB; HTTPClient *http.Client; Now func() int64; Sleep func(time.Duration); Catalog *catalog.CatalogService }`；`type App struct { Handler http.Handler; ... }`；`func New(deps Deps) (*App, error)`
+  - `type app.Deps struct { Config config.Config; DB *sql.DB; HTTPClient *http.Client; Now func() int64; Sleep func(time.Duration); Catalog *navidrome.CatalogService }`；`type App struct { Handler http.Handler; ... }`；`func New(deps Deps) (*App, error)`
   - `testutil.MakeTestApp(t *testing.T, overrides func(*config.Config), httpClient *http.Client) *TestApp`（字段 `App`, `Config`, `DB`, `Handler`）；`testutil.Login(t, h, username, password) (cookie string, rec *httptest.ResponseRecorder, body map[string]any)`；`testutil.BindTestNavidrome(t, db, cfg, userID int64, username, apiKey string)`
 
 - [ ] **Step 1: 写失败测试**
@@ -412,7 +412,7 @@ cd server && go get modernc.org/sqlite golang.org/x/crypto golang.org/x/text
 **Interfaces:**
 - Consumes: Task 5/6/7 的客户端、DTO、曲库缓存。
 - Produces:
-  - `routes.MusicDeps{Config config.Config; Users *users.Repo; Sessions *auth.SessionRepo; HTTPClient *http.Client; Now func() int64; Catalog *navidrome.CatalogService}`
+  - `routes.MusicDeps{Config config.Config; Users *users.Repo; Sessions *auth.SessionRepo; HTTPClient *http.Client; Now func() int64; Catalog *navidrome.CatalogService; CoverTimeout time.Duration}`（`CoverTimeout<=0` 时默认 5 秒，测试可注入短超时）
   - `routes.RegisterMusic(mux *http.ServeMux, deps MusicDeps)`
   - 本任务注册：`GET /api/library/stats`、`GET /api/songs`、`GET /api/albums`、`GET /api/artists`、`GET /api/playlists`、`GET /api/tracks/{id}`、`GET /api/albums/{id}`、`GET /api/artists/{id}`、`GET /api/playlists/{id}`、`GET /api/tracks/{id}/lyrics`
 
@@ -501,7 +501,7 @@ cd server && go get modernc.org/sqlite golang.org/x/crypto golang.org/x/text
 按 `server/routes/music.ts` 的 `mediaUpstreamFailure`、`inspectMediaSuccess`、`upstreamFailure` 逻辑实现：
 - `inspectMediaSuccess`：仅当 `Content-Type` 的 MIME（分号前、trim、小写）为 `application/json` 或 `text/json` 时读取并解析 JSON；`subsonic-response` 非对象 → `SubsonicError{unreachable}`；`status=="failed"` 或（`status!="ok"` 且存在 `error` 对象）→ `SubsonicError{failed, code, message}`；其他（含 status=ok）→ `SubsonicError{unreachable}`。非 JSON 视为媒体成功。
 - `mediaUpstreamFailure`：先关闭响应体；401 → 映射 code 40 的 auth_failed；否则 404 → `notFound`；429 → 透传 `Retry-After` 并返回 429；其他 502 `navidrome_error`。
-- 封面：`context.WithTimeout(r.Context(), 5*time.Second)` 调 `client.Raw(ctx, "getCoverArt", map[string]any{"id": id, "size": size}, creds, nil)`；错误（`SubsonicError`）返回给适配器；成功时复制 `content-type`、`content-length`，设置 `Cache-Control: private, max-age=86400`，状态 200，`io.Copy` 流式输出后关闭。
+- 封面：`context.WithTimeout(r.Context(), coverTimeout)`（`coverTimeout` 取 `deps.CoverTimeout`，`<=0` 时为 5 秒） 调 `client.Raw(ctx, "getCoverArt", map[string]any{"id": id, "size": size}, creds, nil)`；错误（`SubsonicError`）返回给适配器；成功时复制 `content-type`、`content-length`，设置 `Cache-Control: private, max-age=86400`，状态 200，`io.Copy` 流式输出后关闭。
 - 音频：构造转发头 `range`、`if-range`（仅在请求中存在时）；调 `client.Raw(ctx, "download", map[string]any{"id": id}, creds, headers)`；416 时复制 `content-range`、`accept-ranges`，写 416 并流式输出后关闭；`!ok`（非 2xx）走 `mediaUpstreamFailure`；否则 `inspectMediaSuccess`；成功复制指定头并设置 `Cache-Control: private, max-age=0`，按上游状态码输出并流式复制。
 
 - [ ] **Step 4: 运行测试** `cd server && go test -race ./internal/routes/` → PASS。
