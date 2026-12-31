@@ -64,6 +64,16 @@ func New(deps Deps) (*App, error) {
 	sessionRepo := auth.NewSessionRepo(deps.DB, cfg.SessionSecret, now)
 	limiter := auth.NewLoginRateLimiter(5, 15*60*1000, now)
 
+	navidromeClient := navidrome.NewClient(navidrome.ClientOptions{
+		BaseURL:    cfg.NavidromeURL,
+		HTTPClient: httpClient,
+		Timeout:    10 * time.Second,
+	})
+	catalog := deps.Catalog
+	if catalog == nil {
+		catalog = navidrome.NewCatalogService(navidromeClient, navidrome.CatalogOptions{Now: deps.Now})
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -85,6 +95,14 @@ func New(deps Deps) (*App, error) {
 		Sessions:   sessionRepo,
 		HTTPClient: httpClient,
 	})
+	routes.RegisterMusic(mux, routes.MusicDeps{
+		Config:     cfg,
+		Users:      userRepo,
+		Sessions:   sessionRepo,
+		HTTPClient: httpClient,
+		Now:        deps.Now,
+		Catalog:    catalog,
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "接口不存在")
 	})
@@ -100,6 +118,6 @@ func New(deps Deps) (*App, error) {
 		Limiter:    limiter,
 		Sleep:      sleep,
 		HTTPClient: httpClient,
-		Catalog:    deps.Catalog,
+		Catalog:    catalog,
 	}, nil
 }
