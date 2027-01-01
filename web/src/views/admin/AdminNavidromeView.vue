@@ -143,90 +143,96 @@ async function onUnbind(user: ApiUser): Promise<void> {
           暂无成员，请先在「家人账号」中创建。
         </p>
 
-        <article v-for="user in users" :key="user.id" class="admin-user">
-          <header class="admin-user-head">
-            <div class="admin-user-id">
-              <span class="admin-user-avatar" aria-hidden="true">
-                {{ (user.displayName || user.username).slice(0, 1) }}
-              </span>
-              <div class="admin-user-meta">
-                <h3>{{ user.displayName || user.username }}</h3>
-                <p>@{{ user.username }}</p>
-              </div>
-            </div>
-            <div class="admin-tags">
-              <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
-                {{ user.hasNavidromeBinding ? '已绑定' : '未绑定' }}
-              </span>
-              <span class="admin-tag" :class="{ 'is-danger': !user.active }">
-                {{ user.active ? '已启用' : '已停用' }}
-              </span>
-            </div>
-          </header>
-
-          <p v-if="rowErrors[user.id]" class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
-
-          <div class="admin-user-fields">
-            <form class="admin-group admin-group-wide" @submit.prevent="onBind(user)">
-              <span class="admin-label">
-                Navidrome 绑定{{ user.hasNavidromeBinding ? '（重新绑定）' : '' }}
-              </span>
-              <div class="admin-bind-row">
-                <label class="admin-field" :for="`admin-nd-user-${user.id}`">
-                  <span class="admin-label">Navidrome 用户名</span>
-                  <input
-                    :id="`admin-nd-user-${user.id}`"
-                    v-model="rows[user.id].ndUsername"
-                    class="admin-input"
-                    type="text"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="Navidrome 登录用户名"
-                    :disabled="isBusy(`${user.id}:bind`)"
-                  />
-                </label>
-                <label class="admin-field" :for="`admin-nd-key-${user.id}`">
-                  <span class="admin-label">API key</span>
-                  <div class="admin-inline">
+        <div v-else class="admin-table-wrap">
+          <table class="admin-table admin-table-bind">
+            <thead>
+              <tr>
+                <th>用户</th>
+                <th>绑定状态</th>
+                <th>Navidrome 用户名</th>
+                <th>API key</th>
+                <th class="admin-th-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="user in users" :key="user.id">
+                <tr class="admin-tr">
+                  <td>
+                    <div class="admin-cell-user">
+                      <span class="admin-user-avatar" aria-hidden="true">
+                        {{ (user.displayName || user.username).slice(0, 1) }}
+                      </span>
+                      <div class="admin-user-meta">
+                        <h3>{{ user.displayName || user.username }}</h3>
+                        <p>@{{ user.username }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
+                      {{ user.hasNavidromeBinding ? '已绑定' : '未绑定' }}
+                    </span>
+                  </td>
+                  <td>
+                    <input
+                      :id="`admin-nd-user-${user.id}`"
+                      v-model="rows[user.id].ndUsername"
+                      class="admin-input is-sm"
+                      type="text"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      placeholder="Navidrome 登录用户名"
+                      :aria-label="`${user.displayName || user.username} 的 Navidrome 用户名`"
+                      :disabled="isBusy(`${user.id}:bind`)"
+                    />
+                  </td>
+                  <td>
                     <input
                       :id="`admin-nd-key-${user.id}`"
                       v-model="rows[user.id].ndApiKey"
-                      class="admin-input"
+                      class="admin-input is-sm"
                       type="password"
                       autocomplete="off"
                       autocapitalize="off"
                       spellcheck="false"
                       placeholder="nds_ 开头的 API key"
+                      :aria-label="`${user.displayName || user.username} 的 Navidrome API key`"
                       :disabled="isBusy(`${user.id}:bind`)"
                     />
-                    <button type="submit" class="admin-btn is-primary" :disabled="isBusy(`${user.id}:bind`)">
-                      {{ isBusy(`${user.id}:bind`) ? '绑定中…' : user.hasNavidromeBinding ? '重新绑定' : '绑定' }}
-                    </button>
-                  </div>
-                </label>
-              </div>
+                  </td>
+                  <td>
+                    <div class="admin-row-actions">
+                      <button
+                        type="button"
+                        class="admin-btn is-sm is-primary"
+                        :disabled="isBusy(`${user.id}:bind`)"
+                        @click="onBind(user)"
+                      >
+                        {{ isBusy(`${user.id}:bind`) ? '绑定中…' : user.hasNavidromeBinding ? '重新绑定' : '绑定' }}
+                      </button>
+                      <button
+                        v-if="user.hasNavidromeBinding"
+                        type="button"
+                        class="admin-btn is-sm is-danger"
+                        :disabled="isBusy(`${user.id}:unbind`)"
+                        @click="onUnbind(user)"
+                      >
+                        {{ isBusy(`${user.id}:unbind`) ? '解绑中…' : '解绑' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
 
-              <div class="admin-actions">
-                <button
-                  v-if="user.hasNavidromeBinding"
-                  type="button"
-                  class="admin-btn is-danger"
-                  :disabled="isBusy(`${user.id}:unbind`)"
-                  @click="onUnbind(user)"
-                >
-                  {{ isBusy(`${user.id}:unbind`) ? '解绑中…' : '解除 Navidrome 绑定' }}
-                </button>
-              </div>
-              <span class="admin-hint">
-                {{ user.hasNavidromeBinding
-                  ? `当前绑定：${user.navidromeUsername || '已绑定'}。`
-                  : '该成员尚未绑定 Navidrome，绑定后才能使用客户端。' }}
-                API key 仅用于本次校验，不会保存到浏览器，也不会显示在地址栏中。
-              </span>
-            </form>
-          </div>
-        </article>
+                <tr v-if="rowErrors[user.id]" class="admin-tr-error">
+                  <td colspan="5">
+                    <p class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>

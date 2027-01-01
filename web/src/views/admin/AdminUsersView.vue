@@ -26,6 +26,11 @@ interface RowState {
 const rows = reactive<Record<number, RowState>>({})
 const busy = reactive<Record<string, boolean>>({})
 const rowErrors = reactive<Record<number, string>>({})
+const expandedId = ref<number | null>(null)
+
+function toggleEdit(id: number): void {
+  expandedId.value = expandedId.value === id ? null : id
+}
 
 function ensureRows(list: ApiUser[]): void {
   for (const user of list) {
@@ -272,95 +277,126 @@ async function onToggleActive(user: ApiUser): Promise<void> {
             暂无成员，请先在左侧创建。
           </p>
 
-          <article v-for="user in users" :key="user.id" class="admin-user">
-            <header class="admin-user-head">
-              <div class="admin-user-id">
-                <span class="admin-user-avatar" aria-hidden="true">
-                  {{ (user.displayName || user.username).slice(0, 1) }}
-                </span>
-                <div class="admin-user-meta">
-                  <h3>{{ user.displayName || user.username }}</h3>
-                  <p>@{{ user.username }}</p>
-                </div>
-              </div>
-              <div class="admin-tags">
-                <span class="admin-tag" :class="{ 'is-accent': user.role === 'admin' }">
-                  {{ user.role === 'admin' ? '管理员' : '成员' }}
-                </span>
-                <span class="admin-tag" :class="{ 'is-danger': !user.active }">
-                  {{ user.active ? '已启用' : '已停用' }}
-                </span>
-                <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
-                  {{ user.hasNavidromeBinding ? (user.navidromeUsername || '已绑定') : '未绑定' }}
-                </span>
-              </div>
-            </header>
+          <div v-else class="admin-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>角色</th>
+                  <th>状态</th>
+                  <th>Navidrome</th>
+                  <th class="admin-th-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="user in users" :key="user.id">
+                  <tr class="admin-tr">
+                    <td>
+                      <div class="admin-cell-user">
+                        <span class="admin-user-avatar" aria-hidden="true">
+                          {{ (user.displayName || user.username).slice(0, 1) }}
+                        </span>
+                        <div class="admin-user-meta">
+                          <h3>{{ user.displayName || user.username }}</h3>
+                          <p>@{{ user.username }}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="admin-tag" :class="{ 'is-accent': user.role === 'admin' }">
+                        {{ user.role === 'admin' ? '管理员' : '成员' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="admin-tag" :class="{ 'is-danger': !user.active }">
+                        {{ user.active ? '已启用' : '已停用' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
+                        {{ user.hasNavidromeBinding ? (user.navidromeUsername || '已绑定') : '未绑定' }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="admin-row-actions">
+                        <button type="button" class="admin-btn is-sm" @click="toggleEdit(user.id)">
+                          {{ expandedId === user.id ? '收起' : '编辑' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="admin-btn is-sm"
+                          :class="user.active ? 'is-danger' : 'is-accent'"
+                          :disabled="isBusy(`${user.id}:active`) || (user.id === authState.user?.id && user.active)"
+                          @click="onToggleActive(user)"
+                        >
+                          {{ isBusy(`${user.id}:active`) ? '处理中…' : user.active ? '停用' : '启用' }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
 
-            <p v-if="user.id === authState.user?.id" class="admin-self-note">
-              这是你当前登录的账号，不能停用自己。
-            </p>
+                  <tr v-if="rowErrors[user.id]" class="admin-tr-error">
+                    <td colspan="5">
+                      <p class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
+                    </td>
+                  </tr>
 
-            <p v-if="rowErrors[user.id]" class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
+                  <tr v-if="expandedId === user.id" class="admin-tr-detail">
+                    <td colspan="5">
+                      <div class="admin-detail">
+                        <p v-if="user.id === authState.user?.id" class="admin-self-note">
+                          这是你当前登录的账号，不能停用自己。
+                        </p>
+                        <div class="admin-detail-grid">
+                          <form class="admin-group" @submit.prevent="onSaveDisplayName(user)">
+                            <label class="admin-field" :for="`admin-name-${user.id}`">
+                              <span class="admin-label">显示名</span>
+                              <div class="admin-inline">
+                                <input
+                                  :id="`admin-name-${user.id}`"
+                                  v-model="rows[user.id].displayName"
+                                  class="admin-input"
+                                  type="text"
+                                  autocomplete="off"
+                                  maxlength="40"
+                                  :disabled="isBusy(`${user.id}:name`)"
+                                />
+                                <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:name`)">
+                                  {{ isBusy(`${user.id}:name`) ? '保存中…' : '保存' }}
+                                </button>
+                              </div>
+                            </label>
+                          </form>
 
-            <div class="admin-user-fields">
-              <form class="admin-group" @submit.prevent="onSaveDisplayName(user)">
-                <label class="admin-field" :for="`admin-name-${user.id}`">
-                  <span class="admin-label">显示名</span>
-                  <div class="admin-inline">
-                    <input
-                      :id="`admin-name-${user.id}`"
-                      v-model="rows[user.id].displayName"
-                      class="admin-input"
-                      type="text"
-                      autocomplete="off"
-                      maxlength="40"
-                      :disabled="isBusy(`${user.id}:name`)"
-                    />
-                    <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:name`)">
-                      {{ isBusy(`${user.id}:name`) ? '保存中…' : '保存' }}
-                    </button>
-                  </div>
-                </label>
-              </form>
-
-              <form class="admin-group" @submit.prevent="onResetPassword(user)">
-                <label class="admin-field" :for="`admin-pass-${user.id}`">
-                  <span class="admin-label">重置密码</span>
-                  <div class="admin-inline">
-                    <input
-                      :id="`admin-pass-${user.id}`"
-                      v-model="rows[user.id].password"
-                      class="admin-input"
-                      type="password"
-                      autocomplete="new-password"
-                      placeholder="新密码（至少 8 位）"
-                      :disabled="isBusy(`${user.id}:password`)"
-                    />
-                    <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:password`)">
-                      {{ isBusy(`${user.id}:password`) ? '重置中…' : '重置' }}
-                    </button>
-                  </div>
-                  <span class="admin-hint">重置后该账号的现有登录会话会失效。</span>
-                </label>
-              </form>
-
-              <div class="admin-group admin-group-wide">
-                <span class="admin-label">账号状态</span>
-                <div class="admin-actions">
-                  <button
-                    type="button"
-                    class="admin-btn"
-                    :class="user.active ? 'is-danger' : 'is-accent'"
-                    :disabled="isBusy(`${user.id}:active`) || (user.id === authState.user?.id && user.active)"
-                    @click="onToggleActive(user)"
-                  >
-                    {{ isBusy(`${user.id}:active`) ? '处理中…' : user.active ? '停用账号' : '启用账号' }}
-                  </button>
-                </div>
-                <span class="admin-hint">停用后该成员无法登录，已有会话会立即失效。</span>
-              </div>
-            </div>
-          </article>
+                          <form class="admin-group" @submit.prevent="onResetPassword(user)">
+                            <label class="admin-field" :for="`admin-pass-${user.id}`">
+                              <span class="admin-label">重置密码</span>
+                              <div class="admin-inline">
+                                <input
+                                  :id="`admin-pass-${user.id}`"
+                                  v-model="rows[user.id].password"
+                                  class="admin-input"
+                                  type="password"
+                                  autocomplete="new-password"
+                                  placeholder="新密码（至少 8 位）"
+                                  :disabled="isBusy(`${user.id}:password`)"
+                                />
+                                <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:password`)">
+                                  {{ isBusy(`${user.id}:password`) ? '重置中…' : '重置' }}
+                                </button>
+                              </div>
+                              <span class="admin-hint">重置后该账号的现有登录会话会失效。</span>
+                            </label>
+                          </form>
+                        </div>
+                        <p class="admin-hint">停用账号后该成员无法登录，已有会话会立即失效。</p>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </div>

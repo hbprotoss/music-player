@@ -217,54 +217,64 @@ html[data-theme="light"] .admin-input { background: #FFFFFF; }
   font-size: 11px; color: var(--cream-2);
 }
 
-/* 成员列表 */
+/* 成员列表（表格） */
 .admin-empty {
-  padding: 24px 0; text-align: center; font-size: 13px; color: var(--cream-3);
+  padding: 24px 16px; text-align: center; font-size: 13px; color: var(--cream-3);
 }
-.admin-user {
-  border: 1px solid var(--line); border-radius: 6px; background: var(--ink-1);
+.admin-list-panel .admin-panel-body { padding: 0; gap: 0; }
+.admin-list-panel .admin-panel-body > .admin-alert { margin: 12px 16px; }
+.admin-list-panel .admin-panel-body > .admin-empty { padding: 28px 16px; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-table th {
+  padding: 10px 14px; text-align: left; white-space: nowrap;
+  background: var(--ink-3); border-bottom: 1px solid var(--line);
+  font-size: 12px; font-weight: 500; color: var(--cream-3);
 }
-.admin-user + .admin-user { margin-top: 12px; }
-html[data-theme="light"] .admin-user { background: var(--ink-3); }
-.admin-user-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 12px 14px; border-bottom: 1px solid var(--line);
+.admin-table td {
+  padding: 10px 14px; vertical-align: middle;
+  border-bottom: 1px solid var(--line); color: var(--cream-2);
 }
-.admin-user-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-tr:hover td { background: var(--ink-3); }
+.admin-th-actions { text-align: right !important; }
+.admin-tr-actions { text-align: right; }
+.admin-tr .admin-row-actions { justify-content: flex-end; }
+.admin-tr-error td { padding: 0 14px 10px; border-bottom: 0; }
+.admin-tr:hover + .admin-tr-error td { background: none; }
+.admin-tr-detail td { padding: 12px 14px 14px; background: var(--ink-3); }
+.admin-table .admin-input.is-sm { height: 32px; font-size: 13px; }
+
+.admin-cell-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .admin-user-avatar {
-  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center;
   border-radius: 6px; background: var(--ink-3); border: 1px solid var(--line-2);
-  font-size: 14px; font-weight: 600; color: var(--cream);
+  font-size: 13px; font-weight: 600; color: var(--cream);
 }
 html[data-theme="light"] .admin-user-avatar { background: #FFFFFF; }
 .admin-user-meta { min-width: 0; }
 .admin-user-meta h3 {
-  font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--cream);
+  font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--cream);
   overflow-wrap: anywhere;
 }
 .admin-user-meta p { font-size: 12px; color: var(--cream-3); overflow-wrap: anywhere; }
-.admin-tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 
-.admin-self-note {
-  margin: 12px 14px 0; padding: 8px 10px; border-radius: 6px;
-  background: var(--ink-3); border: 1px solid var(--line);
-  font-size: 12px; line-height: 1.5; color: var(--cream-3);
+.admin-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-btn.is-sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 4px; }
+
+.admin-detail { display: flex; flex-direction: column; gap: 10px; }
+.admin-detail-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px;
 }
-.admin-user > .admin-alert { margin: 12px 14px 0; }
-
-.admin-user-fields {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px; padding: 14px;
+.admin-self-note {
+  padding: 8px 10px; border-radius: 6px;
+  background: var(--ink-2); border: 1px solid var(--line);
+  font-size: 12px; line-height: 1.5; color: var(--cream-3);
 }
 .admin-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .admin-inline { display: flex; align-items: center; gap: 8px; }
 .admin-inline .admin-input { flex: 1; min-width: 0; }
 .admin-inline .admin-btn { height: 36px; }
-.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.admin-bind { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
-.admin-bind-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; }
-.admin-group-wide { grid-column: 1 / -1; }
-.admin-group-wide .admin-bind-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 
 /* 概览页 */
 .admin-overview-grid {
@@ -279,7 +289,9 @@ html[data-theme="light"] .admin-user-avatar { background: #FFFFFF; }
 .admin-tips-wide .admin-panel-body { padding: 12px 16px; }
 .admin-tips-wide ul { flex-direction: row; flex-wrap: wrap; gap: 6px 24px; }
 .admin-navidrome-panel { margin-top: 16px; }
-.admin-navidrome-panel .admin-user-fields { grid-template-columns: minmax(0, 1fr); }
+.admin-table-bind { min-width: 760px; }
+.admin-table-bind td:nth-child(3) { width: 22%; }
+.admin-table-bind td:nth-child(4) { width: 28%; }
 
 /* 非 PC 端提示：账号管理功能仅在 PC 端开放 */
 .admin-desktop-only {
