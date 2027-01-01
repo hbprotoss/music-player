@@ -3,10 +3,10 @@
    左：当前曲目 / 喜欢；中：播放控制 + 波形进度；右：歌词、队列、设备与音量。
    ========================================================================== */
 import type { TextStyle, ViewStyle } from "nsh";
-import { effect, signal, Text, View } from "nsh";
+import { effect, Text, View } from "nsh";
 import { formatTime } from "../lib/format";
 import { openLyrics, openNowPlaying, topRoute } from "../nav";
-import { isNarrowDesktop } from "../state/layout";
+import { DESKTOP_PLAYER_HEIGHT, isNarrowDesktop } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
@@ -20,23 +20,22 @@ import {
   remaining,
   repeat,
   seekRatio,
-  setVolume,
   shuffle,
   toggleLike,
   togglePlay,
   toggleShuffle,
-  volume,
 } from "../state/player";
 import { queueSheetOpen, showToast } from "../state/ui";
 import { FONT_LATIN, t } from "../theme";
 import { Cover } from "./Cover";
 import { Icon, type IconName } from "./Icon";
+import { VolumeSlider } from "./VolumeSlider";
 import { WaveBar } from "./WaveBar";
 
 function barStyle(): ViewStyle {
   const p = t();
   return {
-    height: 88,
+    height: DESKTOP_PLAYER_HEIGHT,
     flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
@@ -104,58 +103,6 @@ function BarCtrl(props: {
         name={props.icon}
         size={props.size}
         color={props.play ? t().accentInk : props.active ? t().accent : t().text2}
-      />
-    </View>
-  );
-}
-
-/** 音量滑块（桌面端自定义，支持点击与拖动） */
-function VolumeSlider() {
-  const width = signal(0);
-  const percent = (): number => Math.round(volume() * 100);
-
-  const setFromX = (x: number): void => {
-    const w = width();
-    if (!(w > 0)) return;
-    setVolume(Math.min(1, Math.max(0, x / w)));
-  };
-
-  return (
-    <View
-      testID="dp-volume"
-      role="adjustable"
-      accessibilityLabel="音量"
-      accessibilityValue={{ min: 0, max: 100, now: percent(), text: `${percent()}%` }}
-      onLayout={(e) => width.set(e.bounds.size.width)}
-      onStartShouldSetResponder={() => true}
-      onResponderGrant={(e) => setFromX(e.locationX)}
-      onResponderMove={(e) => setFromX(e.locationX)}
-      onPressDown={(e) => setFromX(e.position.x)}
-      onPress={(e) => setFromX(e.position.x)}
-      style={{ width: 96, height: 14, justifyContent: "center", marginLeft: 8 }}
-    >
-      <View
-        style={{
-          height: 3,
-          borderRadius: 99,
-          backgroundColor: t().isLight ? "rgba(21, 33, 30, 0.14)" : "rgba(245, 239, 228, 0.16)",
-          overflow: "hidden",
-        }}
-      >
-        <View style={{ height: "100%", width: `${percent()}%`, borderRadius: 99, backgroundColor: t().text }} />
-      </View>
-      <View
-        style={{
-          position: "absolute",
-          top: 1.5,
-          left: `${percent()}%`,
-          width: 11,
-          height: 11,
-          marginLeft: -5.5,
-          borderRadius: 5.5,
-          backgroundColor: t().text,
-          boxShadow: "0 1px 4px rgba(0, 0, 0, 0.4)",
-        }}
       />
     </View>
   );
@@ -412,7 +359,7 @@ export function DesktopPlayer(props: { hidden?: boolean }) {
             <If when={!isNarrowDesktop()}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginLeft: 8 }}>
                 <Icon name="volume" size={17} color={t().text3} />
-                <VolumeSlider />
+                <VolumeSlider testID="dp-volume" style={{ width: 96, height: 14, marginLeft: 8 }} />
               </View>
             </If>
           </View>

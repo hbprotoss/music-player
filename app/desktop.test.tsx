@@ -198,6 +198,16 @@ test("desktop sidebar: navigation, playlist, profile and theme toggle", async ()
   expect(app.accessibility("id:side-nav-library")?.selected).toBe(true);
   expect(app.accessibility("id:side-nav-home")?.selected).toBe(false);
 
+  // 我的收藏在侧栏中位于音乐库之后
+  const navY = (id: string): number => nodeOf(app, id)?.frame.y ?? Number.NaN;
+  expect(navY("side-nav-library") < navY("side-nav-favorites")).toBe(true);
+  expect(navY("side-nav-favorites") < navY("side-nav-search")).toBe(true);
+  await app.press("id:side-nav-favorites");
+  await app.waitFor("id:favorites-empty");
+  expect(app.accessibility("id:side-nav-favorites")?.selected).toBe(true);
+  await app.press("id:side-nav-library");
+  await app.waitFor("id:lib-tab-all");
+
   // 桌面端专辑网格为四列：每张专辑卡片宽度约为内容区四分之一
   await app.press("id:lib-tab-albums");
   await app.waitFor("id:album-al1");
@@ -251,14 +261,44 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   expect(volume !== undefined).toBe(true);
   await app.press("id:dp-volume", { position: { x: 24, y: 7 } });
   await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "25%");
+  // 按住拖动：连续跟随指针（从中点 48 拖到 28 → 29%），不会在旧值与 0 之间横跳
+  await app.drag("id:dp-volume", { x: -20, y: 0 });
+  await app.waitUntil(() => app.accessibility("id:dp-volume")?.value === "29%");
 
-  // 队列：桌面端为右侧抽屉（宽 404，贴右满高）
+  // 队列：桌面端为右侧抽屉（宽 404）；底部播放条可见时抽屉停在播放条上方，不遮挡控制条
   await app.press("id:dp-queue");
   await app.waitFor("id:queue-sheet");
   const sheet = nodeOf(app, "queue-sheet");
   expect(sheet?.frame.width).toBe(404);
-  expect(sheet?.frame.height).toBe(900);
+  expect(sheet?.frame.height).toBe(812);
   expect(sheet?.frame.x).toBe(876);
+  expect(sheet?.frame.y).toBe(0);
+  // 遮罩同样让出侧栏与播放条，只覆盖内容区
+  expect(nodeOf(app, "queue-backdrop")?.frame).toEqual({ x: 252, y: 0, width: 1028, height: 812 });
+  // 队列打开时播放条仍可操作，且不会因此收起队列
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "播放");
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  await app.press("id:dp-play");
+  await app.waitUntil(() => app.accessibility("id:dp-play")?.label === "暂停");
+  // 侧栏同样不在遮罩内：队列打开时仍可收起侧栏，遮罩左边界跟随侧栏宽度
+  await app.press("id:side-collapse");
+  await app.waitUntil(() => nodeOf(app, "queue-backdrop")?.frame.x === 72);
+  await app.press("id:side-collapse");
+  await app.waitUntil(() => nodeOf(app, "queue-backdrop")?.frame.x === 252);
+  // 点遮罩收起队列，退场动画播完才移除
+  await app.press("id:queue-backdrop", { position: { x: 20, y: 20 } });
+  expect(app.shows("id:queue-sheet")).toBe(true);
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+  // 再次打开：Esc 同样收起
+  await app.press("id:dp-queue");
+  await app.waitFor("id:queue-sheet");
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.shows("id:queue-sheet"));
+  // 再打开一次，验证关闭按钮的退场动画
+  await app.press("id:dp-queue");
+  await app.waitFor("id:queue-sheet");
+  await app.waitUntil(() => app.viewStyle("id:queue-sheet")?.effectiveOpacity === 1);
   // 收起时先播放与入场相反的下滑退场，动画期间抽屉仍在，播完才移除
   await app.press("id:queue-close");
   expect(app.shows("id:queue-sheet")).toBe(true);
@@ -272,9 +312,23 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   expect(app.shows("id:desktop-player")).toBe(true);
   expect(nodeOf(app, "np-play")?.frame.width).toBeGreaterThan(0);
 
-  // 正在播放页内打开队列，同样是右侧抽屉
+  // 正在播放页的音量滑块：位于播放控制与底部工具栏之间，与播放条共享音量
+  expect(app.accessibility("id:np-volume")?.value).toBe("29%");
+  const npVolume = nodeOf(app, "np-volume");
+  expect(npVolume !== undefined).toBe(true);
+  expect((npVolume?.frame.y ?? 0) > (nodeOf(app, "np-play")?.frame.y ?? 0)).toBe(true);
+  expect((npVolume?.frame.y ?? 0) < (nodeOf(app, "np-lyrics")?.frame.y ?? 0)).toBe(true);
+  await app.press("id:np-volume", { position: { x: (npVolume?.frame.width ?? 0) * 0.5, y: 16 } });
+  await app.waitUntil(() => app.accessibility("id:np-volume")?.value === "50%");
+  expect(app.accessibility("id:dp-volume")?.value).toBe("50%");
+
+  // 正在播放页内打开队列：沉浸页盖住了播放条，抽屉保持整窗满高
   await app.press("id:np-queue");
   await app.waitFor("id:queue-sheet");
+  const npSheet = nodeOf(app, "queue-sheet");
+  expect(npSheet?.frame.height).toBe(900);
+  expect(npSheet?.frame.y).toBe(0);
+  expect(nodeOf(app, "queue-backdrop")?.frame).toEqual({ x: 0, y: 0, width: 1280, height: 900 });
   await app.press("id:queue-close");
   await app.waitUntil(() => !app.shows("id:queue-sheet"));
 

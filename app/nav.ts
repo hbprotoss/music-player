@@ -1,17 +1,18 @@
 /* ==========================================================================
    拾音 SHIYIN · 页面栈与路由
-   三个底部页签（首页 / 音乐库 / 搜索）构成栈底；详情、正在播放、歌词、资料
+   四个底部页签（首页 / 音乐库 / 我的收藏 / 搜索）构成栈底；详情、正在播放、歌词、资料
    作为新页面压栈，返回即出栈。
    ========================================================================== */
 import { reduceMotion, signal } from "nsh";
 import { createNavStack } from "nsh/base";
 import { queueSheetOpen } from "./state/ui";
 
-export type TabName = "home" | "library" | "search";
+export type TabName = "home" | "library" | "favorites" | "search";
 
 export type Route =
   | { name: "home" }
   | { name: "library" }
+  | { name: "favorites" }
   | { name: "search" }
   | { name: "playlist"; id: string }
   | { name: "album"; id: string }
@@ -22,11 +23,13 @@ export type Route =
 
 export const HOME_ROUTE: Route = { name: "home" };
 export const LIBRARY_ROUTE: Route = { name: "library" };
+export const FAVORITES_ROUTE: Route = { name: "favorites" };
 export const SEARCH_ROUTE: Route = { name: "search" };
 
 const TAB_ROUTES: Record<TabName, Route> = {
   home: HOME_ROUTE,
   library: LIBRARY_ROUTE,
+  favorites: FAVORITES_ROUTE,
   search: SEARCH_ROUTE,
 };
 
@@ -35,6 +38,12 @@ export const nav = createNavStack<Route>([HOME_ROUTE]);
 export function topRoute(): Route | undefined {
   const routes = nav.routes();
   return routes[routes.length - 1];
+}
+
+/** 沉浸页（正在播放 / 歌词）：桌面端整窗覆盖，侧栏与底部播放条让出 */
+export function isImmersive(): boolean {
+  const name = topRoute()?.name;
+  return name === "now-playing" || name === "lyrics";
 }
 
 export function back(): void {

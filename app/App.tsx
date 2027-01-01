@@ -11,6 +11,7 @@ import { kick } from "./lib/async";
 import {
   HOME_ROUTE,
   immersiveScrim,
+  isImmersive,
   nav,
   nowPlayingClosing,
   nowPlayingDragY,
@@ -22,6 +23,7 @@ import {
 } from "./nav";
 import { ArtistScreen } from "./screens/ArtistScreen";
 import { CollectionScreen } from "./screens/CollectionScreen";
+import { FavoritesScreen } from "./screens/FavoritesScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LibraryScreen } from "./screens/LibraryScreen";
 import { LoginScreen } from "./screens/LoginScreen";
@@ -92,12 +94,6 @@ function BootScreen() {
   );
 }
 
-/** 沉浸页（正在播放 / 歌词）：桌面端整窗覆盖，侧栏与播放条让出 */
-function isImmersive(): boolean {
-  const name = topRoute()?.name;
-  return name === "now-playing" || name === "lyrics";
-}
-
 /** 轻提示距窗口底部的高度：手机在停靠区上方，桌面在播放条上方 */
 function toastBottom(): number {
   if (isDesktop()) {
@@ -164,6 +160,8 @@ function renderRoute(route: Route) {
       return <HomeScreen />;
     case "library":
       return <LibraryScreen />;
+    case "favorites":
+      return <FavoritesScreen />;
     case "search":
       return <SearchScreen />;
     case "playlist":
