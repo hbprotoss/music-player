@@ -17,6 +17,16 @@ const createError = ref('')
 const newUsername = ref('')
 const newDisplayName = ref('')
 const newPassword = ref('')
+const createDialog = ref<HTMLDialogElement | null>(null)
+
+function openCreate(): void {
+  createError.value = ''
+  createDialog.value?.showModal()
+}
+
+function closeCreate(): void {
+  createDialog.value?.close()
+}
 
 interface RowState {
   displayName: string
@@ -93,6 +103,7 @@ async function onCreate(): Promise<void> {
     newUsername.value = ''
     newDisplayName.value = ''
     newPassword.value = ''
+    closeCreate()
     showToast('已创建成员账号')
     await loadUsers()
   } catch (err) {
@@ -178,227 +189,239 @@ async function onToggleActive(user: ApiUser): Promise<void> {
       <p class="admin-page-desc">
         创建家庭成员账号、修改显示名、重置密码、启用或停用账号。Navidrome 绑定请前往「Navidrome 绑定」。
       </p>
-      <button type="button" class="admin-btn" :disabled="loading" @click="loadUsers">
-        <AppIcon name="i-sort" :size="14" />
-        {{ loading ? '刷新中…' : '刷新列表' }}
-      </button>
+      <div class="admin-toolbar-actions">
+        <button type="button" class="admin-btn" :disabled="loading" @click="loadUsers">
+          <AppIcon name="i-sort" :size="14" />
+          {{ loading ? '刷新中…' : '刷新列表' }}
+        </button>
+        <button type="button" class="admin-btn is-primary" @click="openCreate">
+          <AppIcon name="i-plus" :size="14" />
+          创建成员
+        </button>
+      </div>
     </div>
 
-    <div class="admin-grid">
-      <aside class="admin-aside">
-        <form class="admin-panel admin-create" @submit.prevent="onCreate">
-          <div class="admin-panel-head">
-            <h2>创建成员</h2>
-            <p>新账号默认为普通成员，创建后可继续绑定 Navidrome。</p>
-          </div>
-          <div class="admin-panel-body">
-            <label class="admin-field" for="admin-new-username">
-              <span class="admin-label">用户名</span>
-              <input
-                id="admin-new-username"
-                v-model="newUsername"
-                class="admin-input"
-                name="username"
-                type="text"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                maxlength="40"
-                placeholder="登录使用的用户名"
-                :disabled="creating"
-              />
-            </label>
-
-            <label class="admin-field" for="admin-new-display-name">
-              <span class="admin-label">显示名（可选）</span>
-              <input
-                id="admin-new-display-name"
-                v-model="newDisplayName"
-                class="admin-input"
-                name="displayName"
-                type="text"
-                autocomplete="off"
-                maxlength="40"
-                placeholder="不填则使用用户名"
-                :disabled="creating"
-              />
-            </label>
-
-            <label class="admin-field" for="admin-new-password">
-              <span class="admin-label">初始密码</span>
-              <input
-                id="admin-new-password"
-                v-model="newPassword"
-                class="admin-input"
-                name="password"
-                type="password"
-                autocomplete="new-password"
-                placeholder="至少 8 位"
-                :disabled="creating"
-              />
-              <span class="admin-hint">初始密码至少 8 位，可稍后在成员列表中重置。</span>
-            </label>
-
-            <p v-if="createError" class="admin-alert is-error" role="alert">{{ createError }}</p>
-
-            <button type="submit" class="admin-btn is-primary is-block" :disabled="creating">
-              {{ creating ? '创建中…' : '创建成员' }}
-            </button>
-          </div>
-        </form>
-
-        <div class="admin-panel admin-tips">
-          <div class="admin-panel-head">
-            <h2>操作说明</h2>
-          </div>
-          <div class="admin-panel-body">
-            <ul>
-              <li>停用账号或重置密码会立即使该成员已有的登录会话失效。</li>
-              <li>不能停用当前登录的管理员账号。</li>
-              <li>成员的 Navidrome 用户名与 API key 在「Navidrome 绑定」中管理。</li>
-            </ul>
-          </div>
+    <section class="admin-panel admin-list-panel" aria-labelledby="admin-list-title">
+      <div class="admin-panel-head admin-list-head">
+        <div>
+          <h2 id="admin-list-title">成员列表</h2>
+          <p>共 {{ users.length }} 位成员</p>
         </div>
-      </aside>
+      </div>
 
-      <section class="admin-panel admin-list-panel" aria-labelledby="admin-list-title">
-        <div class="admin-panel-head admin-list-head">
-          <div>
-            <h2 id="admin-list-title">成员列表</h2>
-            <p>共 {{ users.length }} 位成员</p>
-          </div>
-        </div>
+      <div class="admin-panel-body">
+        <p v-if="loadError" class="admin-alert is-error" role="alert">{{ loadError }}</p>
 
-        <div class="admin-panel-body">
-          <p v-if="loadError" class="admin-alert is-error" role="alert">{{ loadError }}</p>
+        <p v-if="loading && users.length === 0" class="admin-empty">正在加载成员…</p>
+        <p v-else-if="!loading && !loadError && users.length === 0" class="admin-empty">
+          暂无成员，点击右上角「创建成员」添加。
+        </p>
 
-          <p v-if="loading && users.length === 0" class="admin-empty">正在加载成员…</p>
-          <p v-else-if="!loading && !loadError && users.length === 0" class="admin-empty">
-            暂无成员，请先在左侧创建。
-          </p>
-
-          <div v-else class="admin-table-wrap">
-            <table class="admin-table">
-              <thead>
-                <tr>
-                  <th>用户</th>
-                  <th>角色</th>
-                  <th>状态</th>
-                  <th>Navidrome</th>
-                  <th class="admin-th-actions">操作</th>
+        <div v-else class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>用户</th>
+                <th>角色</th>
+                <th>状态</th>
+                <th>Navidrome</th>
+                <th class="admin-th-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="user in users" :key="user.id">
+                <tr class="admin-tr">
+                  <td>
+                    <div class="admin-cell-user">
+                      <span class="admin-user-avatar" aria-hidden="true">
+                        {{ (user.displayName || user.username).slice(0, 1) }}
+                      </span>
+                      <div class="admin-user-meta">
+                        <h3>{{ user.displayName || user.username }}</h3>
+                        <p>@{{ user.username }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="admin-tag" :class="{ 'is-accent': user.role === 'admin' }">
+                      {{ user.role === 'admin' ? '管理员' : '成员' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="admin-tag" :class="{ 'is-danger': !user.active }">
+                      {{ user.active ? '已启用' : '已停用' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
+                      {{ user.hasNavidromeBinding ? (user.navidromeUsername || '已绑定') : '未绑定' }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="admin-row-actions">
+                      <button type="button" class="admin-btn is-sm" @click="toggleEdit(user.id)">
+                        {{ expandedId === user.id ? '收起' : '编辑' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="admin-btn is-sm"
+                        :class="user.active ? 'is-danger' : 'is-accent'"
+                        :disabled="isBusy(`${user.id}:active`) || (user.id === authState.user?.id && user.active)"
+                        @click="onToggleActive(user)"
+                      >
+                        {{ isBusy(`${user.id}:active`) ? '处理中…' : user.active ? '停用' : '启用' }}
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                <template v-for="user in users" :key="user.id">
-                  <tr class="admin-tr">
-                    <td>
-                      <div class="admin-cell-user">
-                        <span class="admin-user-avatar" aria-hidden="true">
-                          {{ (user.displayName || user.username).slice(0, 1) }}
-                        </span>
-                        <div class="admin-user-meta">
-                          <h3>{{ user.displayName || user.username }}</h3>
-                          <p>@{{ user.username }}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span class="admin-tag" :class="{ 'is-accent': user.role === 'admin' }">
-                        {{ user.role === 'admin' ? '管理员' : '成员' }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="admin-tag" :class="{ 'is-danger': !user.active }">
-                        {{ user.active ? '已启用' : '已停用' }}
-                      </span>
-                    </td>
-                    <td>
-                      <span class="admin-tag" :class="{ 'is-accent': user.hasNavidromeBinding }">
-                        {{ user.hasNavidromeBinding ? (user.navidromeUsername || '已绑定') : '未绑定' }}
-                      </span>
-                    </td>
-                    <td>
-                      <div class="admin-row-actions">
-                        <button type="button" class="admin-btn is-sm" @click="toggleEdit(user.id)">
-                          {{ expandedId === user.id ? '收起' : '编辑' }}
-                        </button>
-                        <button
-                          type="button"
-                          class="admin-btn is-sm"
-                          :class="user.active ? 'is-danger' : 'is-accent'"
-                          :disabled="isBusy(`${user.id}:active`) || (user.id === authState.user?.id && user.active)"
-                          @click="onToggleActive(user)"
-                        >
-                          {{ isBusy(`${user.id}:active`) ? '处理中…' : user.active ? '停用' : '启用' }}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
 
-                  <tr v-if="rowErrors[user.id]" class="admin-tr-error">
-                    <td colspan="5">
-                      <p class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
-                    </td>
-                  </tr>
+                <tr v-if="rowErrors[user.id]" class="admin-tr-error">
+                  <td colspan="5">
+                    <p class="admin-alert is-error" role="alert">{{ rowErrors[user.id] }}</p>
+                  </td>
+                </tr>
 
-                  <tr v-if="expandedId === user.id" class="admin-tr-detail">
-                    <td colspan="5">
-                      <div class="admin-detail">
-                        <p v-if="user.id === authState.user?.id" class="admin-self-note">
-                          这是你当前登录的账号，不能停用自己。
-                        </p>
-                        <div class="admin-detail-grid">
-                          <form class="admin-group" @submit.prevent="onSaveDisplayName(user)">
-                            <label class="admin-field" :for="`admin-name-${user.id}`">
-                              <span class="admin-label">显示名</span>
-                              <div class="admin-inline">
-                                <input
-                                  :id="`admin-name-${user.id}`"
-                                  v-model="rows[user.id].displayName"
-                                  class="admin-input"
-                                  type="text"
-                                  autocomplete="off"
-                                  maxlength="40"
-                                  :disabled="isBusy(`${user.id}:name`)"
-                                />
-                                <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:name`)">
-                                  {{ isBusy(`${user.id}:name`) ? '保存中…' : '保存' }}
-                                </button>
-                              </div>
-                            </label>
-                          </form>
+                <tr v-if="expandedId === user.id" class="admin-tr-detail">
+                  <td colspan="5">
+                    <div class="admin-detail">
+                      <p v-if="user.id === authState.user?.id" class="admin-self-note">
+                        这是你当前登录的账号，不能停用自己。
+                      </p>
+                      <div class="admin-detail-grid">
+                        <form class="admin-group" @submit.prevent="onSaveDisplayName(user)">
+                          <label class="admin-field" :for="`admin-name-${user.id}`">
+                            <span class="admin-label">显示名</span>
+                            <div class="admin-inline">
+                              <input
+                                :id="`admin-name-${user.id}`"
+                                v-model="rows[user.id].displayName"
+                                class="admin-input"
+                                type="text"
+                                autocomplete="off"
+                                maxlength="40"
+                                :disabled="isBusy(`${user.id}:name`)"
+                              />
+                              <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:name`)">
+                                {{ isBusy(`${user.id}:name`) ? '保存中…' : '保存' }}
+                              </button>
+                            </div>
+                          </label>
+                        </form>
 
-                          <form class="admin-group" @submit.prevent="onResetPassword(user)">
-                            <label class="admin-field" :for="`admin-pass-${user.id}`">
-                              <span class="admin-label">重置密码</span>
-                              <div class="admin-inline">
-                                <input
-                                  :id="`admin-pass-${user.id}`"
-                                  v-model="rows[user.id].password"
-                                  class="admin-input"
-                                  type="password"
-                                  autocomplete="new-password"
-                                  placeholder="新密码（至少 8 位）"
-                                  :disabled="isBusy(`${user.id}:password`)"
-                                />
-                                <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:password`)">
-                                  {{ isBusy(`${user.id}:password`) ? '重置中…' : '重置' }}
-                                </button>
-                              </div>
-                              <span class="admin-hint">重置后该账号的现有登录会话会失效。</span>
-                            </label>
-                          </form>
-                        </div>
-                        <p class="admin-hint">停用账号后该成员无法登录，已有会话会立即失效。</p>
+                        <form class="admin-group" @submit.prevent="onResetPassword(user)">
+                          <label class="admin-field" :for="`admin-pass-${user.id}`">
+                            <span class="admin-label">重置密码</span>
+                            <div class="admin-inline">
+                              <input
+                                :id="`admin-pass-${user.id}`"
+                                v-model="rows[user.id].password"
+                                class="admin-input"
+                                type="password"
+                                autocomplete="new-password"
+                                placeholder="新密码（至少 8 位）"
+                                :disabled="isBusy(`${user.id}:password`)"
+                              />
+                              <button type="submit" class="admin-btn" :disabled="isBusy(`${user.id}:password`)">
+                                {{ isBusy(`${user.id}:password`) ? '重置中…' : '重置' }}
+                              </button>
+                            </div>
+                            <span class="admin-hint">重置后该账号的现有登录会话会失效。</span>
+                          </label>
+                        </form>
                       </div>
-                    </td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
+                      <p class="admin-hint">停用账号后该成员无法登录，已有会话会立即失效。</p>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
         </div>
-      </section>
+      </div>
+    </section>
+
+    <div class="admin-panel admin-tips admin-tips-wide">
+      <div class="admin-panel-head">
+        <h2>操作说明</h2>
+      </div>
+      <div class="admin-panel-body">
+        <ul>
+          <li>停用账号或重置密码会立即使该成员已有的登录会话失效。</li>
+          <li>不能停用当前登录的管理员账号。</li>
+          <li>成员的 Navidrome 用户名与 API key 在「Navidrome 绑定」中管理。</li>
+        </ul>
+      </div>
     </div>
+
+    <dialog ref="createDialog" class="admin-dialog" aria-labelledby="create-dialog-title" @close="createError = ''">
+      <form class="admin-dialog-form" @submit.prevent="onCreate">
+        <header class="admin-dialog-head">
+          <h2 id="create-dialog-title">创建成员</h2>
+          <button type="button" class="admin-dialog-close" aria-label="关闭" :disabled="creating" @click="closeCreate">
+            <AppIcon name="i-close" :size="16" />
+          </button>
+        </header>
+
+        <div class="admin-dialog-body">
+          <p class="admin-page-desc">新账号默认为普通成员，创建后可继续绑定 Navidrome。</p>
+
+          <label class="admin-field" for="admin-new-username">
+            <span class="admin-label">用户名</span>
+            <input
+              id="admin-new-username"
+              v-model="newUsername"
+              class="admin-input"
+              name="username"
+              type="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="40"
+              placeholder="登录使用的用户名"
+              :disabled="creating"
+            />
+          </label>
+
+          <label class="admin-field" for="admin-new-display-name">
+            <span class="admin-label">显示名（可选）</span>
+            <input
+              id="admin-new-display-name"
+              v-model="newDisplayName"
+              class="admin-input"
+              name="displayName"
+              type="text"
+              autocomplete="off"
+              maxlength="40"
+              placeholder="不填则使用用户名"
+              :disabled="creating"
+            />
+          </label>
+
+          <label class="admin-field" for="admin-new-password">
+            <span class="admin-label">初始密码</span>
+            <input
+              id="admin-new-password"
+              v-model="newPassword"
+              class="admin-input"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="至少 8 位"
+              :disabled="creating"
+            />
+            <span class="admin-hint">初始密码至少 8 位，可稍后在成员列表中重置。</span>
+          </label>
+
+          <p v-if="createError" class="admin-alert is-error" role="alert">{{ createError }}</p>
+        </div>
+
+        <footer class="admin-dialog-foot">
+          <button type="button" class="admin-btn" :disabled="creating" @click="closeCreate">取消</button>
+          <button type="submit" class="admin-btn is-primary" :disabled="creating">
+            {{ creating ? '创建中…' : '创建成员' }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
   </main>
 </template>
