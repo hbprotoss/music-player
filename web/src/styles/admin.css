@@ -133,7 +133,8 @@ html[data-theme="light"] .admin-input { background: #FFFFFF; }
   transition: background .15s ease, color .15s ease;
 }
 .admin-nav-item:hover { background: var(--ink-3); color: var(--cream); }
-.admin-nav-item.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.admin-nav-item.is-active,
+.admin-nav-item.router-link-active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .admin-sidebar-foot {
   padding: 12px 16px; border-top: 1px solid var(--line);
   font-size: 12px; color: var(--cream-3); line-height: 1.5;
@@ -262,6 +263,23 @@ html[data-theme="light"] .admin-user-avatar { background: #FFFFFF; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-bind { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--line); }
 .admin-bind-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; }
+.admin-group-wide { grid-column: 1 / -1; }
+.admin-group-wide .admin-bind-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+
+/* 概览页 */
+.admin-overview-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px;
+}
+.admin-overview-grid .admin-tips { grid-column: 1 / -1; }
+.admin-overview-grid .admin-panel-body { align-items: flex-start; }
+.admin-overview-grid .admin-btn { text-decoration: none; }
+
+/* Navidrome 绑定页 */
+.admin-tips-wide { margin-top: 16px; }
+.admin-tips-wide .admin-panel-body { padding: 12px 16px; }
+.admin-tips-wide ul { flex-direction: row; flex-wrap: wrap; gap: 6px 24px; }
+.admin-navidrome-panel { margin-top: 16px; }
+.admin-navidrome-panel .admin-user-fields { grid-template-columns: minmax(0, 1fr); }
 
 /* 非 PC 端提示：账号管理功能仅在 PC 端开放 */
 .admin-desktop-only {
