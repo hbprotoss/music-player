@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 同时启动后端 BFF（Go，默认端口 8787）与前端开发服务器（Vite，默认端口 5173）。
 # 用法：./scripts/dev.sh   按 Ctrl+C 会同时停止前后端两个进程。
+# 日志共用当前终端，每行带 [api] / [web] 前缀。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,12 +24,21 @@ fi
 
 pids=()
 
+# 给子进程的每一行输出加上 [label] 前缀。
+prefix_output() {
+  local label="$1" line
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '[%s] %s\n' "$label" "$line"
+  done
+}
+
 start_bg() {
+  local label="$1"; shift
   # 每个服务放进独立会话/进程组，退出时连同 go run / npm 派生的子进程一起结束。
   if command -v setsid >/dev/null 2>&1; then
-    setsid "$@" &
+    setsid "$@" > >(prefix_output "$label") 2>&1 &
   else
-    "$@" &
+    "$@" > >(prefix_output "$label") 2>&1 &
   fi
   pids+=("$!")
 }
@@ -45,13 +55,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "启动后端 BFF（go -C server run ./cmd/server）..."
-start_bg go -C server run ./cmd/server
+echo "[dev] 启动后端 BFF（go -C server run ./cmd/server）..."
+start_bg api go -C server run ./cmd/server
 
-echo "启动前端 Vite（$VITE_BIN web）..."
-start_bg "$VITE_BIN" web
+echo "[dev] 启动前端 Vite（$VITE_BIN web）..."
+start_bg web "$VITE_BIN" web
 
 # 任意一个服务退出或收到 Ctrl+C 时，清理另一个。
 wait -n || status=$?
-echo "有服务已退出，正在停止其余进程..."
+echo "[dev] 有服务已退出，正在停止其余进程..."
 exit "${status:-1}"
