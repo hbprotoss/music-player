@@ -1,11 +1,23 @@
 #!/usr/bin/env bash
 # 同时启动后端 BFF（Go，默认端口 8787）与前端开发服务器（Vite，默认端口 5173）。
 # 用法：./scripts/dev.sh   按 Ctrl+C 会同时停止前后端两个进程。
-# 日志共用当前终端，每行带 [api] / [web] 前缀。
+# 日志共用当前终端，每行带 [api] / [web] 前缀（终端输出时带颜色，重定向时自动去掉）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  C_API=$'\033[35m'   # 洋红
+  C_WEB=$'\033[36m'   # 青色
+  C_DEV=$'\033[90m'   # 灰色
+  C_RESET=$'\033[0m'
+else
+  C_API=""
+  C_WEB=""
+  C_DEV=""
+  C_RESET=""
+fi
 
 if ! command -v go >/dev/null 2>&1; then
   echo "错误：未找到 go 命令，请先安装 Go 1.23+。" >&2
@@ -24,11 +36,24 @@ fi
 
 pids=()
 
-# 给子进程的每一行输出加上 [label] 前缀。
+dev_log() {
+  printf '%s[dev]%s %s\n' "$C_DEV" "$C_RESET" "$*"
+}
+
+color_for() {
+  case "$1" in
+    api) printf '%s' "$C_API" ;;
+    web) printf '%s' "$C_WEB" ;;
+    *) printf '%s' "$C_DEV" ;;
+  esac
+}
+
+# 给子进程的每一行输出加上带颜色的 [label] 前缀。
 prefix_output() {
-  local label="$1" line
+  local label="$1" color line
+  color="$(color_for "$label")"
   while IFS= read -r line || [ -n "$line" ]; do
-    printf '[%s] %s\n' "$label" "$line"
+    printf '%s[%s]%s %s\n' "$color" "$label" "$C_RESET" "$line"
   done
 }
 
@@ -55,13 +80,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "[dev] 启动后端 BFF（go -C server run ./cmd/server）..."
+dev_log "启动后端 BFF（go -C server run ./cmd/server）..."
 start_bg api go -C server run ./cmd/server
 
-echo "[dev] 启动前端 Vite（$VITE_BIN web）..."
+dev_log "启动前端 Vite（$VITE_BIN web）..."
 start_bg web "$VITE_BIN" web
 
 # 任意一个服务退出或收到 Ctrl+C 时，清理另一个。
 wait -n || status=$?
-echo "[dev] 有服务已退出，正在停止其余进程..."
+dev_log "有服务已退出，正在停止其余进程..."
 exit "${status:-1}"
