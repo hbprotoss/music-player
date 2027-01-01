@@ -1,4 +1,5 @@
 import { expect, open, test, type App } from "nsh/test";
+import { timeLabelWidth } from "./lib/format";
 import { TOKEN, fakeServer, type FakeServer } from "./testFixtures";
 
 const CLOCK_TIME = new Date("2026-12-29T09:00:00Z");
@@ -338,6 +339,43 @@ test("desktop player bar: controls, like, volume, queue drawer and immersive now
   await app.waitFor("id:lib-tab-all");
   expect(app.shows("id:desktop-sidebar")).toBe(true);
   expect(app.shows("id:desktop-player")).toBe(true);
+});
+
+test("desktop player bar: time labels keep a fixed slot so the waveform never resizes as playback advances", async () => {
+  const { app } = await openDesktop();
+  await startPlayingT1(app);
+  await app.waitFor("id:dp-wave");
+
+  // 无头播放器把音频当作 1 分钟：时间文案最长 4 个字符（如 0:54），标签预留固定宽度
+  const slot = timeLabelWidth(60);
+  const wave = nodeOf(app, "dp-wave");
+  const cur = nodeOf(app, "dp-time-cur");
+  const rem = nodeOf(app, "dp-time-rem");
+  expect(wave !== undefined && cur !== undefined && rem !== undefined).toBe(true);
+  expect(cur?.frame.width).toBe(slot);
+  expect(rem?.frame.width).toBe(slot);
+  // 两个标签贴着波形两侧，间距固定 12
+  expect(wave!.frame.x - (cur!.frame.x + cur!.frame.width)).toBe(12);
+  expect(rem!.frame.x - (wave!.frame.x + wave!.frame.width)).toBe(12);
+
+  // 拖动进度条：文字从 0:00 不断变化，波形与标签的位置、宽度都不能变
+  let before = app.texts("id:dp-time-cur").join("");
+  for (const ratio of [0.1, 0.5, 0.9, 0.02]) {
+    await app.touch([
+      {
+        id: 1,
+        actions: [
+          { type: "down", target: "id:dp-wave", position: { x: wave!.frame.width * ratio, y: 9 } },
+          { type: "up" },
+        ],
+      },
+    ]);
+    await app.waitUntil(() => app.texts("id:dp-time-cur").join("") !== before);
+    before = app.texts("id:dp-time-cur").join("");
+    expect(nodeOf(app, "dp-wave")?.frame).toEqual(wave!.frame);
+    expect(nodeOf(app, "dp-time-cur")?.frame).toEqual(cur!.frame);
+    expect(nodeOf(app, "dp-time-rem")?.frame).toEqual(rem!.frame);
+  }
 });
 
 /* ==========================================================================

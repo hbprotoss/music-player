@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { AVATAR_PRESETS, isAvatarId } from "./lib/avatars";
-import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor } from "./lib/format";
+import { clamp, dateLabel, formatTime, formatTotalDuration, greetingFor, timeLabelWidth } from "./lib/format";
 import {
   albumColumnCount,
   albumGridColumnCount,
@@ -41,6 +41,21 @@ test("formatTime: m:ss with floor and guards", () => {
   expect(formatTime(-5)).toBe("0:00");
   expect(formatTime(Number.NaN)).toBe("0:00");
   expect(formatTime(Number.POSITIVE_INFINITY)).toBe("0:00");
+});
+
+test("timeLabelWidth: reserves a slot wide enough for every m:ss the track can show", () => {
+  // 同一时长下，进度推进不会改变预留宽度（宽度只按时长文案的字符数算）
+  expect(timeLabelWidth(0)).toBe(timeLabelWidth(65));
+  expect(timeLabelWidth(65)).toBe(timeLabelWidth(599));
+  // 4 字符（如 3:34）与 5 字符（如 10:52）的槽宽：按字体最大数字宽度预留并取整
+  expect(timeLabelWidth(214)).toBe(Math.ceil(4 * 14 * 0.62));
+  expect(timeLabelWidth(652)).toBe(Math.ceil(5 * 14 * 0.62));
+  // 9:59 → 10:00 多出一位数字，槽宽按时长预留后不再随进度变化
+  expect(timeLabelWidth(600)).toBe(timeLabelWidth(3599));
+  expect(timeLabelWidth(600)).toBeGreaterThan(timeLabelWidth(599));
+  // 槽宽必须容纳 Instrument Serif 在 14px 下最宽的数字（0 为 0.46em）与冒号，留出回退字体的余量
+  expect(timeLabelWidth(214)).toBeGreaterThanOrEqual(24);
+  expect(timeLabelWidth(214, 19)).toBeGreaterThanOrEqual(33);
 });
 
 test("formatTotalDuration: minutes and hours", () => {

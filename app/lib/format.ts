@@ -6,6 +6,16 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/**
+ * 时间为 m:ss 的标签预留的固定宽度（px）：按该时长下可能出现的最长文案预留，
+ * 让标签宽度不随进度文字（0:00 → 0:54、9:59 → 10:00）变化而挤压相邻的进度条。
+ */
+export function timeLabelWidth(maxSeconds: number, fontSize = 14): number {
+  const chars = formatTime(maxSeconds).length;
+  // Instrument Serif 最宽的数字 0 为 0.46em，冒号更窄；回退字体约 0.56em，按 0.62em 留余量
+  return Math.ceil(chars * fontSize * 0.62);
+}
+
 /** 把秒数格式化为「1 小时 15 分」/「48 分钟」 */
 export function formatTotalDuration(seconds: number): string {
   const minutes = Math.round((Number.isFinite(seconds) ? seconds : 0) / 60);

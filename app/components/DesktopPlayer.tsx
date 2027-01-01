@@ -4,12 +4,13 @@
    ========================================================================== */
 import type { TextStyle, ViewStyle } from "nsh";
 import { effect, Text, View } from "nsh";
-import { formatTime } from "../lib/format";
+import { formatTime, timeLabelWidth } from "../lib/format";
 import { openLyrics, openNowPlaying, topRoute } from "../nav";
 import { DESKTOP_PLAYER_HEIGHT, isNarrowDesktop } from "../state/layout";
 import {
   currentTrack,
   cycleRepeat,
+  duration,
   hasCurrentTrack,
   isLiked,
   isPlaying,
@@ -47,11 +48,16 @@ function barStyle(): ViewStyle {
   };
 }
 
-function timeStyle(): TextStyle {
+const TIME_FONT_SIZE = 14;
+
+/** 时间标签：固定槽宽（按当前曲目总时长预留），进度文字变化时不会挤压中间的进度条 */
+function timeStyle(align: "left" | "right"): TextStyle {
   return {
+    width: timeLabelWidth(hasCurrentTrack() ? duration() : 0, TIME_FONT_SIZE),
     flexShrink: 0,
+    textAlign: align,
     fontFamily: FONT_LATIN,
-    fontSize: 14,
+    fontSize: TIME_FONT_SIZE,
     letterSpacing: 0.42,
     lineHeight: 18,
     color: t().text3,
@@ -257,7 +263,7 @@ export function DesktopPlayer(props: { hidden?: boolean }) {
               />
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12, width: "100%" }}>
-              <Text testID="dp-time-cur" style={timeStyle()}>
+              <Text testID="dp-time-cur" style={timeStyle("right")}>
                 {formatTime(hasCurrentTrack() ? position() : 0)}
               </Text>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -272,7 +278,7 @@ export function DesktopPlayer(props: { hidden?: boolean }) {
                   style={{ height: 18 }}
                 />
               </View>
-              <Text testID="dp-time-rem" style={timeStyle()}>
+              <Text testID="dp-time-rem" style={timeStyle("left")}>
                 {formatTime(hasCurrentTrack() ? remaining() : 0)}
               </Text>
             </View>

@@ -55,7 +55,7 @@ npm test          # 运行前端测试（vitest）与 Go 测试（go test ./...�
 
   打包为 Web 静态站点后若站点使用 Content-Security-Policy，需要允许 `script-src 'self' 'wasm-unsafe-eval'` 与 `img-src 'self' blob: data:`（`nsh package` 会提示）；原生安装包可直接用 `nsh package --target windows` 等生成。
 
-- **测试**：`app/unit.test.ts` 覆盖格式化、歌词索引、播放上报、音质标签、头像预设等纯逻辑；`app/flows.test.tsx` 用 `nsh/test` 在无头引擎里走完整流程（登录 / 401 / 记住我与会话恢复、首页心情与主题切换、音乐库排序 / 专辑 / 歌单 / 歌手筛选、搜索防抖 / 高亮 / 历史、播放控制与 AudioPlayer 指令、队列抽屉、歌词同步与错误重试、资料保存与退出登录、我的收藏页（收藏专辑带入歌曲、去重、取消收藏专辑后移除、单独喜欢保留、空状态与加载失败提示））；`app/desktop.test.tsx` 覆盖桌面端布局（1024px 断点响应与 760–1023px 宽屏移动端的铺满适配、侧栏与底部播放条、首页编辑精选 / 正在流行、队列右侧抽屉（底部播放条可见时停在播放条上方、播放条仍可操作）、沉浸歌词与 Mod+K 搜索快捷键）。假后端在 `app/testFixtures.ts`。
+- **测试**：`app/unit.test.ts` 覆盖格式化、歌词索引、播放上报、音质标签、头像预设等纯逻辑；`app/flows.test.tsx` 用 `nsh/test` 在无头引擎里走完整流程（登录 / 401 / 记住我与会话恢复、首页心情与主题切换、音乐库排序 / 专辑 / 歌单 / 歌手筛选、搜索防抖 / 高亮 / 历史、播放控制与 AudioPlayer 指令、队列抽屉、歌词同步与错误重试、资料保存与退出登录、我的收藏页（收藏专辑带入歌曲、去重、取消收藏专辑后移除、单独喜欢保留、空状态与加载失败提示））；`app/desktop.test.tsx` 覆盖桌面端布局（1024px 断点响应与 760–1023px 宽屏移动端的铺满适配、侧栏与底部播放条（时间标签固定槽宽，进度推进不挤压波形进度条）、首页编辑精选 / 正在流行、队列右侧抽屉（底部播放条可见时停在播放条上方、播放条仍可操作）、沉浸歌词与 Mod+K 搜索快捷键）。假后端在 `app/testFixtures.ts`。
 - **与已移除的 Web 播放器的差异**：原生框架没有 Service Worker / 离线下载与 `HTMLAudioElement`，因此原生端不含整张歌单下载；Media Session 只接入了播放 / 暂停 / 停止（无进度与上一首 / 下一首）；「定时」「分享」「更多」「新建歌单」与队列抽屉的「自动播放相似歌曲」开关只是界面占位。
 - **BFF 为原生端做的增量改动**（均向后兼容 Web 端）：
   - `server/internal/auth/cookies.go`：读取会话令牌依次尝试 `Authorization: Bearer`、`?st=`、`shiyin_session` Cookie；
