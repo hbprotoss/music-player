@@ -28,6 +28,8 @@ npm run typecheck # 管理后台 vue-tsc 类型检查 + go vet
 npm test          # 运行前端测试（vitest）与 Go 测试（go test ./...）
 ```
 
+也可以直接运行 `./scripts/dev.sh` 同时启动前后端（等价于 `npm run dev`，按 Ctrl+C 会一并停止两个进程）。
+
 其他脚本：`npm run dev:web`（仅前端）、`npm run dev:server`（仅 BFF）、`npm run start:server`（仅 BFF）、`npm run test:web`（仅前端测试）、`npm run test:server`（仅 Go 测试：`go -C server test ./...`）。也可以直接进入 `server/` 运行 `go test ./...`、`go vet ./...`、`go build ./...`（`CGO_ENABLED=0` 可编译）。
 
 登录与账号由 `server/` 下的 BFF 提供；`web/` 是 Vite 项目根目录（`index.html`、`public/`、`src/` 与构建产物 `web/dist/` 都在其中）。Vite 的开发与预览服务器都把 `/api` 代理到 `http://localhost:8787`。`npm run dev` 同时启动 BFF（8787）与前端（5173）。
