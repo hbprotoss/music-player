@@ -26,10 +26,11 @@
   --gold: #F4C56A;
   --mint: #7FE7D2;
 
-  --font-sans: "Manrope", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-serif: "Noto Serif SC Variable", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --font-latin: "Instrument Serif", "Noto Serif SC Variable", Georgia, serif;
+  --danger: #FF8A7A;
+  --danger-soft: rgba(255, 107, 107, .12);
+  --danger-line: rgba(255, 107, 107, .34);
 
-  --ease: cubic-bezier(.22, .8, .24, 1);
+  --font-sans: "Manrope", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+
   color-scheme: dark;
 }

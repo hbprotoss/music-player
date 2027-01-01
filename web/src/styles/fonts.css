@@ -1,17 +1,7 @@
 /* ==========================================================================
-   拾音 SHIYIN · 内置拉丁字体（Instrument Serif / Manrope woff2）
-   Noto Serif SC / Noto Sans SC 可变字体由 @fontsource-variable 在 main.ts 引入
+   拾音 SHIYIN · 内置拉丁字体（Manrope woff2）
+   Noto Sans SC 可变字体由 @fontsource-variable 在 main.ts 引入
    ========================================================================== */
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("../assets/fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("../assets/fonts/instrument-serif-latin-400-italic.woff2") format("woff2");
-  font-weight: 400; font-style: italic; font-display: swap;
-}
 @font-face {
   font-family: "Manrope";
   src: url("../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");

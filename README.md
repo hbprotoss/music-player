@@ -126,8 +126,8 @@ npm test          # 运行前端测试（vitest）与 Go 测试（go test ./...�
 
 - **主题**：首屏绘制前由 `index.html` 头部内联脚本确定 —— 已保存的选择优先，否则跟随系统 `prefers-color-scheme`；`?theme=light`、`?theme=dark` 只做预览覆盖，不写入存储。
 - **路由**：hash 路由 + 相对资源路径（`base: './'`），构建产物放在任意静态目录 / 子路径下都能用。
-- **PC 端布局**（宽度 ≥ 1024px）：登录页为独立全幅页面；账号管理控制台展开为全幅内容区（概览统计 + 左侧创建成员 / 右侧成员列表）。宽度小于 1024px 时只显示「请在电脑端使用」提示。
-- **字体**：思源宋体 / 思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Instrument Serif、Manrope（`web/src/assets/fonts`）。
+- **PC 端布局**（宽度 ≥ 1024px）：登录页为居中卡片式登录；账号管理控制台采用标准后台布局（左侧导航栏 + 顶部栏 + 内容区，内容区含概览统计、左侧创建成员 / 右侧成员列表面板）。宽度小于 1024px 时侧栏收起为图标栏，账号管理区只显示「请在电脑端使用」提示。
+- **字体**：思源黑体（`@fontsource-variable`，按 unicode-range 分片按需加载）+ 内置的 Manrope（`web/src/assets/fonts`）。
 
 ## 目录结构
 
@@ -161,14 +161,13 @@ web/                      # Web 端账号管理后台（Vue 3 + Vite；Vite 项�
     │   ├── auth.ts       # 登录态仓库：会话检查、登录 / 退出、用户资料更新
     │   └── ui.ts         # 主题切换、轻提示
     ├── lib/              # 本地存储（storage.ts）
-    ├── assets/fonts/     # Instrument Serif / Manrope（woff2）
+    ├── assets/fonts/     # Manrope（woff2）
     ├── styles/
-    │   ├── tokens.css    # 深色「夜幕」设计令牌（字体栈、颜色、缓动）
-    │   ├── base.css      # 重置、应用外框、屏幕通用组件
-    │   ├── light.css     # 浅色「晨雾」令牌与组件覆写
+    │   ├── tokens.css    # 深色「夜幕」设计令牌（字体栈、颜色）
+    │   ├── base.css      # 重置、应用外壳
+    │   ├── light.css     # 浅色「晨雾」令牌覆写
     │   ├── app.css       # 页面过渡、轻提示
-    │   ├── auth.css      # 登录 / 账号管理页样式
-    │   ├── desktop.css   # PC 端布局与管理员控制台样式
+    │   ├── admin.css     # 管理后台布局与控件样式（侧栏 / 顶栏 / 面板 / 表单）
     │   └── fonts.css     # 内置拉丁字体 @font-face
     └── composables/      # useDesktop（PC 端断点检测）
 server/                   # 后端 BFF（Go module：github.com/hbprotoss/music-player/server）

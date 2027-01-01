@@ -50,30 +50,28 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="screen auth-screen login-screen" style="--a1: #FF6B3D; --a2: #7C5CFC">
-    <div class="ambient" aria-hidden="true"></div>
-
-    <div class="content auth-content">
-      <header class="auth-brand">
-        <span class="logo-tile xl">
-          <svg viewBox="0 0 40 40" aria-hidden="true"><use href="#logo-bars" /></svg>
+  <div class="admin-auth-page">
+    <div class="admin-auth-card">
+      <div class="admin-auth-brand">
+        <span class="admin-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40"><use href="#logo-bars" /></svg>
         </span>
-        <h1>拾音</h1>
-        <p class="auth-en">S H I Y I N</p>
-        <p class="auth-slogan">账号管理控制台</p>
-      </header>
-
-      <form class="auth-card" @submit.prevent="onSubmit">
-        <div class="auth-head">
-          <p class="eyebrow accent">ADMIN CONSOLE</p>
-          <h2>管理员登录</h2>
-          <p class="auth-sub">使用拾音管理员账号登录账号管理后台。</p>
+        <div class="admin-brand-text">
+          <b>拾音管理后台</b>
+          <small>SHIYIN ADMIN</small>
         </div>
+      </div>
 
-        <label class="auth-field">
-          <span>用户名</span>
+      <form class="admin-form" @submit.prevent="onSubmit">
+        <h1 class="admin-form-title">管理员登录</h1>
+        <p class="admin-form-desc">请使用管理员账号登录账号管理后台。</p>
+
+        <label class="admin-field" for="login-username">
+          <span class="admin-label">用户名</span>
           <input
+            id="login-username"
             v-model="username"
+            class="admin-input"
             name="username"
             type="text"
             autocomplete="username"
@@ -85,10 +83,12 @@ async function onSubmit(): Promise<void> {
           />
         </label>
 
-        <label class="auth-field">
-          <span>密码</span>
+        <label class="admin-field" for="login-password">
+          <span class="admin-label">密码</span>
           <input
+            id="login-password"
             v-model="password"
+            class="admin-input"
             name="password"
             type="password"
             autocomplete="current-password"
@@ -98,19 +98,19 @@ async function onSubmit(): Promise<void> {
           />
         </label>
 
-        <label class="auth-remember">
+        <label class="admin-checkbox">
           <input v-model="remember" name="remember" type="checkbox" :disabled="loading" />
           <span>记住我</span>
         </label>
 
-        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="admin-alert is-error" role="alert">{{ error }}</p>
 
-        <button type="submit" class="btn-primary auth-submit" :disabled="loading">
+        <button type="submit" class="admin-btn is-primary is-block" :disabled="loading">
           {{ loading ? '登录中…' : '登录' }}
         </button>
       </form>
 
-      <p class="auth-foot">SHIYIN · 账号管理后台</p>
+      <p class="admin-auth-foot">SHIYIN · 账号管理后台</p>
     </div>
   </div>
 </template>
