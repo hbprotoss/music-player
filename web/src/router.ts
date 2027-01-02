@@ -1,6 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import LoginView from '@/views/LoginView.vue'
-import AdminUsersView from '@/views/AdminUsersView.vue'
+import AdminLayout from '@/views/admin/AdminLayout.vue'
+import AdminOverviewView from '@/views/admin/AdminOverviewView.vue'
+import AdminUsersView from '@/views/admin/AdminUsersView.vue'
+import AdminNavidromeView from '@/views/admin/AdminNavidromeView.vue'
 import { setUnauthorizedHandler } from '@/api/client'
 import { authState, clearAuth, ensureSession } from '@/stores/auth'
 
@@ -8,6 +11,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** 公开路由：无需登录即可访问 */
     public?: boolean
+    /** 顶栏显示的后台页面标题 */
+    title?: string
   }
 }
 
@@ -17,7 +22,31 @@ export const router = createRouter({
   routes: [
     { path: '/', redirect: { name: 'admin-users' } },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
-    { path: '/admin/users', name: 'admin-users', component: AdminUsersView },
+    {
+      path: '/admin',
+      component: AdminLayout,
+      redirect: { name: 'admin-users' },
+      children: [
+        {
+          path: 'overview',
+          name: 'admin-overview',
+          component: AdminOverviewView,
+          meta: { title: '概览' },
+        },
+        {
+          path: 'users',
+          name: 'admin-users',
+          component: AdminUsersView,
+          meta: { title: '家人账号管理' },
+        },
+        {
+          path: 'navidrome',
+          name: 'admin-navidrome',
+          component: AdminNavidromeView,
+          meta: { title: 'Navidrome 绑定' },
+        },
+      ],
+    },
     { path: '/:pathMatch(.*)*', redirect: { name: 'admin-users' } },
   ],
 })
